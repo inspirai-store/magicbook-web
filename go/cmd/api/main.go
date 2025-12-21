@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"os"
 
 	"github.com/gin-gonic/gin"
+	"github.com/yuni-ai/magic-book/internal/ai"
 	"github.com/yuni-ai/magic-book/internal/config"
 	"github.com/yuni-ai/magic-book/internal/db"
 	"github.com/yuni-ai/magic-book/internal/handlers"
@@ -38,6 +40,15 @@ func main() {
 			log.Fatalf("数据库迁移失败: %v", err)
 		}
 		log.Println("✅ 数据库迁移完成")
+
+		// 初始化 AI 提供商和场景配置默认数据
+		if err := db.SeedAIProviders(); err != nil {
+			log.Printf("⚠️  AI 提供商初始化失败: %v", err)
+		}
+		if err := db.SeedAISceneConfigs(); err != nil {
+			log.Printf("⚠️  AI 场景配置初始化失败: %v", err)
+		}
+		log.Println("✅ AI 配置初始化完成")
 	}
 
 	// 初始化对象存储（MinIO）
@@ -45,6 +56,13 @@ func main() {
 		log.Printf("⚠️  对象存储初始化失败: %v (继续运行，但对象存储功能不可用)", err)
 	} else {
 		log.Println("✅ 对象存储连接成功")
+	}
+
+	// 初始化 AI Service
+	if err := ai.InitGlobalService(context.Background()); err != nil {
+		log.Printf("⚠️  AI Service 初始化失败: %v (继续运行，但 AI 功能可能受限)", err)
+	} else {
+		log.Println("✅ AI Service 初始化成功")
 	}
 
 	// 创建 Gin 引擎

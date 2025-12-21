@@ -57,6 +57,43 @@ func AutoMigrate() error {
 		&Book{},
 		&BookVersion{},
 		&Favorite{},
+		&AIProvider{},
+		&AISceneConfig{},
 	)
+}
+
+// SeedAIProviders 初始化 AI 提供商默认数据
+func SeedAIProviders() error {
+	providers := []AIProvider{
+		{Name: AIProviderGemini, DisplayName: "Google Gemini", IsEnabled: true},
+		{Name: AIProviderOpenAI, DisplayName: "OpenAI", IsEnabled: false},
+		{Name: AIProviderClaude, DisplayName: "Anthropic Claude", IsEnabled: false},
+		{Name: AIProviderDeepSeek, DisplayName: "DeepSeek", IsEnabled: false},
+	}
+	for _, p := range providers {
+		// 使用 FirstOrCreate 避免重复插入
+		DB.Where("name = ?", p.Name).FirstOrCreate(&p)
+	}
+	return nil
+}
+
+// SeedAISceneConfigs 初始化 AI 场景默认配置
+func SeedAISceneConfigs() error {
+	// 获取 Gemini provider
+	var gemini AIProvider
+	if err := DB.Where("name = ?", AIProviderGemini).First(&gemini).Error; err != nil {
+		return err
+	}
+	
+	configs := []AISceneConfig{
+		{Scene: AISceneText, ProviderID: gemini.ID, Model: "gemini-2.0-flash", IsDefault: true, Priority: 0, Config: "{}"},
+		{Scene: AISceneImage, ProviderID: gemini.ID, Model: "gemini-2.0-flash-preview-image-generation", IsDefault: true, Priority: 0, Config: "{}"},
+		{Scene: AISceneAudio, ProviderID: gemini.ID, Model: "gemini-2.5-flash-preview-tts", IsDefault: true, Priority: 0, Config: "{}"},
+	}
+	for _, c := range configs {
+		// 使用 FirstOrCreate 避免重复插入
+		DB.Where("scene = ? AND provider_id = ?", c.Scene, c.ProviderID).FirstOrCreate(&c)
+	}
+	return nil
 }
 

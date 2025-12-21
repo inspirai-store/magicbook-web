@@ -38,6 +38,19 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config) {
 		genai := api.Group("/genai", middleware.Auth(cfg))
 		{
 			genai.POST("/generate", handlers.GenAIProxy(cfg))
+			genai.POST("/image", handlers.GenerateImage(cfg))
+			genai.POST("/audio", handlers.GenerateAudio(cfg))
+		}
+
+		// AI 配置管理路由（需要管理员 JWT）
+		adminAI := api.Group("/admin/ai", middleware.Auth(cfg))
+		{
+			adminAI.GET("/providers", handlers.GetAIProviders())
+			adminAI.PUT("/providers/:id", handlers.UpdateAIProvider())
+			adminAI.GET("/scenes", handlers.GetAISceneConfigs())
+			adminAI.PUT("/scenes/:scene", handlers.UpdateAISceneConfig())
+			adminAI.POST("/test", handlers.TestAIConnection())
+			adminAI.GET("/models", handlers.GetAvailableModels())
 		}
 
 		// ========== C 端用户路由 ==========

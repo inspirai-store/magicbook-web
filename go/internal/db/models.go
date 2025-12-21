@@ -76,3 +76,63 @@ type BookVersion struct {
 	CreatedAt     time.Time `json:"created_at"`
 }
 
+// ================== AI 服务相关模型 ==================
+
+// AIProvider AI 提供商配置表
+type AIProvider struct {
+	ID          uint           `gorm:"primarykey" json:"id"`
+	Name        string         `gorm:"uniqueIndex;not null;size:32" json:"name"`   // gemini, openai, claude, deepseek
+	DisplayName string         `gorm:"not null;size:64" json:"display_name"`       // 显示名称
+	APIKey      string         `gorm:"size:512" json:"-"`                          // 加密存储的 API Key（不返回给前端）
+	APIBaseURL  string         `gorm:"size:256" json:"api_base_url"`               // 自定义 API 地址（可选）
+	IsEnabled   bool           `gorm:"default:true" json:"is_enabled"`             // 是否启用
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`
+}
+
+// TableName 指定 AI 提供商表名
+func (AIProvider) TableName() string {
+	return "ai_providers"
+}
+
+// HasAPIKey 返回是否已配置 API Key（用于前端显示状态）
+func (p *AIProvider) HasAPIKey() bool {
+	return p.APIKey != ""
+}
+
+// AISceneConfig AI 场景配置表
+type AISceneConfig struct {
+	ID         uint           `gorm:"primarykey" json:"id"`
+	Scene      string         `gorm:"not null;size:32;index" json:"scene"`        // text, image, audio
+	ProviderID uint           `gorm:"not null" json:"provider_id"`                // 关联 ai_providers.id
+	Provider   *AIProvider    `gorm:"foreignKey:ProviderID" json:"provider,omitempty"`
+	Model      string         `gorm:"not null;size:64" json:"model"`              // 具体模型名
+	IsDefault  bool           `gorm:"default:false" json:"is_default"`            // 是否为该场景默认
+	Priority   int            `gorm:"default:0" json:"priority"`                  // 优先级（fallback 顺序）
+	Config     string         `gorm:"type:text" json:"config"`                    // 额外参数 JSON 字符串（temperature 等）
+	CreatedAt  time.Time      `json:"created_at"`
+	UpdatedAt  time.Time      `json:"updated_at"`
+	DeletedAt  gorm.DeletedAt `gorm:"index" json:"-"`
+}
+
+// TableName 指定 AI 场景配置表名
+func (AISceneConfig) TableName() string {
+	return "ai_scene_configs"
+}
+
+// AIScene 场景类型常量
+const (
+	AISceneText  = "text"  // 文本生成
+	AISceneImage = "image" // 图像生成
+	AISceneAudio = "audio" // 语音生成
+)
+
+// AIProviderName 提供商名称常量
+const (
+	AIProviderGemini   = "gemini"
+	AIProviderOpenAI   = "openai"
+	AIProviderClaude   = "claude"
+	AIProviderDeepSeek = "deepseek"
+)
+

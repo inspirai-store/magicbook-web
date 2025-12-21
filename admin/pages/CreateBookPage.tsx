@@ -143,7 +143,7 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onCancel }: C
     setLoading(true);
     setError('');
     try {
-      const response = await adminApi.post<{ book: Book }>('/api/genai/generate', {
+      const genaiPayload = {
         age,
         theme,
         interests,
@@ -155,7 +155,8 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onCancel }: C
         edu_theme: eduTheme,
         character_type: characterType,
         scene_setting: sceneSetting,
-      });
+      };
+      const response = await adminApi.post<{ book: Book }>('/api/genai/generate', genaiPayload);
       await adminApi.post('/api/admin/books', {
         title: response.book?.title || `${theme}的奇妙故事`,
         theme,

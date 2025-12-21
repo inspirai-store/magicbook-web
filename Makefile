@@ -51,7 +51,18 @@ go:
 .PHONY: go-dev
 go-dev:
 	@echo "==> 运行 Go 后端（开发模式）..."
-	./debug/bin/api
+	# 本地开发默认使用本机中间件（不要用 docker-compose 启动）
+	# 说明：之前这里直接运行 ./debug/bin/api，未注入 MYSQL_DSN，会走 go/internal/config/config.go 的默认 root:password 导致 1045
+	# 如需覆盖请在命令前自行 export 对应环境变量
+	cd go && \
+	MYSQL_DSN="$${MYSQL_DSN:-root:root123@tcp(127.0.0.1:3306)/magicbook?charset=utf8mb4&parseTime=True&loc=Local}" \
+	REDIS_ADDR="$${REDIS_ADDR:-localhost:6379}" \
+	REDIS_PASSWORD="$${REDIS_PASSWORD:-}" \
+	MINIO_ENDPOINT="$${MINIO_ENDPOINT:-localhost:9000}" \
+	MINIO_ACCESS_KEY="$${MINIO_ACCESS_KEY:-minioadmin}" \
+	MINIO_SECRET_KEY="$${MINIO_SECRET_KEY:-minioadmin123}" \
+	MINIO_BUCKET="$${MINIO_BUCKET:-magicbook}" \
+	go run cmd/api/main.go
 
 # 本地 Docker Compose
 .PHONY: up-local

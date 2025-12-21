@@ -25,7 +25,7 @@ type Config struct {
 func Load() (*Config, error) {
 	cfg := &Config{
 		Env:            getEnv("ENV", "development"),
-		Port:           getEnvInt("PORT", 8080),
+		Port:           getEnvInt("PORT", 13000),
 		MySQLDSN:       getEnv("MYSQL_DSN", "root:password@tcp(localhost:3306)/magicbook?charset=utf8mb4&parseTime=True&loc=Local"),
 		RedisAddr:      getEnv("REDIS_ADDR", "localhost:6379"),
 		RedisPassword:  getEnv("REDIS_PASSWORD", ""),

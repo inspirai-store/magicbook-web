@@ -83,8 +83,8 @@ export function getAccessToken(): string | null {
 // 默认 API 客户端实例
 export const apiClient = new ApiClient({
   baseUrl: typeof import.meta !== 'undefined' 
-    ? (import.meta.env?.VITE_API_URL || 'http://localhost:8080')
-    : 'http://localhost:8080',
+    ? (import.meta.env?.VITE_API_URL || 'http://localhost:13000')
+    : 'http://localhost:13000',
   getAccessToken,
 });
 

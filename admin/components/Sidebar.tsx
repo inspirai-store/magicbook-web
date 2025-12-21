@@ -24,8 +24,7 @@ export function Sidebar({ currentPage, onPageChange, onLogout }: SidebarProps) {
   const menuItems = [
     { id: 'books', label: '绘本列表', icon: BookOpen },
     { id: 'create', label: '创建绘本', icon: PlusCircle },
-    // 预留仪表盘
-    // { id: 'dashboard', label: '仪表盘', icon: LayoutDashboard },
+    { id: 'ai-settings', label: 'AI 设置', icon: Settings },
   ];
 
   return (
