@@ -1,0 +1,74 @@
+package routes
+
+import (
+	"github.com/gin-gonic/gin"
+	"github.com/yuni-ai/magic-book/internal/config"
+	"github.com/yuni-ai/magic-book/internal/handlers"
+	"github.com/yuni-ai/magic-book/internal/middleware"
+)
+
+// RegisterRoutes 注册所有路由
+func RegisterRoutes(r *gin.Engine, cfg *config.Config) {
+	// 健康检查
+	r.GET("/health", handlers.HealthCheck)
+
+	// API 路由组
+	api := r.Group("/api")
+	{
+		// ========== 管理员端路由 ==========
+		// 管理员认证路由（无需 JWT）
+		adminAuth := api.Group("/auth")
+		{
+			adminAuth.POST("/login", handlers.Login(cfg))
+		}
+
+		// 管理员书籍路由（需要管理员 JWT）
+		adminBooks := api.Group("/admin/books", middleware.Auth(cfg))
+		{
+			adminBooks.GET("", handlers.ListBooks)
+			adminBooks.POST("", handlers.CreateBook)
+			adminBooks.GET("/:id", handlers.GetBook)
+			adminBooks.PUT("/:id", handlers.UpdateBook)
+			adminBooks.DELETE("/:id", handlers.DeleteBook)
+			adminBooks.POST("/:id/objects/presign", handlers.ObjectPresign(cfg))
+			adminBooks.POST("/:id/publish", handlers.PublishBook)
+		}
+
+		// GenAI 代理路由（需要管理员 JWT）
+		genai := api.Group("/genai", middleware.Auth(cfg))
+		{
+			genai.POST("/generate", handlers.GenAIProxy(cfg))
+		}
+
+		// ========== C 端用户路由 ==========
+		// C 端认证路由（无需 JWT）
+		cAuth := api.Group("/c/auth")
+		{
+			cAuth.POST("/mock-wechat", handlers.MockWechatAuth(cfg))
+		}
+
+		// C 端用户信息（需要 C 端 JWT）
+		cUser := api.Group("/c/user", middleware.CAuth(cfg))
+		{
+			cUser.GET("/profile", handlers.GetCUserProfile)
+			cUser.PUT("/profile", handlers.UpdateCUserProfile)
+		}
+
+		// C 端绘本路由（只读，无需登录即可浏览）
+		cBooks := api.Group("/c/books")
+		{
+			cBooks.GET("", handlers.ListPublishedBooks)
+			cBooks.GET("/:id", handlers.GetPublishedBook)
+		}
+
+		// C 端收藏路由（需要 C 端 JWT）
+		cFavorites := api.Group("/c/favorites", middleware.CAuth(cfg))
+		{
+			cFavorites.GET("", handlers.ListFavorites)
+			cFavorites.POST("", handlers.AddFavorite)
+			cFavorites.DELETE("/:book_id", handlers.RemoveFavorite)
+			cFavorites.POST("/sync", handlers.SyncFavorites)
+		}
+	}
+}
+

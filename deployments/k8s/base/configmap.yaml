@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: magic-book-config
+data:
+  redis-addr: "redis-service:6379"
+

@@ -1,0 +1,17 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: magic-book-ingress
+spec:
+  rules:
+  - host: api-test.magic-book.yuni-ai.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: magic-book-api
+            port:
+              number: 80
+

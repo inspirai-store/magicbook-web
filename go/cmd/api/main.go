@@ -1,0 +1,69 @@
+package main
+
+import (
+	"fmt"
+	"log"
+	"os"
+
+	"github.com/gin-gonic/gin"
+	"github.com/yuni-ai/magic-book/internal/config"
+	"github.com/yuni-ai/magic-book/internal/db"
+	"github.com/yuni-ai/magic-book/internal/handlers"
+	"github.com/yuni-ai/magic-book/internal/middleware"
+	"github.com/yuni-ai/magic-book/internal/routes"
+)
+
+func main() {
+	// 加载配置
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("无法加载配置: %v", err)
+	}
+
+	// 初始化数据库
+	if err := db.InitMySQL(cfg.MySQLDSN); err != nil {
+		log.Fatalf("无法连接 MySQL: %v", err)
+	}
+	log.Println("✅ MySQL 连接成功")
+
+	// 初始化 Redis
+	if err := db.InitRedis(cfg.RedisAddr, cfg.RedisPassword); err != nil {
+		log.Fatalf("无法连接 Redis: %v", err)
+	}
+	log.Println("✅ Redis 连接成功")
+
+	// 自动迁移数据库（开发模式）
+	if os.Getenv("ENV") != "production" {
+		if err := db.AutoMigrate(); err != nil {
+			log.Fatalf("数据库迁移失败: %v", err)
+		}
+		log.Println("✅ 数据库迁移完成")
+	}
+
+	// 初始化对象存储（MinIO）
+	if err := handlers.InitObjectStore(cfg); err != nil {
+		log.Printf("⚠️  对象存储初始化失败: %v (继续运行，但对象存储功能不可用)", err)
+	} else {
+		log.Println("✅ 对象存储连接成功")
+	}
+
+	// 创建 Gin 引擎
+	if cfg.Env == "production" {
+		gin.SetMode(gin.ReleaseMode)
+	}
+	r := gin.Default()
+
+	// 全局中间件
+	r.Use(middleware.CORS())
+
+	// 注册路由
+	routes.RegisterRoutes(r, cfg)
+
+	// 启动服务器
+	addr := fmt.Sprintf(":%d", cfg.Port)
+	log.Printf("🚀 服务器启动在 %s", addr)
+	if err := r.Run(addr); err != nil {
+		log.Fatalf("服务器启动失败: %v", err)
+	}
+}
+

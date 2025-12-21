@@ -1,0 +1,87 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: magicbook-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: magicbook
+      TZ: Asia/Shanghai
+    ports:
+      - "3306:3306"
+    volumes:
+      - ../debug/volumes/mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-ppassword"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - magicbook
+
+  redis:
+    image: redis:7-alpine
+    container_name: magicbook-redis
+    command: redis-server --requirepass redispass
+    ports:
+      - "6379:6379"
+    volumes:
+      - ../debug/volumes/redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "redispass", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - magicbook
+
+  minio:
+    image: minio/minio:latest
+    container_name: magicbook-minio
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: minio123
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - ../debug/volumes/minio:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - magicbook
+
+  api:
+    image: golang:1.23-alpine
+    container_name: magicbook-api
+    working_dir: /app
+    environment:
+      ENV: development
+      PORT: 8080
+      MYSQL_DSN: root:password@tcp(mysql:3306)/magicbook?charset=utf8mb4&parseTime=True&loc=Local
+      REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: redispass
+      JWT_SECRET: dev-secret-key-change-in-production
+    ports:
+      - "8080:8080"
+    volumes:
+      - ../go:/app
+      - ../debug/log:/var/log/magicbook
+    command: sh -c "go mod download && go run cmd/api/main.go"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - magicbook
+
+networks:
+  magicbook:
+    driver: bridge
+

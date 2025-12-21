@@ -1,0 +1,8 @@
+
+{
+  "name": "奇幻绘本 AI",
+  "description": "利用 AI 为孩子打造专属的个性化绘本。输入孩子的姓名和兴趣，即可生成图文并茂的独特故事。",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}

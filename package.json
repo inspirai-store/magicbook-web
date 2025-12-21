@@ -1,0 +1,16 @@
+{
+  "name": "magic-book-monorepo",
+  "private": true,
+  "packageManager": "yarn@1.22.22",
+  "workspaces": [
+    "book",
+    "admin",
+    "core"
+  ],
+  "scripts": {
+    "dev:book": "yarn workspace book dev",
+    "dev:admin": "yarn workspace admin dev",
+    "build:book": "yarn workspace book build",
+    "build:admin": "yarn workspace admin build"
+  }
+}

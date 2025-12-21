@@ -1,0 +1,32 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: yuni-ai-uat
+
+bases:
+  - ../../base
+
+namePrefix: uat-
+
+commonLabels:
+  env: uat
+
+images:
+  - name: magic-book-api
+    newTag: uat-latest
+
+replicas:
+  - name: magic-book-api
+    count: 2
+
+patchesStrategicMerge:
+  - ingress-patch.yaml
+
+secretGenerator:
+  - name: magic-book-secret
+    behavior: replace
+    literals:
+      - mysql-dsn=root:uatpass@tcp(mysql-uat:3306)/magicbook?charset=utf8mb4&parseTime=True&loc=Local
+      - redis-password=uatredis
+      - jwt-secret=uat-jwt-secret-replace-me
+
