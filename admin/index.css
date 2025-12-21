@@ -3,9 +3,8 @@
 @tailwind utilities;
 
 @layer base {
-...
   body {
-    @apply bg-gray-50 text-slate-600 font-sans antialiased;
+    @apply bg-slate-50 text-slate-600 font-sans antialiased;
   }
   
   h1, h2, h3, h4, h5, h6 {
@@ -14,36 +13,53 @@
 }
 
 @layer components {
-  .glass-panel {
-    @apply bg-white/70 backdrop-blur-md border border-white/20 shadow-magic;
-  }
-  
+/* 基础毛玻璃面板 */
+.glass-panel {
+  background-color: rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-right: 1px solid rgba(255, 255, 255, 0.5);
+  @apply shadow-magic;
+}
+
+/* 深色毛玻璃面板 */
+.glass-panel-dark {
+  background-color: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  @apply shadow-2xl;
+}
+
   .magic-card {
-    @apply bg-white rounded-2xl shadow-magic hover:shadow-magic-hover transition-all duration-300 border border-transparent hover:border-magic/10;
+    @apply bg-white rounded-2xl shadow-magic hover:shadow-magic-hover transition-all duration-300 border border-slate-100 hover:border-primary/20;
   }
   
   .btn-primary {
-    @apply bg-primary text-white px-6 py-2.5 rounded-xl font-semibold hover:bg-primary-dark transition-all active:scale-95 shadow-lg shadow-primary/20;
+    @apply bg-primary text-white px-6 py-2.5 rounded-xl font-semibold hover:bg-primary-dark transition-all active:scale-95 shadow-sm;
   }
   
   .btn-magic {
-    @apply bg-magic text-white px-6 py-2.5 rounded-xl font-semibold hover:bg-magic-dark transition-all active:scale-95 shadow-lg shadow-magic/20;
+    @apply bg-magic text-white px-6 py-2.5 rounded-xl font-semibold hover:bg-magic-dark transition-all active:scale-95 shadow-sm;
   }
   
   .btn-ghost {
     @apply px-6 py-2.5 rounded-xl font-medium text-slate-600 hover:bg-slate-100 transition-all active:scale-95;
   }
 
-  /* 魔法流光效果 */
+  /* 移除渐变，使用纯色加半透明叠加模拟深度 */
   .magic-shimmer {
-    background: linear-gradient(
-      90deg,
-      rgba(255, 140, 66, 0) 0%,
-      rgba(255, 140, 66, 0.1) 50%,
-      rgba(255, 140, 66, 0) 100%
-    );
-    background-size: 200% 100%;
-    animation: magic-shimmer 2s infinite;
+    @apply relative overflow-hidden;
+  }
+  
+  .magic-shimmer::after {
+    content: "";
+    @apply absolute inset-0 bg-white/20;
+    animation: shimmer-pure 2s infinite;
+  }
+
+  @keyframes shimmer-pure {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
   }
 }
-

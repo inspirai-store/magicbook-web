@@ -11,19 +11,23 @@ export default {
     extend: {
       colors: {
         primary: {
-          DEFAULT: '#4F46E5', // Deep Indigo
-          light: '#6366F1',
-          dark: '#4338CA',
+          DEFAULT: '#6366F1', // Indigo 500
+          light: '#818CF8',
+          dark: '#4F46E5',
         },
         magic: {
-          DEFAULT: '#FF8C42', // Magic Orange
-          light: '#FFA66B',
-          dark: '#E6762E',
+          DEFAULT: '#F59E0B', // Amber 500
+          light: '#FBBF24',
+          dark: '#D97706',
         },
         slate: {
-          900: '#0F172A',
-          600: '#475569',
+          50: '#F8FAFC',
+          100: '#F1F5F9',
+          200: '#E2E8F0',
+          300: '#CBD5E1',
           400: '#94A3B8',
+          600: '#475569',
+          900: '#0F172A',
         },
       },
       fontFamily: {

@@ -17,14 +17,12 @@ export interface Page {
 
 /**
  * Book（当前形态）
- * - hybrid 模式下，后端主要持久化元数据（id/title/childName/theme/artStyle/createdAt 等）
+ * - hybrid 模式下，后端主要持久化元数据（id/title/theme/artStyle/createdAt 等）
  * - pages/audio 等大字段可逐步迁移到对象存储 + 预签名 URL
  */
 export interface Book {
   id: number;               // 后端返回数字 ID
   title: string;
-  childName?: string;       // 前端使用 camelCase
-  child_name?: string;      // 后端返回 snake_case
   pages: Page[];
   theme: string;
   artStyle?: string;        // 前端使用 camelCase
@@ -36,14 +34,33 @@ export interface Book {
   status?: string;          // draft, reviewing, published, archived
   content_key?: string;     // 对象存储 key
   published_at?: string;    // 发布时间
+  // 生成配置（可选，用于记录生成时的设置）
+  age?: string;
 }
 
+// 故事类型
+export type StoryType = 'adventure' | 'education' | 'bedtime' | 'fable';
+// 情感色调
+export type EmotionTone = 'warm' | 'brave' | 'funny' | 'inspiring';
+// 教育主题
+export type EduTheme = 'kindness' | 'honesty' | 'courage' | 'sharing';
+// 角色类型
+export type CharacterType = 'animal' | 'human' | 'fantasy' | 'robot';
+// 场景设定
+export type SceneSetting = 'forest' | 'city' | 'space' | 'ocean' | 'magic';
+
 export interface BookFormData {
-  childName: string;
-  age: string;
-  theme: string;
-  interests: string;
-  artStyle: string;
+  age: string;                          // 目标年龄
+  theme: string;                        // 故事主题
+  interests: string;                    // 兴趣爱好（自由文本补充）
+  artStyle: string;                     // 画风偏好
+  // 增强配置选项
+  pageCount?: '5' | '8' | '10' | '12';  // 故事长度（页数）
+  storyType?: StoryType;                // 故事类型
+  emotionTone?: EmotionTone;            // 情感色调
+  eduTheme?: EduTheme;                  // 教育主题
+  characterType?: CharacterType;        // 角色类型
+  sceneSetting?: SceneSetting;          // 场景设定
 }
 
 export enum AppState {

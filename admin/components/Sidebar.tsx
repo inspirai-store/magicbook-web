@@ -32,10 +32,10 @@ export function Sidebar({ currentPage, onPageChange, onLogout }: SidebarProps) {
     <aside className="w-64 h-screen glass-panel fixed left-0 top-0 flex flex-col z-20">
       <div className="p-8">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/30">
+          <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
             <Sparkles className="text-white w-6 h-6" />
           </div>
-          <h1 className="text-xl font-black bg-clip-text text-transparent bg-gradient-to-r from-primary to-magic">
+          <h1 className="text-xl font-black text-slate-900">
             Magic Book
           </h1>
         </div>
@@ -71,9 +71,9 @@ export function Sidebar({ currentPage, onPageChange, onLogout }: SidebarProps) {
       </nav>
 
       <div className="p-4 mt-auto">
-        <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100">
+        <div className="bg-white/50 rounded-2xl p-4 border border-white/60">
           <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-primary to-magic flex items-center justify-center text-white font-bold">
+            <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-white font-bold">
               A
             </div>
             <div>
