@@ -8,6 +8,7 @@ import { Book, ApiClient, setAccessToken } from '@yuni-ai/core';
 import { LoginPage } from './pages/LoginPage';
 import { BooksPage } from './pages/BooksPage';
 import { CreateBookPage } from './pages/CreateBookPage';
+import { Layout } from './components/Layout';
 
 // 管理端 API 客户端
 const adminApi = new ApiClient({
@@ -89,68 +90,36 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* 顶部导航 */}
-      <header className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
-          <h1 className="text-xl font-bold text-gray-800">
-            📚 Magic Book 管理后台
-          </h1>
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => setCurrentPage('books')}
-              className={`px-4 py-2 rounded-lg font-medium ${
-                currentPage === 'books' ? 'bg-orange-100 text-orange-600' : 'text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              绘本列表
-            </button>
-            <button
-              onClick={() => setCurrentPage('create')}
-              className={`px-4 py-2 rounded-lg font-medium ${
-                currentPage === 'create' ? 'bg-orange-100 text-orange-600' : 'text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              + 创建绘本
-            </button>
-            <button
-              onClick={handleLogout}
-              className="text-gray-400 hover:text-gray-600 text-sm"
-            >
-              退出登录
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* 主内容区 */}
-      <main className="max-w-7xl mx-auto px-4 py-8">
-        {currentPage === 'books' && (
-          <BooksPage 
-            books={books} 
-            loading={loading}
-            onRefresh={loadBooks}
-            onPublish={handlePublish}
-            onDelete={handleDelete}
-            onEdit={(book) => { setEditingBook(book); setCurrentPage('edit'); }}
-          />
-        )}
-        {currentPage === 'create' && (
-          <CreateBookPage 
-            adminApi={adminApi}
-            onSuccess={handleCreateSuccess}
-            onCancel={() => setCurrentPage('books')}
-          />
-        )}
-        {currentPage === 'edit' && editingBook && (
-          <CreateBookPage 
-            adminApi={adminApi}
-            editingBook={editingBook}
-            onSuccess={handleCreateSuccess}
-            onCancel={() => setCurrentPage('books')}
-          />
-        )}
-      </main>
-    </div>
+    <Layout 
+      currentPage={currentPage} 
+      onPageChange={setCurrentPage} 
+      onLogout={handleLogout}
+    >
+      {currentPage === 'books' && (
+        <BooksPage 
+          books={books} 
+          loading={loading}
+          onRefresh={loadBooks}
+          onPublish={handlePublish}
+          onDelete={handleDelete}
+          onEdit={(book) => { setEditingBook(book); setCurrentPage('edit'); }}
+        />
+      )}
+      {currentPage === 'create' && (
+        <CreateBookPage 
+          adminApi={adminApi}
+          onSuccess={handleCreateSuccess}
+          onCancel={() => setCurrentPage('books')}
+        />
+      )}
+      {currentPage === 'edit' && editingBook && (
+        <CreateBookPage 
+          adminApi={adminApi}
+          editingBook={editingBook}
+          onSuccess={handleCreateSuccess}
+          onCancel={() => setCurrentPage('books')}
+        />
+      )}
+    </Layout>
   );
 }

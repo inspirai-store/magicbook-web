@@ -6,12 +6,12 @@ import (
 	"gorm.io/gorm"
 )
 
-// User 用户表
+// User 用户表（管理员）
 type User struct {
 	ID        uint           `gorm:"primarykey" json:"id"`
-	Username  string         `gorm:"uniqueIndex;not null" json:"username"`
-	Password  string         `gorm:"not null" json:"-"` // 密码不返回给前端
-	Role      string         `gorm:"not null;default:'admin'" json:"role"`
+	Username  string         `gorm:"uniqueIndex;not null;size:64" json:"username"`
+	Password  string         `gorm:"not null;size:256" json:"-"` // 密码不返回给前端
+	Role      string         `gorm:"not null;default:'admin';size:20" json:"role"`
 	CreatedAt time.Time      `json:"created_at"`
 	UpdatedAt time.Time      `json:"updated_at"`
 	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`

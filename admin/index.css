@@ -1,0 +1,49 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+...
+  body {
+    @apply bg-gray-50 text-slate-600 font-sans antialiased;
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    @apply text-slate-900 font-extrabold tracking-tight;
+  }
+}
+
+@layer components {
+  .glass-panel {
+    @apply bg-white/70 backdrop-blur-md border border-white/20 shadow-magic;
+  }
+  
+  .magic-card {
+    @apply bg-white rounded-2xl shadow-magic hover:shadow-magic-hover transition-all duration-300 border border-transparent hover:border-magic/10;
+  }
+  
+  .btn-primary {
+    @apply bg-primary text-white px-6 py-2.5 rounded-xl font-semibold hover:bg-primary-dark transition-all active:scale-95 shadow-lg shadow-primary/20;
+  }
+  
+  .btn-magic {
+    @apply bg-magic text-white px-6 py-2.5 rounded-xl font-semibold hover:bg-magic-dark transition-all active:scale-95 shadow-lg shadow-magic/20;
+  }
+  
+  .btn-ghost {
+    @apply px-6 py-2.5 rounded-xl font-medium text-slate-600 hover:bg-slate-100 transition-all active:scale-95;
+  }
+
+  /* 魔法流光效果 */
+  .magic-shimmer {
+    background: linear-gradient(
+      90deg,
+      rgba(255, 140, 66, 0) 0%,
+      rgba(255, 140, 66, 0.1) 50%,
+      rgba(255, 140, 66, 0) 100%
+    );
+    background-size: 200% 100%;
+    animation: magic-shimmer 2s infinite;
+  }
+}
+
