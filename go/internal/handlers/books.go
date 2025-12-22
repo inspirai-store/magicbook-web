@@ -2,15 +2,18 @@ package handlers
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/yuni-ai/magic-book/internal/config"
 	"github.com/yuni-ai/magic-book/internal/db"
+	"github.com/yuni-ai/magic-book/internal/storage"
 )
 
 // HealthCheck 健康检查
@@ -51,32 +54,58 @@ func CreateBook(c *gin.Context) {
 		return
 	}
 
-	// 如果有临时 content_key,重命名为正式路径
-	if book.ContentKey != "" && objectStore != nil {
+	// 如果有临时 content_key，重命名为正式路径
+	if book.ContentKey != "" && objectStore != nil && strings.HasPrefix(book.ContentKey, "books/temp-") {
 		ctx := context.Background()
+		cfg, _ := config.Load()
 		
-		// 检查是否是临时路径 (books/temp-xxx/content.json)
-		newContentKey := fmt.Sprintf("books/%d/content.json", book.ID)
+		oldPrefix := book.ContentKey
+		newPrefix := fmt.Sprintf("books/%d/", book.ID)
 		
-		// 尝试复制对象到新位置（MinIO 支持 CopyObject）
 		store, ok := objectStore.(interface {
 			CopyObject(ctx context.Context, bucket, srcKey, dstKey string) error
+			RemoveObject(ctx context.Context, bucket, key string) error
 		})
 		
 		if ok {
-			cfg, _ := config.Load()
-			if err := store.CopyObject(ctx, cfg.MinIOBucket, book.ContentKey, newContentKey); err == nil {
-				// 复制成功，删除临时对象
-				if delStore, ok := objectStore.(interface {
-					RemoveObject(ctx context.Context, bucket, key string) error
-				}); ok {
-					_ = delStore.RemoveObject(ctx, cfg.MinIOBucket, book.ContentKey)
+			// 逐个复制对象到正式路径
+			for i := 1; i <= book.PageCount; i++ {
+				// 复制 page JSON
+				oldKey := fmt.Sprintf("%spage-%d.json", oldPrefix, i)
+				newKey := fmt.Sprintf("%spage-%d.json", newPrefix, i)
+				if err := store.CopyObject(ctx, cfg.MinIOBucket, oldKey, newKey); err == nil {
+					_ = store.RemoveObject(ctx, cfg.MinIOBucket, oldKey)
+				}
+				
+				// 复制图片（尝试多种扩展名）
+				for _, ext := range []string{"png", "jpg", "webp"} {
+					oldKey := fmt.Sprintf("%spage-%d-image.%s", oldPrefix, i, ext)
+					newKey := fmt.Sprintf("%spage-%d-image.%s", newPrefix, i, ext)
+					if err := store.CopyObject(ctx, cfg.MinIOBucket, oldKey, newKey); err == nil {
+						_ = store.RemoveObject(ctx, cfg.MinIOBucket, oldKey)
+						break
+					}
+				}
+				
+				// 复制音频（尝试多种扩展名）
+				for _, ext := range []string{"pcm", "wav", "mp3"} {
+					oldKeyCn := fmt.Sprintf("%spage-%d-audio-cn.%s", oldPrefix, i, ext)
+					newKeyCn := fmt.Sprintf("%spage-%d-audio-cn.%s", newPrefix, i, ext)
+					if err := store.CopyObject(ctx, cfg.MinIOBucket, oldKeyCn, newKeyCn); err == nil {
+						_ = store.RemoveObject(ctx, cfg.MinIOBucket, oldKeyCn)
+					}
+					
+					oldKeyEn := fmt.Sprintf("%spage-%d-audio-en.%s", oldPrefix, i, ext)
+					newKeyEn := fmt.Sprintf("%spage-%d-audio-en.%s", newPrefix, i, ext)
+					if err := store.CopyObject(ctx, cfg.MinIOBucket, oldKeyEn, newKeyEn); err == nil {
+						_ = store.RemoveObject(ctx, cfg.MinIOBucket, oldKeyEn)
+					}
+				}
 				}
 				
 				// 更新数据库中的 content_key
-				book.ContentKey = newContentKey
-				db.DB.Model(&book).Update("content_key", newContentKey)
-			}
+			book.ContentKey = newPrefix
+			db.DB.Model(&book).Update("content_key", newPrefix)
 		}
 	}
 
@@ -134,9 +163,59 @@ type UploadBookContentRequest struct {
 // UploadBookContentResponse 上传绘本内容响应
 type UploadBookContentResponse struct {
 	ContentKey string `json:"content_key"`
+	PageCount  int    `json:"page_count"`
 }
 
-// UploadBookContent 上传绘本完整内容到对象存储
+// decodeBase64Data 解码 Base64 数据（支持 Data URL 格式）
+// 返回：二进制数据、MIME 类型、错误
+func decodeBase64Data(dataURL string) ([]byte, string, error) {
+	// 如果是 Data URL 格式（data:image/png;base64,xxx），先提取 Base64 部分
+	mimeType := "application/octet-stream" // 默认类型
+	base64Str := dataURL
+	
+	if strings.HasPrefix(dataURL, "data:") {
+		parts := strings.SplitN(dataURL, ",", 2)
+		if len(parts) != 2 {
+			return nil, "", fmt.Errorf("无效的 Data URL 格式")
+		}
+		// 提取 MIME 类型
+		header := parts[0] // data:image/png;base64
+		if strings.Contains(header, ";") {
+			mimeType = strings.TrimPrefix(strings.Split(header, ";")[0], "data:")
+		}
+		base64Str = parts[1]
+	}
+	
+	// 解码 Base64
+	data, err := base64.StdEncoding.DecodeString(base64Str)
+	if err != nil {
+		return nil, "", fmt.Errorf("Base64 解码失败: %w", err)
+	}
+	
+	return data, mimeType, nil
+}
+
+// getFileExtension 根据 MIME 类型获取文件扩展名
+func getFileExtension(mimeType string) string {
+	switch mimeType {
+	case "image/png":
+		return "png"
+	case "image/jpeg", "image/jpg":
+		return "jpg"
+	case "image/webp":
+		return "webp"
+	case "audio/pcm", "audio/l16":
+		return "pcm"
+	case "audio/wav":
+		return "wav"
+	case "audio/mp3", "audio/mpeg":
+		return "mp3"
+	default:
+		return "bin"
+	}
+}
+
+// UploadBookContent 上传绘本完整内容到对象存储（分片存储）
 func UploadBookContent(cfg *config.Config) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var req UploadBookContentRequest
@@ -156,42 +235,110 @@ func UploadBookContent(cfg *config.Config) gin.HandlerFunc {
 			return
 		}
 
-		// 生成临时存储路径（使用 UUID 避免冲突）
+		// 生成临时目录路径（使用 UUID 避免冲突）
 		tempID := uuid.New().String()
-		contentKey := fmt.Sprintf("books/temp-%s/content.json", tempID)
-
-		// 序列化 pages 为 JSON
-		pagesJSON, err := json.Marshal(req.Pages)
+		contentKeyPrefix := fmt.Sprintf("books/temp-%s/", tempID)
+		
+		ctx := context.Background()
+		
+		// 准备批量上传的对象列表
+		var uploads []storage.ObjectUpload
+		
+		// 遍历每一页，提取并上传对象
+		for i, page := range req.Pages {
+			pageNum := i + 1
+			
+			// 1. 提取文本数据并保存为 JSON
+			pageData := map[string]interface{}{
+				"textCn":      page["textCn"],
+				"textEn":      page["textEn"],
+				"imagePrompt": page["imagePrompt"],
+			}
+			pageJSON, err := json.Marshal(pageData)
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "序列化内容失败"})
+				c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("序列化第 %d 页失败: %v", pageNum, err)})
 			return
 		}
-
-		// 上传到 MinIO
-		ctx := context.Background()
+			uploads = append(uploads, storage.ObjectUpload{
+				Key:         fmt.Sprintf("%spage-%d.json", contentKeyPrefix, pageNum),
+				Data:        pageJSON,
+				ContentType: "application/json",
+			})
+			
+		// 2. 提取图片数据（如果存在）
+		if imageURL, ok := page["imageUrl"].(string); ok && imageURL != "" {
+			// 如果是 Base64 Data URL，解码并上传
+			if strings.HasPrefix(imageURL, "data:") {
+				imageData, mimeType, err := decodeBase64Data(imageURL)
+				if err != nil {
+					// 图片解析失败，记录警告但不中断（可能是外部 URL）
+					fmt.Printf("警告: 第 %d 页图片解析失败: %v\n", pageNum, err)
+				} else {
+					ext := getFileExtension(mimeType)
+					uploads = append(uploads, storage.ObjectUpload{
+						Key:         fmt.Sprintf("%spage-%d-image.%s", contentKeyPrefix, pageNum, ext),
+						Data:        imageData,
+						ContentType: mimeType,
+					})
+				}
+			}
+			// 如果是外部 URL（如 https://...），不处理，前端直接使用
+		}
+			
+			// 3. 提取中文音频（如果存在）
+			if audioCn, ok := page["audioDataCn"].(string); ok && audioCn != "" {
+				audioData, mimeType, err := decodeBase64Data(audioCn)
+				if err != nil {
+					fmt.Printf("警告: 第 %d 页中文音频解析失败: %v\n", pageNum, err)
+				} else {
+					ext := getFileExtension(mimeType)
+					uploads = append(uploads, storage.ObjectUpload{
+						Key:         fmt.Sprintf("%spage-%d-audio-cn.%s", contentKeyPrefix, pageNum, ext),
+						Data:        audioData,
+						ContentType: mimeType,
+					})
+				}
+			}
+			
+			// 4. 提取英文音频（如果存在）
+			if audioEn, ok := page["audioDataEn"].(string); ok && audioEn != "" {
+				audioData, mimeType, err := decodeBase64Data(audioEn)
+				if err != nil {
+					fmt.Printf("警告: 第 %d 页英文音频解析失败: %v\n", pageNum, err)
+				} else {
+					ext := getFileExtension(mimeType)
+					uploads = append(uploads, storage.ObjectUpload{
+						Key:         fmt.Sprintf("%spage-%d-audio-en.%s", contentKeyPrefix, pageNum, ext),
+						Data:        audioData,
+						ContentType: mimeType,
+					})
+				}
+			}
+		}
+		
+		// 批量上传所有对象
 		store, ok := objectStore.(interface {
-			PutObject(ctx context.Context, bucket, objectKey string, data []byte, contentType string) error
+			PutObjectBatch(ctx context.Context, bucket string, objects []storage.ObjectUpload) error
 		})
 		
 		if !ok {
-			// 降级处理：使用预签名 URL（如果直接上传不支持）
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "对象存储不支持直接上传"})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "对象存储不支持批量上传"})
 			return
 		}
 
-		// 直接上传 JSON 数据
-		if err := store.PutObject(ctx, cfg.MinIOBucket, contentKey, pagesJSON, "application/json"); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "上传内容失败: " + err.Error()})
+		if err := store.PutObjectBatch(ctx, cfg.MinIOBucket, uploads); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "批量上传失败: " + err.Error()})
 			return
 		}
 
 		c.JSON(http.StatusOK, UploadBookContentResponse{
-			ContentKey: contentKey,
+			ContentKey: contentKeyPrefix,
+			PageCount:  len(req.Pages),
 		})
 	}
 }
 
-// GetBookContent 获取绘本完整内容（从对象存储读取）
+// GetBookContent 获取绘本完整内容（管理端使用，返回插槽 URL 列表）
 func GetBookContent(cfg *config.Config) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		bookID := c.Param("id")
@@ -205,7 +352,7 @@ func GetBookContent(cfg *config.Config) gin.HandlerFunc {
 
 		// 检查是否有 content_key
 		if book.ContentKey == "" {
-			c.JSON(http.StatusOK, gin.H{"pages": []interface{}{}})
+			c.JSON(http.StatusOK, gin.H{"page_count": 0, "pages": []interface{}{}})
 			return
 		}
 
@@ -215,31 +362,78 @@ func GetBookContent(cfg *config.Config) gin.HandlerFunc {
 			return
 		}
 
-		// 从 MinIO 读取内容
-		ctx := c.Request.Context()
+		// 检查是否有 page_count
+		if book.PageCount <= 0 {
+			c.JSON(http.StatusOK, gin.H{"page_count": 0, "pages": []interface{}{}})
+			return
+		}
+
+		// 获取公开 URL 生成器和对象存在检查器
 		store, ok := objectStore.(interface {
-			GetObject(ctx context.Context, bucket, objectKey string) ([]byte, error)
+			GetPublicURL(bucket, objectKey string) string
+			ObjectExists(ctx context.Context, bucket, objectKey string) (bool, error)
 		})
 
 		if !ok {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "对象存储不支持读取"})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "对象存储不支持公开 URL"})
 			return
 		}
 
-		data, err := store.GetObject(ctx, cfg.MinIOBucket, book.ContentKey)
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "读取内容失败: " + err.Error()})
-			return
+		// 支持的音频扩展名列表（按优先级排序）
+		audioExtensions := []string{"mp3", "pcm", "wav", "bin"}
+
+		// 查找实际存在的音频文件
+		findAudioURL := func(prefix string, pageNum int, audioType string) string {
+			for _, ext := range audioExtensions {
+				key := fmt.Sprintf("%spage-%d-audio-%s.%s", prefix, pageNum, audioType, ext)
+				exists, err := store.ObjectExists(c.Request.Context(), cfg.MinIOBucket, key)
+				if err == nil && exists {
+					return store.GetPublicURL(cfg.MinIOBucket, key)
+				}
+			}
+			return "" // 没有找到音频文件
 		}
 
-		// 解析 JSON 并返回
-		var pages []map[string]interface{}
-		if err := json.Unmarshal(data, &pages); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "解析内容失败"})
-			return
+		// 支持的图片扩展名列表
+		imageExtensions := []string{"png", "jpg", "jpeg", "webp"}
+
+		// 查找实际存在的图片文件
+		findImageURL := func(prefix string, pageNum int) string {
+			for _, ext := range imageExtensions {
+				key := fmt.Sprintf("%spage-%d-image.%s", prefix, pageNum, ext)
+				exists, err := store.ObjectExists(c.Request.Context(), cfg.MinIOBucket, key)
+				if err == nil && exists {
+					return store.GetPublicURL(cfg.MinIOBucket, key)
+				}
+			}
+			return "" // 没有找到图片文件
 		}
 
-		c.JSON(http.StatusOK, gin.H{"pages": pages})
+		// 生成插槽 URL 列表
+		type PageSlot struct {
+			TextURL    string `json:"text_url"`
+			ImageURL   string `json:"image_url,omitempty"`
+			AudioCnURL string `json:"audio_cn_url,omitempty"`
+			AudioEnURL string `json:"audio_en_url,omitempty"`
+		}
+
+		var pageSlots []PageSlot
+		contentPrefix := book.ContentKey
+
+		for i := 1; i <= book.PageCount; i++ {
+			slot := PageSlot{
+				TextURL:    store.GetPublicURL(cfg.MinIOBucket, fmt.Sprintf("%spage-%d.json", contentPrefix, i)),
+				ImageURL:   findImageURL(contentPrefix, i),
+				AudioCnURL: findAudioURL(contentPrefix, i, "cn"),
+				AudioEnURL: findAudioURL(contentPrefix, i, "en"),
+			}
+			pageSlots = append(pageSlots, slot)
+		}
+
+		c.JSON(http.StatusOK, gin.H{
+			"page_count": book.PageCount,
+			"pages":      pageSlots,
+		})
 	}
 }
 

@@ -7,9 +7,11 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { 
   Book, 
   Page,
+  PageSlot,
   ApiClient,
   generateImage,
   generateAudio,
+  fetchPagesFromSlots,
   StoryType, 
   EmotionTone, 
   EduTheme, 
@@ -75,6 +77,7 @@ const artStyles = [
 
 // 故事长度选项
 const pageCounts = [
+  { id: '1', name: '1 页', desc: '快速测试' },
   { id: '5', name: '5 页', desc: '简短故事' },
   { id: '8', name: '8 页', desc: '标准故事' },
   { id: '10', name: '10 页', desc: '中篇故事' },
@@ -132,6 +135,8 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onCancel }: C
   const [pageState, setPageState] = useState<PageState>('editing');
   // 生成的绘本数据
   const [generatedBook, setGeneratedBook] = useState<GeneratedBook | null>(null);
+  // 编辑模式下内容是否已加载（防止重复加载）
+  const [contentLoaded, setContentLoaded] = useState(false);
   // 当前预览的页码（0-indexed）
   const [previewPage, setPreviewPage] = useState(0);
   // 生成进度
@@ -150,7 +155,7 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onCancel }: C
   const [interests, setInterests] = useState('');
   
   // 增强配置选项
-  const [pageCount, setPageCount] = useState<'5' | '8' | '10' | '12'>('8');
+  const [pageCount, setPageCount] = useState<'1' | '5' | '8' | '10' | '12'>('8');
   const [storyType, setStoryType] = useState<StoryType>('adventure');
   const [emotionTone, setEmotionTone] = useState<EmotionTone>('warm');
   const [eduTheme, setEduTheme] = useState<EduTheme>('kindness');
@@ -170,18 +175,40 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onCancel }: C
     sceneSettingName: sceneSettings.find(s => s.id === sceneSetting)?.name || '神秘森林',
   }), [title, theme, artStyle, age, pageCount, storyType, emotionTone, characterType, sceneSetting]);
 
-  // 编辑模式：加载已保存的 pages 内容
+  // 编辑模式：加载已保存的 pages 内容（仅在未加载时执行一次）
   useEffect(() => {
-    if (isEditing && editingBook?.id && editingBook?.content_key) {
+    if (isEditing && editingBook?.id && editingBook?.content_key && !contentLoaded) {
       const loadContent = async () => {
         try {
-          const resp = await adminApi.get<{ pages: Page[] }>(`/api/admin/books/${editingBook.id}/content`);
+          // 1. 获取 PageSlot[] (URL 列表)
+          const resp = await adminApi.get<{ pages: PageSlot[]; page_count: number }>(
+            `/api/admin/books/${editingBook.id}/content`
+          );
+          
           if (resp.pages && resp.pages.length > 0) {
-            setGeneratedBook({
-              title: editingBook.title,
-              pages: resp.pages,
-            });
-            setPageState('previewing');
+            // 2. 生成所有页面的索引
+            const indices = resp.pages.map((_, i) => i);
+            
+            // 3. 从 URL 获取实际内容，转换为 Page[]
+            const pagesMap = await fetchPagesFromSlots(resp.pages, indices);
+            
+            // 4. 转换 Map 为数组
+            const pages: Page[] = [];
+            for (let i = 0; i < resp.pages.length; i++) {
+              const page = pagesMap.get(i);
+              if (page) {
+                pages.push(page);
+              }
+            }
+            
+            if (pages.length > 0) {
+              setGeneratedBook({
+                title: editingBook.title,
+                pages: pages,
+              });
+              setPageState('previewing');
+              setContentLoaded(true); // 标记为已加载
+            }
           }
         } catch (err) {
           console.error('加载绘本内容失败:', err);
@@ -189,7 +216,7 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onCancel }: C
       };
       loadContent();
     }
-  }, [isEditing, editingBook?.id, editingBook?.content_key, adminApi]);
+  }, [isEditing, editingBook?.id, editingBook?.content_key, adminApi, contentLoaded]);
 
   // GenAI 生成 - 三步流程：生成故事 -> 生成插图 -> 生成配音
   const handleGenAICreate = async () => {
@@ -236,12 +263,12 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onCancel }: C
           percentage: 10 + Math.floor(((i + 1) / totalPages) * 40) 
         });
         
-        try {
+        // 生成图片，失败则终止
           page.imageUrl = await generateImage(page.imagePrompt, artStyle, adminApi);
-        } catch (err) {
-          console.error(`图像生成失败 (第 ${i + 1} 页):`, err);
-          // 降级处理：使用占位图
-          page.imageUrl = `https://placehold.co/800x800/fb923c/ffffff?text=Page+${i + 1}`;
+        
+        // 验证图片是否成功生成（必须是 Data URL）
+        if (!page.imageUrl || !page.imageUrl.startsWith('data:')) {
+          throw new Error(`第 ${i + 1} 页图片生成失败`);
         }
       }
       
@@ -256,14 +283,16 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onCancel }: C
           percentage: 50 + Math.floor(((i + 1) / totalPages) * 50) 
         });
         
-        try {
-          // 生成中文配音
+        // 生成中文配音，失败则终止
           page.audioDataCn = await generateAudio(`温柔朗读：${page.textCn}`, 'Kore', adminApi);
-          // 生成英文配音
+        if (!page.audioDataCn) {
+          throw new Error(`第 ${i + 1} 页中文配音生成失败`);
+        }
+        
+        // 生成英文配音，失败则终止
           page.audioDataEn = await generateAudio(`Friendly reading: ${page.textEn}`, 'Puck', adminApi);
-        } catch (err) {
-          console.error(`音频生成失败 (第 ${i + 1} 页):`, err);
-          // 降级处理：继续，但该页无音频
+        if (!page.audioDataEn) {
+          throw new Error(`第 ${i + 1} 页英文配音生成失败`);
         }
       }
       
@@ -287,7 +316,7 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onCancel }: C
     setError('');
     try {
       // 步骤 1: 上传 pages 内容到对象存储
-      const uploadResp = await adminApi.post<{ content_key: string }>('/api/admin/books/content', {
+      const uploadResp = await adminApi.post<{ content_key: string; page_count: number }>('/api/admin/books/content', {
         pages: generatedBook.pages,
       });
       
@@ -295,13 +324,14 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onCancel }: C
         throw new Error('上传内容失败：未返回 content_key');
       }
       
-      // 步骤 2: 创建书籍记录，带上 content_key
+      // 步骤 2: 创建书籍记录，带上 content_key 和 page_count
       await adminApi.post<{ id: number }>('/api/admin/books', {
         title: generatedBook.title || `${theme}的奇妙故事`,
         theme,
         art_style: artStyle,
         status: 'draft',
         content_key: uploadResp.content_key,
+        page_count: uploadResp.page_count || generatedBook.pages.length,
       });
       
       // 保存成功，短暂延迟后返回列表页
@@ -324,29 +354,54 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onCancel }: C
     setError('');
   };
 
-  // 播放音频
-  const playAudio = async (audioBase64: string, lang: 'cn' | 'en') => {
+  // 播放音频（支持 PCM 和 MP3 格式）
+  const playAudio = async (audioData: string, lang: 'cn' | 'en') => {
     try {
-      // 导入音频工具
-      const { decode, decodeAudioData } = await import('../utils/audioUtils');
-      
-      // 解码 Base64 为 Uint8Array
-      const audioData = decode(audioBase64);
-      
-      // 创建 AudioContext
       const audioContext = new AudioContext();
       
-      // 解码为 AudioBuffer（Gemini TTS 采样率为 24000Hz）
-      const audioBuffer = await decodeAudioData(audioData, audioContext, 24000, 1);
-      
-      // 播放
-      const source = audioContext.createBufferSource();
-      source.buffer = audioBuffer;
-      source.connect(audioContext.destination);
-      source.start(0);
+      // 检查是否是 Data URL 格式
+      if (audioData.startsWith('data:')) {
+        // 解析 Data URL
+        const [header, base64Data] = audioData.split(',');
+        const mimeType = header.split(':')[1]?.split(';')[0] || '';
+        
+        // 解码 Base64 为 ArrayBuffer
+        const binaryString = atob(base64Data);
+        const bytes = new Uint8Array(binaryString.length);
+        for (let i = 0; i < binaryString.length; i++) {
+          bytes[i] = binaryString.charCodeAt(i);
+        }
+        
+        // 根据 MIME 类型选择解码方式
+        if (mimeType === 'audio/pcm' || mimeType === 'audio/l16') {
+          // PCM 格式：手动解码（Gemini TTS 格式）
+          const { decodeAudioData: decodePCM } = await import('../utils/audioUtils');
+          const audioBuffer = await decodePCM(bytes, audioContext, 24000, 1);
+          const source = audioContext.createBufferSource();
+          source.buffer = audioBuffer;
+          source.connect(audioContext.destination);
+          source.start(0);
+        } else {
+          // MP3/其他压缩格式：使用浏览器内置解码
+          const audioBuffer = await audioContext.decodeAudioData(bytes.buffer);
+          const source = audioContext.createBufferSource();
+          source.buffer = audioBuffer;
+          source.connect(audioContext.destination);
+          source.start(0);
+        }
+      } else {
+        // 纯 Base64（兼容旧数据，假设是 PCM）
+        const { decode, decodeAudioData: decodePCM } = await import('../utils/audioUtils');
+        const bytes = decode(audioData);
+        const audioBuffer = await decodePCM(bytes, audioContext, 24000, 1);
+        const source = audioContext.createBufferSource();
+        source.buffer = audioBuffer;
+        source.connect(audioContext.destination);
+        source.start(0);
+      }
     } catch (err) {
       console.error('音频播放失败:', err);
-      setError('音频播放失败');
+      setError('音频播放失败: ' + (err instanceof Error ? err.message : String(err)));
     }
   };
 
@@ -494,7 +549,7 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onCancel }: C
                       </label>
                       <select
                         value={pageCount}
-                        onChange={e => setPageCount(e.target.value as '5' | '8' | '10' | '12')}
+                        onChange={e => setPageCount(e.target.value as '1' | '5' | '8' | '10' | '12')}
                         className="w-full bg-white border border-slate-200 px-3 py-2 rounded-lg focus:ring-1 focus:ring-primary/30 focus:border-primary transition-all outline-none appearance-none text-xs md:text-sm"
                       >
                         {pageCounts.map(p => (

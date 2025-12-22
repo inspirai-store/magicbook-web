@@ -3,10 +3,11 @@ kind: Ingress
 metadata:
   name: magic-book-ingress
   annotations:
-    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/proxy-body-size: "50m"
 spec:
   ingressClassName: nginx
   rules:
+  # API 后端
   - host: api.magic-book.yuni-ai.local
     http:
       paths:
@@ -17,4 +18,25 @@ spec:
             name: magic-book-api
             port:
               number: 80
-
+  # Book 用户前端
+  - host: magic-book.yuni-ai.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: magic-book-book
+            port:
+              number: 80
+  # Admin 管理后台
+  - host: admin.magic-book.yuni-ai.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: magic-book-admin
+            port:
+              number: 80

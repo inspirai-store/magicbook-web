@@ -4,16 +4,16 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Book, ApiClient, setAccessToken } from '@yuni-ai/core';
+import { Book, ApiClient, setAccessToken, getApiBaseUrl } from '@yuni-ai/core';
 import { LoginPage } from './pages/LoginPage';
 import { BooksPage } from './pages/BooksPage';
 import { CreateBookPage } from './pages/CreateBookPage';
 import { AISettingsPage } from './pages/AISettingsPage';
 import { Layout } from './components/Layout';
 
-// 管理端 API 客户端
+// 管理端 API 客户端（使用动态 API 地址）
 const adminApi = new ApiClient({
-  baseUrl: import.meta.env.VITE_API_URL || 'http://localhost:13000',
+  baseUrl: getApiBaseUrl(),
   getAccessToken: () => localStorage.getItem('admin_token'),
 });
 

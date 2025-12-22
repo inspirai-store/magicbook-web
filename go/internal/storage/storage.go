@@ -24,11 +24,26 @@ type ObjectStore interface {
 	CopyObject(ctx context.Context, bucket, srcKey, dstKey string) error
 	// RemoveObject 删除对象
 	RemoveObject(ctx context.Context, bucket, key string) error
+	// GetPublicURL 获取对象的公开访问 URL（需要 bucket 设置公开读策略）
+	GetPublicURL(bucket, objectKey string) string
+	// PutObjectBatch 批量上传对象
+	PutObjectBatch(ctx context.Context, bucket string, objects []ObjectUpload) error
+	// ObjectExists 检查对象是否存在
+	ObjectExists(ctx context.Context, bucket, objectKey string) (bool, error)
+}
+
+// ObjectUpload 批量上传对象的数据结构
+type ObjectUpload struct {
+	Key         string // 对象键（路径）
+	Data        []byte // 对象数据
+	ContentType string // MIME 类型
 }
 
 // MinIOStore MinIO 实现
 type MinIOStore struct {
-	client *minio.Client
+	client   *minio.Client
+	endpoint string // MinIO 访问端点（用于生成公开 URL）
+	useSSL   bool   // 是否使用 HTTPS
 }
 
 // NewMinIOStore 创建 MinIO 客户端
@@ -40,7 +55,11 @@ func NewMinIOStore(endpoint, accessKey, secretKey string, useSSL bool) (*MinIOSt
 	if err != nil {
 		return nil, fmt.Errorf("创建 MinIO 客户端失败: %w", err)
 	}
-	return &MinIOStore{client: client}, nil
+	return &MinIOStore{
+		client:   client,
+		endpoint: endpoint,
+		useSSL:   useSSL,
+	}, nil
 }
 
 // GetPresignedPutURL 获取上传预签名 URL
@@ -153,5 +172,41 @@ func (m *MinIOStore) EnsureBucket(ctx context.Context, bucket string) error {
 	}
 
 	return nil
+}
+
+// GetPublicURL 获取对象的公开访问 URL
+// 前提：bucket 已设置公开读策略
+func (m *MinIOStore) GetPublicURL(bucket, objectKey string) string {
+	scheme := "http"
+	if m.useSSL {
+		scheme = "https"
+	}
+	// 返回标准的 S3 对象访问 URL
+	return fmt.Sprintf("%s://%s/%s/%s", scheme, m.endpoint, bucket, objectKey)
+}
+
+// PutObjectBatch 批量上传对象
+// 循环调用 PutObject，如果某个失败则返回错误
+func (m *MinIOStore) PutObjectBatch(ctx context.Context, bucket string, objects []ObjectUpload) error {
+	for i, obj := range objects {
+		if err := m.PutObject(ctx, bucket, obj.Key, obj.Data, obj.ContentType); err != nil {
+			return fmt.Errorf("批量上传第 %d 个对象失败 (key=%s): %w", i+1, obj.Key, err)
+		}
+	}
+	return nil
+}
+
+// ObjectExists 检查对象是否存在
+func (m *MinIOStore) ObjectExists(ctx context.Context, bucket, objectKey string) (bool, error) {
+	_, err := m.client.StatObject(ctx, bucket, objectKey, minio.StatObjectOptions{})
+	if err != nil {
+		// 检查是否是 "对象不存在" 错误
+		errResponse := minio.ToErrorResponse(err)
+		if errResponse.Code == "NoSuchKey" {
+			return false, nil
+		}
+		return false, fmt.Errorf("检查对象是否存在失败: %w", err)
+	}
+	return true, nil
 }
 

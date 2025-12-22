@@ -3,7 +3,7 @@ kind: Kustomization
 
 namespace: yuni-ai-test
 
-bases:
+resources:
   - ../../base
 
 namePrefix: test-
@@ -11,13 +11,26 @@ namePrefix: test-
 commonLabels:
   env: test
 
+# 镜像配置：由部署脚本动态设置 tag
+# 使用 kustomize edit set image 命令注入正式版本号
 images:
   - name: magic-book-api
-    newTag: test-latest
+    newName: alexxiong/magic-book-api
+    newTag: latest
+  - name: magic-book-book
+    newName: alexxiong/magic-book-book
+    newTag: latest
+  - name: magic-book-admin
+    newName: alexxiong/magic-book-admin
+    newTag: latest
 
 replicas:
   - name: magic-book-api
     count: 2
+  - name: magic-book-book
+    count: 2
+  - name: magic-book-admin
+    count: 1
 
 patchesStrategicMerge:
   - ingress-patch.yaml
@@ -29,4 +42,3 @@ secretGenerator:
       - mysql-dsn=root:testpass@tcp(mysql-test:3306)/magicbook?charset=utf8mb4&parseTime=True&loc=Local
       - redis-password=testredis
       - jwt-secret=test-jwt-secret-replace-me
-

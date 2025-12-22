@@ -1,10 +1,11 @@
 /**
- * 绘本阅读器组件
- * 功能：翻页、双语配音、收藏
+ * 绘本阅读器组件（优化版）
+ * 功能：翻页、双语配音、收藏、按需加载内容
  */
 
-import React, { useState, useRef } from 'react';
-import { Book } from '@yuni-ai/core';
+import React, { useState, useRef, useEffect } from 'react';
+import { Book, Page, PageSlot } from '@yuni-ai/core';
+import { fetchPageFromSlot, fetchPagesFromSlots } from '@yuni-ai/core';
 import { decode, decodeAudioData } from '../utils/audioUtils';
 
 interface BookViewerProps {
@@ -24,8 +25,64 @@ const BookViewer: React.FC<BookViewerProps> = ({
   const [playingLang, setPlayingLang] = useState<'cn' | 'en' | null>(null);
   const [showToast, setShowToast] = useState<{msg: string, type: 'success' | 'info' | 'error'} | null>(null);
   
+  // 页面内容缓存
+  const [loadedPages, setLoadedPages] = useState<Map<number, Page>>(new Map());
+  const [loadingPages, setLoadingPages] = useState<Set<number>>(new Set());
+  
   const audioContextRef = useRef<AudioContext | null>(null);
   const currentSourceRef = useRef<AudioBufferSourceNode | null>(null);
+
+  const slots = (book.pages as PageSlot[]) || [];
+
+  // 预加载逻辑：当前页 + 下一页
+  useEffect(() => {
+    if (!slots || slots.length === 0) return;
+
+    const indicesToLoad: number[] = [];
+    
+    // 当前页
+    if (!loadedPages.has(currentPage) && !loadingPages.has(currentPage)) {
+      indicesToLoad.push(currentPage);
+    }
+    
+    // 下一页（预加载）
+    const nextPage = currentPage + 1;
+    if (nextPage < slots.length && !loadedPages.has(nextPage) && !loadingPages.has(nextPage)) {
+      indicesToLoad.push(nextPage);
+    }
+
+    if (indicesToLoad.length === 0) return;
+
+    // 标记为加载中
+    setLoadingPages(prev => {
+      const next = new Set(prev);
+      indicesToLoad.forEach(i => next.add(i));
+      return next;
+    });
+
+    // 并发加载
+    fetchPagesFromSlots(slots, indicesToLoad)
+      .then(results => {
+        setLoadedPages(prev => {
+          const next = new Map(prev);
+          results.forEach((page, index) => {
+            next.set(index, page);
+          });
+          return next;
+        });
+      })
+      .catch(err => {
+        console.error('预加载页面失败:', err);
+      })
+      .finally(() => {
+        // 移除加载标记
+        setLoadingPages(prev => {
+          const next = new Set(prev);
+          indicesToLoad.forEach(i => next.delete(i));
+          return next;
+        });
+      });
+  }, [currentPage, slots, loadedPages, loadingPages]);
 
   const stopAudio = () => {
     if (currentSourceRef.current) {
@@ -36,7 +93,9 @@ const BookViewer: React.FC<BookViewerProps> = ({
   };
 
   const playAudio = async (lang: 'cn' | 'en') => {
-    const page = book.pages[currentPage];
+    const page = loadedPages.get(currentPage);
+    if (!page) return;
+    
     const audioData = lang === 'cn' ? page.audioDataCn : page.audioDataEn;
     if (!audioData) {
       setShowToast({ msg: "🔇 本页暂无配音音频", type: 'info' });
@@ -75,10 +134,12 @@ const BookViewer: React.FC<BookViewerProps> = ({
     });
   };
 
-  const page = book.pages?.[currentPage];
+  const page = loadedPages.get(currentPage);
+  const isLoading = loadingPages.has(currentPage);
+  const totalPages = slots.length;
 
   // 如果没有页面数据，显示占位信息
-  if (!page) {
+  if (!page && !isLoading) {
     return (
       <div className="flex flex-col items-center justify-center w-full max-w-2xl mx-auto py-12">
         <div className="text-4xl mb-4">📖</div>
@@ -136,7 +197,15 @@ const BookViewer: React.FC<BookViewerProps> = ({
       {/* 绘本内容 */}
       <div className="bg-white rounded-3xl shadow-2xl overflow-hidden border-8 border-white w-full">
         <div className="aspect-square w-full relative bg-orange-50 overflow-hidden">
-          {page.imageUrl ? (
+          {isLoading ? (
+            // 加载中
+            <div className="w-full h-full flex items-center justify-center">
+              <div className="text-center">
+                <div className="w-12 h-12 border-4 border-orange-200 border-t-orange-500 rounded-full animate-spin mx-auto mb-4"></div>
+                <p className="text-gray-500 text-sm">加载中...</p>
+              </div>
+            </div>
+          ) : page?.imageUrl ? (
             <img src={page.imageUrl} className="w-full h-full object-cover" alt="" />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-6xl">
@@ -147,6 +216,12 @@ const BookViewer: React.FC<BookViewerProps> = ({
 
         <div className="p-8 text-center bg-white min-h-[200px]">
           <h2 className="text-xl font-bold text-orange-600 mb-4">{book.title}</h2>
+          {isLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <p className="text-gray-400">加载文本中...</p>
+            </div>
+          ) : page ? (
+            <>
           <div className="mb-6 space-y-4">
             <p className="text-2xl font-story text-gray-800">{page.textCn}</p>
             <p className="text-xl font-story text-gray-500 italic">{page.textEn}</p>
@@ -167,6 +242,8 @@ const BookViewer: React.FC<BookViewerProps> = ({
               {playingLang === 'en' ? '🔈...' : '🔊 English'}
             </button>
           </div>
+            </>
+          ) : null}
         </div>
       </div>
 
@@ -180,9 +257,9 @@ const BookViewer: React.FC<BookViewerProps> = ({
           ← 上一页
         </button>
         <div className="font-bold bg-white px-4 py-2 rounded-full shadow-inner">
-          {currentPage + 1} / {book.pages.length}
+          {currentPage + 1} / {totalPages}
         </div>
-        {currentPage === book.pages.length - 1 ? (
+        {currentPage === totalPages - 1 ? (
           <button 
             onClick={onRestart} 
             className="px-6 py-3 bg-green-500 text-white font-bold rounded-2xl shadow-lg flex-1"
@@ -191,7 +268,7 @@ const BookViewer: React.FC<BookViewerProps> = ({
           </button>
         ) : (
           <button 
-            onClick={() => { stopAudio(); setCurrentPage(p => Math.min(book.pages.length - 1, p + 1)); }} 
+            onClick={() => { stopAudio(); setCurrentPage(p => Math.min(totalPages - 1, p + 1)); }} 
             className="px-6 py-3 bg-orange-500 text-white font-bold rounded-2xl shadow-lg flex-1"
           >
             下一页 →

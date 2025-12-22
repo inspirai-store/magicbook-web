@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"sync"
 	"time"
 
@@ -88,8 +89,10 @@ func (s *Service) InitProviders(ctx context.Context) error {
 		case db.AIProviderGemini:
 			provider := NewGeminiProvider(p.APIKey, p.APIBaseURL)
 			s.RegisterProvider(provider)
+		case db.AIProviderOpenAI:
+			provider := NewOpenAIProvider(p.APIKey, p.APIBaseURL)
+			s.RegisterProvider(provider)
 		// TODO: 添加其他提供商
-		// case db.AIProviderOpenAI:
 		// case db.AIProviderClaude:
 		// case db.AIProviderDeepSeek:
 		}
@@ -163,13 +166,17 @@ func (s *Service) GenerateStory(ctx context.Context, req *StoryRequest) (*StoryR
 		return nil, err
 	}
 
-	// 检查是否支持故事生成（目前只有 Gemini 支持）
-	gemini, ok := provider.(*GeminiProvider)
-	if !ok {
-		return nil, fmt.Errorf("当前提供商不支持故事生成")
+	// 优先使用 Gemini 的故事生成（原生支持）
+	if gemini, ok := provider.(*GeminiProvider); ok {
+		return gemini.GenerateStory(ctx, req)
 	}
 
-	return gemini.GenerateStory(ctx, req)
+	// OpenAI 的故事生成（通过 Chat API）
+	if openai, ok := provider.(*OpenAIProvider); ok {
+		return s.generateStoryWithOpenAI(ctx, openai, req)
+	}
+
+	return nil, fmt.Errorf("当前提供商不支持故事生成")
 }
 
 // ================== 配置管理 ==================
@@ -302,6 +309,66 @@ func (s *Service) clearCache(ctx context.Context) {
 	if len(keys) > 0 {
 		s.rdb.Del(ctx, keys...)
 	}
+}
+
+// generateStoryWithOpenAI 使用 OpenAI 生成故事（通过 Chat API）
+func (s *Service) generateStoryWithOpenAI(ctx context.Context, provider *OpenAIProvider, req *StoryRequest) (*StoryResponse, error) {
+	// 构建提示词
+	systemPrompt := "你是一位专业的儿童绘本作家。请根据用户的需求生成一个完整的绘本故事。"
+	
+	prompt := fmt.Sprintf(`请创作一个儿童绘本故事，要求如下：
+- 目标年龄：%s
+- 故事主题：%s
+- 页数：%s
+- 故事类型：%s
+- 情感色调：%s
+- 教育主题：%s
+- 角色类型：%s
+- 场景设定：%s
+
+请返回 JSON 格式，包含：
+{
+  "title": "故事标题",
+  "pages": [
+    {
+      "textCn": "中文文本（适合儿童阅读，生动有趣）",
+      "textEn": "英文翻译",
+      "imagePrompt": "图像生成提示词（英文，详细描述场景、角色、动作、情绪等）"
+    }
+  ]
+}`, req.Age, req.Theme, req.PageCount, req.StoryType, req.EmotionTone, req.EduTheme, req.CharacterType, req.SceneSetting)
+
+	// 调用 OpenAI
+	textResp, err := provider.GenerateText(ctx, &TextRequest{
+		Prompt:       prompt,
+		SystemPrompt: systemPrompt,
+		Model:        "gpt-4o-mini",
+		Temperature:  0.8,
+		ResponseJSON: true,
+		MaxTokens:    4000,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	// 解析 JSON
+	var story StoryResponse
+	if err := json.Unmarshal([]byte(textResp.Content), &story); err != nil {
+		return nil, fmt.Errorf("解析故事 JSON 失败: %w", err)
+	}
+
+	// 强制执行页数限制：AI 可能不严格遵循，需要手动截断
+	requestedPageCount := 8 // 默认
+	if req.PageCount != "" {
+		if n, err := strconv.Atoi(req.PageCount); err == nil && n > 0 {
+			requestedPageCount = n
+		}
+	}
+	if len(story.Pages) > requestedPageCount {
+		story.Pages = story.Pages[:requestedPageCount]
+	}
+
+	return &story, nil
 }
 
 // ================== 全局 Service 实例 ==================

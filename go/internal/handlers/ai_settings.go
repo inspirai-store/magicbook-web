@@ -422,20 +422,27 @@ func SyncProviderModels() gin.HandlerFunc {
 			return
 		}
 
-		// 根据提供商类型调用对应的 ListModels API
-		var models []ai.ModelInfo
-		switch provider.Name {
-		case db.AIProviderGemini:
-			geminiProvider := ai.NewGeminiProvider(provider.APIKey, provider.APIBaseURL)
-			models, err = geminiProvider.ListModels(c.Request.Context())
-			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{"error": "同步失败: " + err.Error()})
-				return
-			}
-		default:
-			c.JSON(http.StatusBadRequest, gin.H{"error": "暂不支持该提供商的模型同步"})
+	// 根据提供商类型调用对应的 ListModels API
+	var models []ai.ModelInfo
+	switch provider.Name {
+	case db.AIProviderGemini:
+		geminiProvider := ai.NewGeminiProvider(provider.APIKey, provider.APIBaseURL)
+		models, err = geminiProvider.ListModels(c.Request.Context())
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "同步失败: " + err.Error()})
 			return
 		}
+	case db.AIProviderOpenAI:
+		openaiProvider := ai.NewOpenAIProvider(provider.APIKey, provider.APIBaseURL)
+		models, err = openaiProvider.ListModels(c.Request.Context())
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "同步失败: " + err.Error()})
+			return
+		}
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "暂不支持该提供商的模型同步"})
+		return
+	}
 
 		// 删除旧的模型记录
 		if err := db.DB.Where("provider_id = ?", providerID).Delete(&db.AIModel{}).Error; err != nil {

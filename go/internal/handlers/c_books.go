@@ -2,7 +2,7 @@ package handlers
 
 import (
 	"context"
-	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -104,7 +104,7 @@ func GetPublishedBook(c *gin.Context) {
 	c.JSON(http.StatusOK, book)
 }
 
-// GetPublishedBookContent 获取已发布绘本内容（从 MinIO 读取）
+// GetPublishedBookContent 获取已发布绘本内容（返回插槽 URL 列表）
 func GetPublishedBookContent(cfg *config.Config) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		id := c.Param("id")
@@ -116,70 +116,90 @@ func GetPublishedBookContent(cfg *config.Config) gin.HandlerFunc {
 		return
 	}
 
-	// Mock 数据生成函数（用于没有 content_key 或读取失败时）
-	generateMockPages := func(bookID string) []map[string]interface{} {
-		return []map[string]interface{}{
-			{
-				"textCn":      "很久很久以前，有一只勇敢的小猫。",
-				"textEn":      "Once upon a time, there was a brave kitten.",
-				"imageUrl":    "https://picsum.photos/seed/book" + bookID + "1/800/800",
-				"imagePrompt": "A brave kitten in a forest",
-			},
-			{
-				"textCn":      "他在森林里发现了一个闪闪发光的宝藏。",
-				"textEn":      "He found a shiny treasure in the forest.",
-				"imageUrl":    "https://picsum.photos/seed/book" + bookID + "2/800/800",
-				"imagePrompt": "A kitten finding treasure",
-			},
-			{
-				"textCn":      "最后他把宝藏带回家分享给了朋友们。",
-				"textEn":      "Finally, he brought the treasure home and shared it with friends.",
-				"imageUrl":    "https://picsum.photos/seed/book" + bookID + "3/800/800",
-				"imagePrompt": "A kitten sharing treasure with friends",
-			},
-		}
-	}
-
-	// 检查是否有 content_key，如果没有则返回 mock 数据
+		// 检查是否有 content_key
 	if book.ContentKey == "" {
-		c.JSON(http.StatusOK, gin.H{"pages": generateMockPages(id)})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "绘本内容缺失"})
 		return
 	}
 
 	// 检查对象存储是否初始化
 	if objectStore == nil {
-		// 如果对象存储未初始化，返回 mock 数据而不是错误
-		c.JSON(http.StatusOK, gin.H{"pages": generateMockPages(id)})
-		return
-	}
-
-	// 从 MinIO 读取内容
-	ctx := context.Background()
-	store, ok := objectStore.(interface {
-		GetObject(ctx context.Context, bucket, objectKey string) ([]byte, error)
-	})
-
-	if !ok {
-		// 如果对象存储不支持读取，返回 mock 数据
-		c.JSON(http.StatusOK, gin.H{"pages": generateMockPages(id)})
-		return
-	}
-
-	data, err := store.GetObject(ctx, cfg.MinIOBucket, book.ContentKey)
-	if err != nil {
-		// 兜底：如果 MinIO 读取失败，返回 mock 数据方便测试
-		c.JSON(http.StatusOK, gin.H{"pages": generateMockPages(id)})
-		return
-	}
-
-		// 解析 JSON 并返回
-		var pages []map[string]interface{}
-		if err := json.Unmarshal(data, &pages); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "解析内容失败"})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "对象存储未初始化"})
 			return
 		}
 
-		c.JSON(http.StatusOK, gin.H{"pages": pages})
+		// 检查是否有 page_count
+		if book.PageCount <= 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "绘本页数信息缺失"})
+		return
+	}
+
+		// 获取公开 URL 生成器和对象存在检查器
+		store, ok := objectStore.(interface {
+			GetPublicURL(bucket, objectKey string) string
+			ObjectExists(ctx context.Context, bucket, objectKey string) (bool, error)
+		})
+
+		if !ok {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "对象存储不支持公开 URL"})
+			return
+		}
+
+		// 支持的音频扩展名列表（按优先级排序）
+		audioExtensions := []string{"mp3", "pcm", "wav", "bin"}
+
+		// 查找实际存在的音频文件
+		findAudioURL := func(prefix string, pageNum int, audioType string) string {
+			for _, ext := range audioExtensions {
+				key := fmt.Sprintf("%spage-%d-audio-%s.%s", prefix, pageNum, audioType, ext)
+				exists, err := store.ObjectExists(c.Request.Context(), cfg.MinIOBucket, key)
+				if err == nil && exists {
+					return store.GetPublicURL(cfg.MinIOBucket, key)
+				}
+			}
+			return "" // 没有找到音频文件
+		}
+
+		// 支持的图片扩展名列表
+		imageExtensions := []string{"png", "jpg", "jpeg", "webp"}
+
+		// 查找实际存在的图片文件
+		findImageURL := func(prefix string, pageNum int) string {
+			for _, ext := range imageExtensions {
+				key := fmt.Sprintf("%spage-%d-image.%s", prefix, pageNum, ext)
+				exists, err := store.ObjectExists(c.Request.Context(), cfg.MinIOBucket, key)
+				if err == nil && exists {
+					return store.GetPublicURL(cfg.MinIOBucket, key)
+				}
+			}
+			return "" // 没有找到图片文件
+		}
+
+		// 生成插槽 URL 列表
+		type PageSlot struct {
+			TextURL    string `json:"text_url"`
+			ImageURL   string `json:"image_url,omitempty"`
+			AudioCnURL string `json:"audio_cn_url,omitempty"`
+			AudioEnURL string `json:"audio_en_url,omitempty"`
+		}
+
+		var pageSlots []PageSlot
+		contentPrefix := book.ContentKey // 如 books/7/
+
+		for i := 1; i <= book.PageCount; i++ {
+			slot := PageSlot{
+				TextURL:    store.GetPublicURL(cfg.MinIOBucket, fmt.Sprintf("%spage-%d.json", contentPrefix, i)),
+				ImageURL:   findImageURL(contentPrefix, i),
+				AudioCnURL: findAudioURL(contentPrefix, i, "cn"),
+				AudioEnURL: findAudioURL(contentPrefix, i, "en"),
+			}
+			pageSlots = append(pageSlots, slot)
+		}
+
+		c.JSON(http.StatusOK, gin.H{
+			"page_count": book.PageCount,
+			"pages":      pageSlots,
+		})
 	}
 }
 

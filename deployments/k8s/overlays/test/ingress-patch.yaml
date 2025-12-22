@@ -4,6 +4,7 @@ metadata:
   name: magic-book-ingress
 spec:
   rules:
+  # API 后端
   - host: api-test.magic-book.yuni-ai.local
     http:
       paths:
@@ -14,4 +15,25 @@ spec:
             name: magic-book-api
             port:
               number: 80
-
+  # Book 用户前端
+  - host: test.magic-book.yuni-ai.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: magic-book-book
+            port:
+              number: 80
+  # Admin 管理后台
+  - host: admin-test.magic-book.yuni-ai.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: magic-book-admin
+            port:
+              number: 80

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"time"
 )
 
@@ -299,6 +300,17 @@ func (p *GeminiProvider) GenerateStory(ctx context.Context, req *StoryRequest) (
 	var story StoryResponse
 	if err := json.Unmarshal([]byte(textResp.Content), &story); err != nil {
 		return nil, NewProviderError(ProviderGemini, "PARSE_ERROR", fmt.Sprintf("解析故事 JSON 失败: %v", err))
+	}
+
+	// 强制执行页数限制：AI 可能不严格遵循，需要手动截断
+	requestedPageCount := 8 // 默认
+	if req.PageCount != "" {
+		if n, err := strconv.Atoi(req.PageCount); err == nil && n > 0 {
+			requestedPageCount = n
+		}
+	}
+	if len(story.Pages) > requestedPageCount {
+		story.Pages = story.Pages[:requestedPageCount]
 	}
 
 	return &story, nil

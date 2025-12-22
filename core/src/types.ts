@@ -65,10 +65,22 @@ export interface BookListResponse {
 }
 
 /**
- * BookContentResponse 绘本内容响应
+ * BookContentResponse 绘本内容响应（插槽 URL 列表）
  */
 export interface BookContentResponse {
-  pages: Page[];
+  pages: PageSlot[];
+  page_count: number;
+}
+
+/**
+ * PageSlot 页面插槽
+ * 包含对象存储的公开 URL，前端按需获取
+ */
+export interface PageSlot {
+  text_url: string;      // 文本 JSON URL
+  image_url?: string;    // 图片 URL
+  audio_cn_url?: string; // 中文音频 URL
+  audio_en_url?: string; // 英文音频 URL
 }
 
 // 故事类型

@@ -4,24 +4,57 @@
 
 ## 快速开始
 
-### 1. 安装依赖
+### 一键启动（推荐）
+
 \`\`\`bash
+# 1. 安装依赖
 yarn install
+
+# 2. 创建数据库
+mysql -h127.0.0.1 -uroot -proot123 -e "CREATE DATABASE IF NOT EXISTS magicbook"
+
+# 3. 一键启动所有服务（前后端，支持局域网访问）
+make start-all
+
+# 4. 查看访问地址
+make show-access
 \`\`\`
 
-### 2. 启动本地环境
-\`\`\`bash
-# 启动中间件（MySQL、Redis、MinIO）
-make up-local
+服务将在以下端口启动：
+- **Go 后端**: http://localhost:13000
+- **Book 用户前端**: http://localhost:13001  
+- **Admin 管理后台**: http://localhost:13002
 
-# 启动 Go 后端（需等待中间件就绪）
-cd go && go run cmd/api/main.go
+### 局域网访问
+
+启动服务后会自动配置局域网访问（`0.0.0.0` 监听），可通过以下方式访问：
+
+\`\`\`bash
+# 查看局域网访问地址
+make show-access
+
+# 停止所有服务
+make stop-all
+\`\`\`
+
+**手机/平板访问步骤**：
+1. 确保设备与电脑在同一 WiFi 网络
+2. 获取电脑局域网 IP（通过 `make show-access`）
+3. 在设备浏览器访问 `http://[局域网IP]:13001`
+
+详细说明见 [LOCAL_ACCESS.md](LOCAL_ACCESS.md)
+
+### 单独启动服务
+
+\`\`\`bash
+# 启动 Go 后端
+make go-dev  # http://localhost:13000
 
 # 启动用户前端
-make front-dev  # http://localhost:3000
+make front-dev  # http://localhost:13001
 
 # 启动管理后台
-make admin-dev  # http://localhost:3001
+make admin-dev  # http://localhost:13002
 \`\`\`
 
 ## 项目结构
@@ -44,8 +77,12 @@ make admin-dev  # http://localhost:3001
 | 命令 | 说明 |
 |------|------|
 | \`make help\` | 显示所有命令 |
+| \`make start-all\` | 一键启动所有服务（支持局域网访问） |
+| \`make stop-all\` | 停止所有服务 |
+| \`make show-access\` | 显示服务访问地址（含二维码） |
 | \`make front-dev\` | 启动用户前端（book） |
 | \`make admin-dev\` | 启动管理后台 |
+| \`make go-dev\` | 运行 Go 后端（开发模式） |
 | \`make go\` | 编译 Go 后端 |
 | \`make up-local\` | 启动本地 Docker Compose |
 | \`make down-local\` | 停止本地 Docker Compose |
@@ -64,6 +101,19 @@ make admin-dev  # http://localhost:3001
 - [架构文档](docs/architecture.md)
 - [开发指南](docs/development.md)
 - [部署文档](docs/deployment.md)
+- [局域网访问指南](LOCAL_ACCESS.md) - 手机/平板访问配置
+
+## 本地中间件配置
+
+本项目使用本地已有的中间件，无需 docker-compose 启动：
+
+| 中间件 | 连接信息 |
+|--------|----------|
+| MySQL | `root:root123@localhost:3306` |
+| Redis | `localhost:6379`（无密码） |
+| MinIO | `localhost:9000`（minioadmin/minioadmin123） |
+
+详见：[.cursor/rules/connect.mdc](.cursor/rules/connect.mdc)
 
 ## 贡献
 

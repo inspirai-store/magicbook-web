@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Sparkles, Lock, User, ArrowRight } from 'lucide-react';
+import { getApiBaseUrl } from '@yuni-ai/core';
 
 interface LoginPageProps {
   onLogin: (token: string) => void;
@@ -19,8 +20,9 @@ export function LoginPage({ onLogin }: LoginPageProps) {
     setLoading(true);
 
     try {
-      // 调用真实的后端登录接口
-      const response = await fetch('http://localhost:13000/api/auth/login', {
+      // 调用真实的后端登录接口（使用动态 API 地址）
+      const apiUrl = getApiBaseUrl();
+      const response = await fetch(`${apiUrl}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password }),

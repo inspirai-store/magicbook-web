@@ -1,0 +1,42 @@
+{
+  "version": "0.1.0",
+  "components": {
+    "api": {
+      "test": {
+        "ver": 0,
+        "fingerprint": "",
+        "prev_fingerprint": ""
+      },
+      "uat": {
+        "ver": 0,
+        "fingerprint": "",
+        "prev_fingerprint": ""
+      }
+    },
+    "book": {
+      "test": {
+        "ver": 0,
+        "fingerprint": "",
+        "prev_fingerprint": ""
+      },
+      "uat": {
+        "ver": 0,
+        "fingerprint": "",
+        "prev_fingerprint": ""
+      }
+    },
+    "admin": {
+      "test": {
+        "ver": 0,
+        "fingerprint": "",
+        "prev_fingerprint": ""
+      },
+      "uat": {
+        "ver": 0,
+        "fingerprint": "",
+        "prev_fingerprint": ""
+      }
+    }
+  }
+}
+

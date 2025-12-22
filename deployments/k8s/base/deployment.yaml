@@ -1,3 +1,4 @@
+# API 后端 Deployment
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -64,3 +65,88 @@ spec:
           initialDelaySeconds: 5
           periodSeconds: 5
 
+---
+# Book 用户前端 Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: magic-book-book
+  labels:
+    app: magic-book-book
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: magic-book-book
+  template:
+    metadata:
+      labels:
+        app: magic-book-book
+    spec:
+      containers:
+      - name: book
+        image: magic-book-book:latest
+        ports:
+        - containerPort: 80
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "50m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 80
+          initialDelaySeconds: 3
+          periodSeconds: 5
+
+---
+# Admin 管理后台 Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: magic-book-admin
+  labels:
+    app: magic-book-admin
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: magic-book-admin
+  template:
+    metadata:
+      labels:
+        app: magic-book-admin
+    spec:
+      containers:
+      - name: admin
+        image: magic-book-admin:latest
+        ports:
+        - containerPort: 80
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "50m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 80
+          initialDelaySeconds: 3
+          periodSeconds: 5

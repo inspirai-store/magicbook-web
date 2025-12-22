@@ -6,6 +6,8 @@
  * - 后续对接 go/ 的 JWT 鉴权、books CRUD、对象预签名、genai proxy 等接口。
  */
 
+import { getApiBaseUrl } from '../config';
+
 export type ApiError = {
   status: number;
   message: string;
@@ -33,7 +35,8 @@ export class ApiClient {
       let msg = resp.statusText;
       try {
         const j = await resp.json();
-        msg = j?.message || msg;
+        // 优先使用 error 字段（Go 后端格式），其次 message 字段
+        msg = j?.error || j?.message || msg;
       } catch {
         // ignore
       }
@@ -93,11 +96,9 @@ export function getAccessToken(): string | null {
   return null;
 }
 
-// 默认 API 客户端实例
+// 默认 API 客户端实例（自动检测 API 地址）
 export const apiClient = new ApiClient({
-  baseUrl: typeof import.meta !== 'undefined' 
-    ? (import.meta.env?.VITE_API_URL || 'http://localhost:13000')
-    : 'http://localhost:13000',
+  baseUrl: getApiBaseUrl(),
   getAccessToken,
 });
 
@@ -139,14 +140,15 @@ export async function generateImage(prompt: string, style: string, client: ApiCl
  * @param text 待转语音的文字
  * @param voice 声音类型（Kore/Puck 等）
  * @param client 可选的 API 客户端实例（默认使用全局 apiClient）
- * @returns Base64 编码的音频数据
+ * @returns Data URL 格式的音频数据（data:audio/mpeg;base64,xxx）
  */
 export async function generateAudio(text: string, voice: string = 'Kore', client: ApiClient = apiClient): Promise<string> {
   const resp = await client.post<GenerateAudioResponse>('/api/genai/audio', { 
     text, 
     voice 
   });
-  return resp.audio_base64;
+  // 返回 Data URL 格式，与 generateImage 保持一致，便于后端正确解析 MIME 类型
+  return `data:${resp.mime_type || 'audio/mpeg'};base64,${resp.audio_base64}`;
 }
 
 

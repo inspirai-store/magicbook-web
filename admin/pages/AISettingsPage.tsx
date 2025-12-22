@@ -424,7 +424,7 @@ export function AISettingsPage({ adminApi }: AISettingsPageProps) {
 
                     <div className="flex items-center gap-2">
                       {/* 同步模型按钮 */}
-                      {provider.has_api_key && provider.name === 'gemini' && (
+                      {provider.has_api_key && (
                         <button
                           onClick={() => handleSyncModels(provider.id)}
                           disabled={syncingProvider === provider.id}

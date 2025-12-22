@@ -161,9 +161,11 @@ const App: React.FC = () => {
         return;
       }
 
-      // 从 MinIO 加载内容
+      // 从后端加载内容（支持旧格式和新格式）
       setLoading(true);
       const content = await getPublishedBookContent(currentBook.id);
+      
+      // 直接使用返回的 pages（可能是完整 Page[] 或 PageSlot[]）
       setCurrentBook({
         ...currentBook,
         pages: content.pages
