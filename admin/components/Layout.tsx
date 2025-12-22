@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Sidebar } from './Sidebar';
+import { Menu, Sparkles } from 'lucide-react';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -9,6 +10,27 @@ interface LayoutProps {
 }
 
 export function Layout({ children, currentPage, onPageChange, onLogout }: LayoutProps) {
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+
+  // 监听屏幕尺寸
+  useEffect(() => {
+    const checkMobile = () => {
+      const mobile = window.innerWidth < 768;
+      setIsMobile(mobile);
+      if (mobile) {
+        setIsCollapsed(true);
+      } else if (window.innerWidth < 1024) {
+        setIsCollapsed(true);
+      }
+    };
+    
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
+
   return (
     <div className="min-h-screen bg-slate-50 flex relative overflow-hidden">
       {/* 背景装饰元素 - 用于体现毛玻璃效果 */}
@@ -16,13 +38,36 @@ export function Layout({ children, currentPage, onPageChange, onLogout }: Layout
       <div className="absolute bottom-[-10%] right-[-5%] w-[40%] h-[40%] bg-magic/10 rounded-full blur-[80px] pointer-events-none" />
       <div className="absolute top-[20%] right-[10%] w-[30%] h-[30%] bg-primary/5 rounded-full blur-[100px] pointer-events-none" />
 
+      {/* 移动端顶部状态栏 */}
+      <header className="md:hidden fixed top-0 left-0 right-0 h-16 glass-panel z-30 flex items-center justify-between px-4">
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
+            <Sparkles className="text-white w-5 h-5" />
+          </div>
+          <span className="font-black text-slate-900">Magic Book</span>
+        </div>
+        <button 
+          onClick={() => setIsMobileOpen(true)}
+          className="p-2 text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+        >
+          <Menu className="w-6 h-6" />
+        </button>
+      </header>
+
       <Sidebar 
         currentPage={currentPage} 
         onPageChange={onPageChange} 
-        onLogout={onLogout} 
+        onLogout={onLogout}
+        isCollapsed={isMobile ? !isMobileOpen : isCollapsed}
+        onToggleCollapse={() => setIsCollapsed(!isCollapsed)}
+        isMobile={isMobile}
+        onCloseMobile={() => setIsMobileOpen(false)}
       />
-      <main className="flex-1 ml-64 p-8 min-h-screen relative z-10">
-        <div className="max-w-6xl mx-auto">
+
+      <main className={`flex-1 transition-all duration-300 relative z-10 ${
+        isMobile ? 'pt-16 px-2 pb-4' : (isCollapsed ? 'ml-16 p-4 lg:p-6' : 'ml-56 p-4 lg:p-6')
+      }`}>
+        <div className="max-w-7xl mx-auto">
           {children}
         </div>
       </main>
