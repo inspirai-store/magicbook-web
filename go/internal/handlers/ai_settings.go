@@ -206,109 +206,295 @@ func TestAIConnection() gin.HandlerFunc {
 			return
 		}
 
-		service := ai.GetService()
-
-		// 简单的文本生成测试
-		testReq := &ai.TextRequest{
-			Prompt:    "Say 'Hello, I am working!' in Chinese and English.",
-			MaxTokens: 100,
-		}
-
-		resp, err := service.GenerateText(c.Request.Context(), testReq)
-		if err != nil {
-			c.JSON(http.StatusOK, gin.H{
-				"success": false,
-				"error":   err.Error(),
-			})
+		// 验证场景参数
+		if req.Scene != "text" && req.Scene != "image" && req.Scene != "audio" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "无效的场景类型，必须是 text、image 或 audio"})
 			return
 		}
 
-		c.JSON(http.StatusOK, gin.H{
-			"success":  true,
-			"response": resp.Content,
-		})
+		service := ai.GetService()
+
+		// 根据场景执行不同的测试
+		switch req.Scene {
+		case "text":
+			// 文本生成测试
+			testReq := &ai.TextRequest{
+				Prompt:    "Say 'Hello, I am working!' in Chinese and English.",
+				MaxTokens: 100,
+			}
+
+			resp, err := service.GenerateText(c.Request.Context(), testReq)
+			if err != nil {
+				c.JSON(http.StatusOK, gin.H{
+					"success": false,
+					"scene":   "text",
+					"error":   err.Error(),
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success":  true,
+				"scene":    "text",
+				"response": resp.Content,
+			})
+
+		case "image":
+			// 图像生成测试
+			testReq := &ai.ImageRequest{
+				Prompt: "A simple red circle on white background",
+				Size:   "256x256",
+			}
+
+			resp, err := service.GenerateImage(c.Request.Context(), testReq)
+			if err != nil {
+				c.JSON(http.StatusOK, gin.H{
+					"success": false,
+					"scene":   "image",
+					"error":   err.Error(),
+				})
+				return
+			}
+
+			// 必须返回实际图像数据，不做任何 mock
+			if resp.ImageBase64 == "" {
+				c.JSON(http.StatusOK, gin.H{
+					"success": false,
+					"scene":   "image",
+					"error":   "图像生成失败：API 未返回图像数据",
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success":         true,
+				"scene":           "image",
+				"image_base64":    resp.ImageBase64,
+				"image_mime_type": resp.MimeType,
+			})
+
+		case "audio":
+			// 语音合成测试
+			testReq := &ai.AudioRequest{
+				Text:     "测试成功",
+				Language: "zh-CN",
+			}
+
+			resp, err := service.GenerateAudio(c.Request.Context(), testReq)
+			if err != nil {
+				c.JSON(http.StatusOK, gin.H{
+					"success": false,
+					"scene":   "audio",
+					"error":   err.Error(),
+				})
+				return
+			}
+
+			// 必须返回实际音频数据，不做任何 mock
+			if resp.AudioBase64 == "" {
+				c.JSON(http.StatusOK, gin.H{
+					"success": false,
+					"scene":   "audio",
+					"error":   "语音合成失败：API 未返回音频数据",
+				})
+				return
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"success":         true,
+				"scene":           "audio",
+				"audio_base64":    resp.AudioBase64,
+				"audio_mime_type": resp.MimeType,
+				"duration":        resp.Duration,
+			})
+
+		default:
+			c.JSON(http.StatusBadRequest, gin.H{"error": "不支持的场景类型"})
+		}
 	}
 }
 
 // ================== 可用模型列表 ==================
 
-// ModelInfo 模型信息
+// ModelInfo 模型信息（前端响应格式）
 type ModelInfo struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Scene       string `json:"scene"`
+	ProviderID  uint   `json:"provider_id,omitempty"`
 }
 
-// GetAvailableModels 获取可用模型列表
+// GetAvailableModels 获取可用模型列表（从数据库获取，若无则返回默认列表）
 func GetAvailableModels() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		providerName := c.Query("provider")
+		providerIDStr := c.Query("provider_id")
 		scene := c.Query("scene")
 
-		models := []ModelInfo{}
+		// 从数据库获取模型列表
+		query := db.DB.Model(&db.AIModel{}).Where("is_available = ?", true)
+		if providerIDStr != "" {
+			providerID, _ := strconv.ParseUint(providerIDStr, 10, 32)
+			if providerID > 0 {
+				query = query.Where("provider_id = ?", providerID)
+			}
+		}
+		if scene != "" {
+			query = query.Where("scene = ?", scene)
+		}
 
+		var dbModels []db.AIModel
+		if err := query.Find(&dbModels).Error; err == nil && len(dbModels) > 0 {
+			// 数据库有数据，直接返回
+			models := make([]ModelInfo, len(dbModels))
+			for i, m := range dbModels {
+				models[i] = ModelInfo{
+					ID:          m.ModelID,
+					Name:        m.DisplayName,
+					Description: m.Description,
+					Scene:       m.Scene,
+					ProviderID:  m.ProviderID,
+				}
+			}
+			c.JSON(http.StatusOK, gin.H{"models": models, "from_db": true})
+			return
+		}
+
+		// 数据库无数据，返回默认列表（兼容旧逻辑）
+		models := getDefaultModels(scene)
+		c.JSON(http.StatusOK, gin.H{"models": models, "from_db": false})
+	}
+}
+
+// getDefaultModels 获取默认模型列表（兼容旧逻辑）
+func getDefaultModels(scene string) []ModelInfo {
+	allModels := []ModelInfo{
 		// Gemini 模型
-		if providerName == "" || providerName == "gemini" {
-			geminiModels := []ModelInfo{
-				{ID: "gemini-2.0-flash", Name: "Gemini 2.0 Flash", Description: "快速响应，适合大多数任务", Scene: "text"},
-				{ID: "gemini-2.5-pro-preview-06-05", Name: "Gemini 2.5 Pro", Description: "最强大的模型，复杂任务", Scene: "text"},
-				{ID: "gemini-2.0-flash-preview-image-generation", Name: "Gemini Image", Description: "图像生成", Scene: "image"},
-				{ID: "gemini-2.5-flash-preview-tts", Name: "Gemini TTS", Description: "语音合成", Scene: "audio"},
+		{ID: "gemini-2.0-flash", Name: "Gemini 2.0 Flash", Description: "快速响应，适合大多数任务", Scene: "text"},
+		{ID: "gemini-1.5-pro", Name: "Gemini 1.5 Pro", Description: "最强大的模型，复杂任务", Scene: "text"},
+		{ID: "gemini-2.0-flash-preview-image-generation", Name: "Gemini Image", Description: "图像生成", Scene: "image"},
+		{ID: "gemini-2.5-flash-preview-tts", Name: "Gemini TTS", Description: "语音合成", Scene: "audio"},
+		// OpenAI 模型
+		{ID: "gpt-4o", Name: "GPT-4o", Description: "最新多模态模型", Scene: "text"},
+		{ID: "gpt-4o-mini", Name: "GPT-4o Mini", Description: "快速经济的模型", Scene: "text"},
+		{ID: "dall-e-3", Name: "DALL-E 3", Description: "高质量图像生成", Scene: "image"},
+		{ID: "tts-1", Name: "TTS-1", Description: "语音合成", Scene: "audio"},
+		// Claude 模型
+		{ID: "claude-sonnet-4-20250514", Name: "Claude Sonnet 4", Description: "平衡性能与成本", Scene: "text"},
+		{ID: "claude-opus-4-20250514", Name: "Claude Opus 4", Description: "最强大的 Claude 模型", Scene: "text"},
+		// DeepSeek 模型
+		{ID: "deepseek-chat", Name: "DeepSeek Chat", Description: "通用对话模型", Scene: "text"},
+		{ID: "deepseek-coder", Name: "DeepSeek Coder", Description: "代码生成专用", Scene: "text"},
+	}
+
+	if scene == "" {
+		return allModels
+	}
+
+	filtered := []ModelInfo{}
+	for _, m := range allModels {
+		if m.Scene == scene {
+			filtered = append(filtered, m)
+		}
+	}
+	return filtered
+}
+
+// SyncProviderModels 同步提供商模型列表
+func SyncProviderModels() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		idStr := c.Param("id")
+		providerID, err := strconv.ParseUint(idStr, 10, 32)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "无效的提供商 ID"})
+			return
+		}
+
+		// 获取提供商信息
+		var provider db.AIProvider
+		if err := db.DB.First(&provider, providerID).Error; err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "提供商不存在"})
+			return
+		}
+
+		if provider.APIKey == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "请先配置 API Key"})
+			return
+		}
+
+		// 根据提供商类型调用对应的 ListModels API
+		var models []ai.ModelInfo
+		switch provider.Name {
+		case db.AIProviderGemini:
+			geminiProvider := ai.NewGeminiProvider(provider.APIKey, provider.APIBaseURL)
+			models, err = geminiProvider.ListModels(c.Request.Context())
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "同步失败: " + err.Error()})
+				return
 			}
-			
-			for _, m := range geminiModels {
-				if scene == "" || m.Scene == scene {
-					models = append(models, m)
-				}
+		default:
+			c.JSON(http.StatusBadRequest, gin.H{"error": "暂不支持该提供商的模型同步"})
+			return
+		}
+
+		// 删除旧的模型记录
+		if err := db.DB.Where("provider_id = ?", providerID).Delete(&db.AIModel{}).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "清理旧数据失败"})
+			return
+		}
+
+		// 批量插入新模型
+		dbModels := make([]db.AIModel, len(models))
+		for i, m := range models {
+			dbModels[i] = db.AIModel{
+				ProviderID:  uint(providerID),
+				ModelID:     m.ModelID,
+				DisplayName: m.DisplayName,
+				Description: m.Description,
+				Scene:       m.Scene,
+				InputLimit:  m.InputLimit,
+				OutputLimit: m.OutputLimit,
+				IsAvailable: true,
 			}
 		}
 
-		// OpenAI 模型（预留）
-		if providerName == "" || providerName == "openai" {
-			openaiModels := []ModelInfo{
-				{ID: "gpt-4o", Name: "GPT-4o", Description: "最新多模态模型", Scene: "text"},
-				{ID: "gpt-4o-mini", Name: "GPT-4o Mini", Description: "快速经济的模型", Scene: "text"},
-				{ID: "dall-e-3", Name: "DALL-E 3", Description: "高质量图像生成", Scene: "image"},
-				{ID: "tts-1", Name: "TTS-1", Description: "语音合成", Scene: "audio"},
-			}
-			
-			for _, m := range openaiModels {
-				if scene == "" || m.Scene == scene {
-					models = append(models, m)
-				}
+		if len(dbModels) > 0 {
+			if err := db.DB.Create(&dbModels).Error; err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "保存模型失败"})
+				return
 			}
 		}
 
-		// Claude 模型（预留）
-		if providerName == "" || providerName == "claude" {
-			claudeModels := []ModelInfo{
-				{ID: "claude-sonnet-4-20250514", Name: "Claude Sonnet 4", Description: "平衡性能与成本", Scene: "text"},
-				{ID: "claude-opus-4-20250514", Name: "Claude Opus 4", Description: "最强大的 Claude 模型", Scene: "text"},
-			}
-			
-			for _, m := range claudeModels {
-				if scene == "" || m.Scene == scene {
-					models = append(models, m)
-				}
-			}
+		c.JSON(http.StatusOK, gin.H{
+			"message":      "同步成功",
+			"models_count": len(models),
+			"models":       models,
+		})
+	}
+}
+
+// GetProviderModels 获取指定提供商的模型列表
+func GetProviderModels() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		idStr := c.Param("id")
+		providerID, err := strconv.ParseUint(idStr, 10, 32)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "无效的提供商 ID"})
+			return
+		}
+		scene := c.Query("scene")
+
+		query := db.DB.Where("provider_id = ? AND is_available = ?", providerID, true)
+		if scene != "" {
+			query = query.Where("scene = ?", scene)
 		}
 
-		// DeepSeek 模型（预留）
-		if providerName == "" || providerName == "deepseek" {
-			deepseekModels := []ModelInfo{
-				{ID: "deepseek-chat", Name: "DeepSeek Chat", Description: "通用对话模型", Scene: "text"},
-				{ID: "deepseek-coder", Name: "DeepSeek Coder", Description: "代码生成专用", Scene: "text"},
-			}
-			
-			for _, m := range deepseekModels {
-				if scene == "" || m.Scene == scene {
-					models = append(models, m)
-				}
-			}
+		var models []db.AIModel
+		if err := query.Find(&models).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "获取模型列表失败"})
+			return
 		}
 
 		c.JSON(http.StatusOK, gin.H{"models": models})
 	}
 }
-

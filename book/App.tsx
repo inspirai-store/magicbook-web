@@ -1,17 +1,19 @@
 /**
  * Magic Book 用户端应用
- * 功能：浏览已发布绘本、阅读、收藏
+ * 功能：浏览已发布绘本、阅读、收藏、搜索、筛选
  * 注意：创建功能已迁移到 admin 中台
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Layout from './components/Layout';
 import BookViewer from './components/BookViewer';
+import BookDetailPage from './components/BookDetailPage';
 import { 
   Book, 
   CUser,
-  getPublishedBooks, 
-  getPublishedBook,
+  getPublishedBooks,
+  getPublishedBookContent,
+  BookListParams,
   mockWechatAuth,
   favoriteService,
   syncFavorites,
@@ -22,6 +24,7 @@ import {
 // 应用状态
 enum AppState {
   HOME = 'HOME',
+  DETAIL = 'DETAIL',
   READING = 'READING',
   FAVORITES = 'FAVORITES',
 }
@@ -33,6 +36,14 @@ const App: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<CUser | null>(null);
   const [favoriteIds, setFavoriteIds] = useState<Set<number>>(new Set());
+  
+  // 筛选和搜索状态
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [selectedAgeRange, setSelectedAgeRange] = useState<string>('');
+  const [selectedTheme, setSelectedTheme] = useState<string>('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalBooks, setTotalBooks] = useState(0);
+  const pageSize = 12;
 
   // 初始化：加载绘本列表和本地收藏
   useEffect(() => {
@@ -41,12 +52,27 @@ const App: React.FC = () => {
     checkLoginState();
   }, []);
 
+  // 筛选条件变化时重新加载
+  useEffect(() => {
+    loadBooks();
+  }, [searchKeyword, selectedAgeRange, selectedTheme, currentPage]);
+
   // 加载已发布绘本列表
   const loadBooks = async () => {
     try {
       setLoading(true);
-      const data = await getPublishedBooks();
-      setBooks(data);
+      const params: BookListParams = {
+        page: currentPage,
+        page_size: pageSize,
+      };
+      
+      if (searchKeyword) params.keyword = searchKeyword;
+      if (selectedAgeRange) params.age_range = selectedAgeRange;
+      if (selectedTheme) params.theme = selectedTheme;
+      
+      const response = await getPublishedBooks(params);
+      setBooks(response.books || []);
+      setTotalBooks(response.total || 0);
     } catch (error) {
       console.error('加载绘本失败:', error);
     } finally {
@@ -118,34 +144,138 @@ const App: React.FC = () => {
     }
   }, [favoriteIds]);
 
-  // 打开绘本阅读
-  const openBook = async (bookId: number) => {
+  // 打开绘本详情页
+  const openBookDetail = (book: Book) => {
+    setCurrentBook(book);
+    setState(AppState.DETAIL);
+  };
+
+  // 开始阅读（从 MinIO 加载内容）
+  const startReading = async () => {
+    if (!currentBook) return;
+    
     try {
-      const book = await getPublishedBook(bookId);
-      setCurrentBook(book);
+      // 如果已经有 pages，直接阅读
+      if (currentBook.pages && currentBook.pages.length > 0) {
+        setState(AppState.READING);
+        return;
+      }
+
+      // 从 MinIO 加载内容
+      setLoading(true);
+      const content = await getPublishedBookContent(currentBook.id);
+      setCurrentBook({
+        ...currentBook,
+        pages: content.pages
+      });
       setState(AppState.READING);
     } catch (error) {
-      console.error('打开绘本失败:', error);
-      alert('绘本加载失败');
+      console.error('加载绘本内容失败:', error);
+      alert('加载绘本内容失败，请重试');
+    } finally {
+      setLoading(false);
     }
   };
 
+  // 重置筛选
+  const resetFilters = () => {
+    setSearchKeyword('');
+    setSelectedAgeRange('');
+    setSelectedTheme('');
+    setCurrentPage(1);
+  };
+
   // 获取收藏的绘本列表
-  const favoriteBooks = books.filter(b => favoriteIds.has(b.id));
+  const favoriteBooks = (books || []).filter(b => favoriteIds.has(b.id));
+
+  // 年龄段选项
+  const ageRanges = ['0-3', '3-6', '6-9', '9+'];
+  
+  // 主题选项（示例）
+  const themes = ['冒险', '教育', '睡前', '寓言', '科普', '童话'];
 
   return (
     <Layout 
       onGoToFavorites={() => setState(AppState.FAVORITES)} 
-      onGoHome={() => setState(AppState.HOME)}
+      onGoHome={() => { setState(AppState.HOME); setCurrentBook(null); }}
       user={user}
       onLogin={handleLogin}
       onLogout={handleLogout}
     >
-      {/* 首页：绘本列表 */}
+      {/* 首页：绘本列表 + 搜索筛选 */}
       {state === AppState.HOME && (
         <div className="py-6">
+          {/* 搜索栏 */}
+          <div className="mb-6">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="🔍 搜索绘本标题或简介..."
+                value={searchKeyword}
+                onChange={(e) => setSearchKeyword(e.target.value)}
+                className="flex-1 px-4 py-3 rounded-xl border border-gray-200 focus:border-orange-500 focus:outline-none"
+              />
+              {(searchKeyword || selectedAgeRange || selectedTheme) && (
+                <button
+                  onClick={resetFilters}
+                  className="px-4 py-3 bg-gray-100 text-gray-600 rounded-xl hover:bg-gray-200"
+                >
+                  清除
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* 年龄段筛选 */}
+          <div className="mb-4">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-sm font-medium text-gray-600">年龄段：</span>
+              <div className="flex gap-2 flex-wrap">
+                {ageRanges.map(age => (
+                  <button
+                    key={age}
+                    onClick={() => setSelectedAgeRange(selectedAgeRange === age ? '' : age)}
+                    className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
+                      selectedAgeRange === age
+                        ? 'bg-blue-500 text-white'
+                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                    }`}
+                  >
+                    {age}岁
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* 主题筛选 */}
+          <div className="mb-6">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-sm font-medium text-gray-600">主题：</span>
+              <div className="flex gap-2 flex-wrap">
+                {themes.map(theme => (
+                  <button
+                    key={theme}
+                    onClick={() => setSelectedTheme(selectedTheme === theme ? '' : theme)}
+                    className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
+                      selectedTheme === theme
+                        ? 'bg-purple-500 text-white'
+                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                    }`}
+                  >
+                    {theme}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* 结果统计和收藏入口 */}
           <div className="flex justify-between items-center mb-6">
-            <h2 className="text-2xl font-bold text-gray-800">精选绘本</h2>
+            <h2 className="text-2xl font-bold text-gray-800">
+              精选绘本 
+              {totalBooks > 0 && <span className="text-gray-400 text-lg ml-2">({totalBooks}本)</span>}
+            </h2>
             {favoriteIds.size > 0 && (
               <button 
                 onClick={() => setState(AppState.FAVORITES)}
@@ -156,30 +286,71 @@ const App: React.FC = () => {
             )}
           </div>
 
+          {/* 绘本列表 */}
           {loading ? (
             <div className="text-center py-12">
               <div className="text-4xl animate-bounce mb-4">📚</div>
               <p className="text-gray-500">加载中...</p>
             </div>
-          ) : books.length === 0 ? (
+          ) : (books || []).length === 0 ? (
             <div className="text-center py-12 bg-gray-50 rounded-2xl">
               <div className="text-4xl mb-4">📖</div>
-              <p className="text-gray-500">暂无绘本，敬请期待</p>
+              <p className="text-gray-500">
+                {searchKeyword || selectedAgeRange || selectedTheme 
+                  ? '没有找到符合条件的绘本' 
+                  : '暂无绘本，敬请期待'}
+              </p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              {books.map(book => (
-                <BookCard 
-                  key={book.id} 
-                  book={book} 
-                  isFavorite={favoriteIds.has(book.id)}
-                  onOpen={() => openBook(book.id)}
-                  onToggleFavorite={() => toggleFavorite(book.id)}
-                />
-              ))}
-            </div>
+            <>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                {(books || []).map(book => (
+                  <BookCard 
+                    key={book.id} 
+                    book={book} 
+                    isFavorite={favoriteIds.has(book.id)}
+                    onOpen={() => openBookDetail(book)}
+                    onToggleFavorite={() => toggleFavorite(book.id)}
+                  />
+                ))}
+              </div>
+
+              {/* 分页 */}
+              {totalBooks > pageSize && (
+                <div className="flex justify-center items-center gap-2 mt-8">
+                  <button
+                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                    className="px-4 py-2 bg-gray-100 rounded-lg disabled:opacity-30"
+                  >
+                    上一页
+                  </button>
+                  <span className="text-gray-600">
+                    第 {currentPage} / {Math.ceil(totalBooks / pageSize)} 页
+                  </span>
+                  <button
+                    onClick={() => setCurrentPage(p => p + 1)}
+                    disabled={currentPage >= Math.ceil(totalBooks / pageSize)}
+                    className="px-4 py-2 bg-gray-100 rounded-lg disabled:opacity-30"
+                  >
+                    下一页
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
+      )}
+
+      {/* 详情页 */}
+      {state === AppState.DETAIL && currentBook && (
+        <BookDetailPage
+          book={currentBook}
+          isFavorite={favoriteIds.has(currentBook.id)}
+          onStartReading={startReading}
+          onToggleFavorite={() => toggleFavorite(currentBook.id)}
+          onBack={() => { setCurrentBook(null); setState(AppState.HOME); }}
+        />
       )}
 
       {/* 收藏页 */}
@@ -213,7 +384,7 @@ const App: React.FC = () => {
                   key={book.id} 
                   book={book} 
                   isFavorite={true}
-                  onOpen={() => openBook(book.id)}
+                  onOpen={() => openBookDetail(book)}
                   onToggleFavorite={() => toggleFavorite(book.id)}
                 />
               ))}
@@ -223,7 +394,7 @@ const App: React.FC = () => {
       )}
 
       {/* 阅读页 */}
-      {state === AppState.READING && currentBook && (
+      {state === AppState.READING && currentBook && currentBook.pages && (
         <BookViewer 
           book={currentBook} 
           onRestart={() => { setCurrentBook(null); setState(AppState.HOME); }}
@@ -268,6 +439,12 @@ const BookCard: React.FC<BookCardProps> = ({ book, isFavorite, onOpen, onToggleF
         >
           {isFavorite ? '❤️' : '🤍'}
         </button>
+        {/* 年龄段标签 */}
+        {book.age_range && (
+          <div className="absolute bottom-2 left-2 px-2 py-1 bg-blue-500/90 text-white text-xs rounded-full">
+            {book.age_range}岁
+          </div>
+        )}
       </div>
       <div className="p-3">
         <h3 className="font-medium text-gray-800 truncate">{book.title}</h3>

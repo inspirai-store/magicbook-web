@@ -20,8 +20,8 @@ type User struct {
 // CUser C端用户表（区别于管理员 User 表）
 type CUser struct {
 	ID        uint           `gorm:"primarykey" json:"id"`
-	OpenID    string         `gorm:"uniqueIndex;not null;size:64" json:"open_id"`    // 微信/抖音 openid
-	UnionID   string         `gorm:"index;size:64" json:"union_id"`                  // 微信 unionid（跨小程序）
+	OpenID    string         `gorm:"uniqueIndex;not null;size:64" json:"open_id"`     // 微信/抖音 openid
+	UnionID   string         `gorm:"index;size:64" json:"union_id"`                   // 微信 unionid（跨小程序）
 	Platform  string         `gorm:"not null;default:'mock';size:20" json:"platform"` // wechat, douyin, mock
 	Nickname  string         `gorm:"size:64" json:"nickname"`
 	AvatarURL string         `gorm:"size:512" json:"avatar_url"`
@@ -39,8 +39,8 @@ func (CUser) TableName() string {
 // Favorite 用户收藏表
 type Favorite struct {
 	ID        uint      `gorm:"primarykey" json:"id"`
-	UserID    uint      `gorm:"index;not null" json:"user_id"`   // 关联 c_users.id
-	BookID    uint      `gorm:"index;not null" json:"book_id"`   // 关联 books.id
+	UserID    uint      `gorm:"index;not null" json:"user_id"` // 关联 c_users.id
+	BookID    uint      `gorm:"index;not null" json:"book_id"` // 关联 books.id
 	CreatedAt time.Time `json:"created_at"`
 }
 
@@ -58,9 +58,12 @@ type Book struct {
 	ArtStyle    string         `json:"art_style"`
 	PageCount   int            `json:"page_count"`
 	CoverURL    string         `json:"cover_url"`
-	ContentKey  string         `json:"content_key"`                                      // 对象存储 key（完整内容 JSON）
-	Status      string         `gorm:"default:'draft';size:20" json:"status"`            // draft, reviewing, published, archived
-	CreatorID   uint           `json:"creator_id"`                                        // 创建者（管理员 ID）
+	ContentKey  string         `json:"content_key"`                           // 对象存储 key（完整内容 JSON）
+	Description string         `gorm:"type:text" json:"description"`          // 绘本简介
+	AgeRange    string         `gorm:"size:20" json:"age_range"`              // 年龄段: "0-3", "3-6", "6-9", "9+"
+	Status      string         `gorm:"default:'draft';size:20" json:"status"` // draft, reviewing, published, archived
+	CreatorID   uint           `json:"creator_id"`                            // 创建者（管理员 ID）
+	Tags        []Tag          `gorm:"many2many:book_tags;" json:"tags,omitempty"` // 标签（多对多关系）
 	CreatedAt   time.Time      `json:"created_at"`
 	UpdatedAt   time.Time      `json:"updated_at"`
 	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`
@@ -76,16 +79,42 @@ type BookVersion struct {
 	CreatedAt     time.Time `json:"created_at"`
 }
 
+// Tag 标签表
+type Tag struct {
+	ID        uint           `gorm:"primarykey" json:"id"`
+	Name      string         `gorm:"uniqueIndex;not null;size:32" json:"name"` // 标签名（如：冒险、教育、睡前）
+	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
+	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
+}
+
+// TableName 指定标签表名
+func (Tag) TableName() string {
+	return "tags"
+}
+
+// BookTag 绘本-标签关联表（多对多中间表）
+type BookTag struct {
+	BookID    uint      `gorm:"primaryKey" json:"book_id"`
+	TagID     uint      `gorm:"primaryKey" json:"tag_id"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// TableName 指定关联表名
+func (BookTag) TableName() string {
+	return "book_tags"
+}
+
 // ================== AI 服务相关模型 ==================
 
 // AIProvider AI 提供商配置表
 type AIProvider struct {
 	ID          uint           `gorm:"primarykey" json:"id"`
-	Name        string         `gorm:"uniqueIndex;not null;size:32" json:"name"`   // gemini, openai, claude, deepseek
-	DisplayName string         `gorm:"not null;size:64" json:"display_name"`       // 显示名称
-	APIKey      string         `gorm:"size:512" json:"-"`                          // 加密存储的 API Key（不返回给前端）
-	APIBaseURL  string         `gorm:"size:256" json:"api_base_url"`               // 自定义 API 地址（可选）
-	IsEnabled   bool           `gorm:"default:true" json:"is_enabled"`             // 是否启用
+	Name        string         `gorm:"uniqueIndex;not null;size:32" json:"name"` // gemini, openai, claude, deepseek
+	DisplayName string         `gorm:"not null;size:64" json:"display_name"`     // 显示名称
+	APIKey      string         `gorm:"size:512" json:"-"`                        // 加密存储的 API Key（不返回给前端）
+	APIBaseURL  string         `gorm:"size:256" json:"api_base_url"`             // 自定义 API 地址（可选）
+	IsEnabled   bool           `gorm:"default:true" json:"is_enabled"`           // 是否启用
 	CreatedAt   time.Time      `json:"created_at"`
 	UpdatedAt   time.Time      `json:"updated_at"`
 	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`
@@ -104,13 +133,13 @@ func (p *AIProvider) HasAPIKey() bool {
 // AISceneConfig AI 场景配置表
 type AISceneConfig struct {
 	ID         uint           `gorm:"primarykey" json:"id"`
-	Scene      string         `gorm:"not null;size:32;index" json:"scene"`        // text, image, audio
-	ProviderID uint           `gorm:"not null" json:"provider_id"`                // 关联 ai_providers.id
+	Scene      string         `gorm:"not null;size:32;index" json:"scene"` // text, image, audio
+	ProviderID uint           `gorm:"not null" json:"provider_id"`         // 关联 ai_providers.id
 	Provider   *AIProvider    `gorm:"foreignKey:ProviderID" json:"provider,omitempty"`
-	Model      string         `gorm:"not null;size:64" json:"model"`              // 具体模型名
-	IsDefault  bool           `gorm:"default:false" json:"is_default"`            // 是否为该场景默认
-	Priority   int            `gorm:"default:0" json:"priority"`                  // 优先级（fallback 顺序）
-	Config     string         `gorm:"type:text" json:"config"`                    // 额外参数 JSON 字符串（temperature 等）
+	Model      string         `gorm:"not null;size:64" json:"model"`   // 具体模型名
+	IsDefault  bool           `gorm:"default:false" json:"is_default"` // 是否为该场景默认
+	Priority   int            `gorm:"default:0" json:"priority"`       // 优先级（fallback 顺序）
+	Config     string         `gorm:"type:text" json:"config"`         // 额外参数 JSON 字符串（temperature 等）
 	CreatedAt  time.Time      `json:"created_at"`
 	UpdatedAt  time.Time      `json:"updated_at"`
 	DeletedAt  gorm.DeletedAt `gorm:"index" json:"-"`
@@ -119,6 +148,28 @@ type AISceneConfig struct {
 // TableName 指定 AI 场景配置表名
 func (AISceneConfig) TableName() string {
 	return "ai_scene_configs"
+}
+
+// AIModel AI 模型表（从提供商 API 同步的模型列表）
+type AIModel struct {
+	ID          uint           `gorm:"primarykey" json:"id"`
+	ProviderID  uint           `gorm:"index;not null" json:"provider_id"` // 关联 ai_providers.id
+	Provider    *AIProvider    `gorm:"foreignKey:ProviderID" json:"provider,omitempty"`
+	ModelID     string         `gorm:"not null;size:128" json:"model_id"` // 模型 ID（如 gemini-2.0-flash）
+	DisplayName string         `gorm:"size:128" json:"display_name"`      // 显示名称
+	Description string         `gorm:"size:512" json:"description"`       // 描述
+	Scene       string         `gorm:"size:32;index" json:"scene"`        // 支持的场景：text, image, audio
+	InputLimit  int            `gorm:"default:0" json:"input_limit"`      // 输入 token 限制
+	OutputLimit int            `gorm:"default:0" json:"output_limit"`     // 输出 token 限制
+	IsAvailable bool           `gorm:"default:true" json:"is_available"`  // 是否可用
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`
+}
+
+// TableName 指定 AI 模型表名
+func (AIModel) TableName() string {
+	return "ai_models"
 }
 
 // AIScene 场景类型常量
@@ -135,4 +186,3 @@ const (
 	AIProviderClaude   = "claude"
 	AIProviderDeepSeek = "deepseek"
 )
-

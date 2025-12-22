@@ -16,6 +16,16 @@ export interface Page {
 }
 
 /**
+ * Tag 标签
+ */
+export interface Tag {
+  id: number;
+  name: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+/**
  * Book（当前形态）
  * - hybrid 模式下，后端主要持久化元数据（id/title/theme/artStyle/createdAt 等）
  * - pages/audio 等大字段可逐步迁移到对象存储 + 预签名 URL
@@ -27,6 +37,11 @@ export interface Book {
   theme: string;
   artStyle?: string;        // 前端使用 camelCase
   art_style?: string;       // 后端返回 snake_case
+  description?: string;     // 绘本简介
+  age_range?: string;       // 年龄段: "0-3", "3-6", "6-9", "9+"
+  tags?: Tag[];             // 标签数组
+  child_name?: string;      // 主角名称（后端返回 snake_case）
+  childName?: string;       // 主角名称（前端使用 camelCase）
   createdAt?: number;       // 前端使用 camelCase（时间戳）
   created_at?: string;      // 后端返回 snake_case（ISO 字符串）
   coverImageUrl?: string;   // 前端使用 camelCase
@@ -34,8 +49,26 @@ export interface Book {
   status?: string;          // draft, reviewing, published, archived
   content_key?: string;     // 对象存储 key
   published_at?: string;    // 发布时间
+  page_count?: number;      // 页数
   // 生成配置（可选，用于记录生成时的设置）
   age?: string;
+}
+
+/**
+ * BookListResponse 绘本列表响应（分页）
+ */
+export interface BookListResponse {
+  books: Book[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+/**
+ * BookContentResponse 绘本内容响应
+ */
+export interface BookContentResponse {
+  pages: Page[];
 }
 
 // 故事类型
@@ -84,5 +117,4 @@ export interface IStorageProvider {
   getBooks: () => Promise<Book[]>;
   deleteBook: (id: string) => Promise<void>;
 }
-
 

@@ -43,8 +43,21 @@ export class ApiClient {
     return (await resp.json()) as T;
   }
 
-  get<T>(path: string): Promise<T> {
-    return this.request<T>(path, { method: "GET" });
+  get<T>(path: string, options?: { params?: Record<string, any> }): Promise<T> {
+    let fullPath = path;
+    if (options?.params) {
+      const searchParams = new URLSearchParams();
+      Object.entries(options.params).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '') {
+          searchParams.append(key, String(value));
+        }
+      });
+      const qs = searchParams.toString();
+      if (qs) {
+        fullPath += (path.includes("?") ? "&" : "?") + qs;
+      }
+    }
+    return this.request<T>(fullPath, { method: "GET" });
   }
 
   post<T>(path: string, body?: unknown): Promise<T> {
@@ -87,5 +100,53 @@ export const apiClient = new ApiClient({
     : 'http://localhost:13000',
   getAccessToken,
 });
+
+// ================== GenAI 相关 API ==================
+
+/**
+ * 图像生成响应
+ */
+export interface GenerateImageResponse {
+  image_base64: string;
+  mime_type: string;
+}
+
+/**
+ * 语音生成响应
+ */
+export interface GenerateAudioResponse {
+  audio_base64: string;
+  mime_type: string;
+}
+
+/**
+ * 生成图像（调用后端 GenAI 代理）
+ * @param prompt 图像描述提示词
+ * @param style 画风偏好
+ * @param client 可选的 API 客户端实例（默认使用全局 apiClient）
+ * @returns Data URL 格式的图像（可直接用于 img src）
+ */
+export async function generateImage(prompt: string, style: string, client: ApiClient = apiClient): Promise<string> {
+  const resp = await client.post<GenerateImageResponse>('/api/genai/image', { 
+    prompt, 
+    style 
+  });
+  return `data:${resp.mime_type};base64,${resp.image_base64}`;
+}
+
+/**
+ * 生成语音（调用后端 GenAI 代理）
+ * @param text 待转语音的文字
+ * @param voice 声音类型（Kore/Puck 等）
+ * @param client 可选的 API 客户端实例（默认使用全局 apiClient）
+ * @returns Base64 编码的音频数据
+ */
+export async function generateAudio(text: string, voice: string = 'Kore', client: ApiClient = apiClient): Promise<string> {
+  const resp = await client.post<GenerateAudioResponse>('/api/genai/audio', { 
+    text, 
+    voice 
+  });
+  return resp.audio_base64;
+}
 
 

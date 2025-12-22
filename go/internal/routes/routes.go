@@ -27,7 +27,9 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config) {
 		{
 			adminBooks.GET("", handlers.ListBooks)
 			adminBooks.POST("", handlers.CreateBook)
+			adminBooks.POST("/content", handlers.UploadBookContent(cfg)) // 上传绘本内容
 			adminBooks.GET("/:id", handlers.GetBook)
+			adminBooks.GET("/:id/content", handlers.GetBookContent(cfg)) // 获取绘本内容
 			adminBooks.PUT("/:id", handlers.UpdateBook)
 			adminBooks.DELETE("/:id", handlers.DeleteBook)
 			adminBooks.POST("/:id/objects/presign", handlers.ObjectPresign(cfg))
@@ -47,6 +49,8 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config) {
 		{
 			adminAI.GET("/providers", handlers.GetAIProviders())
 			adminAI.PUT("/providers/:id", handlers.UpdateAIProvider())
+			adminAI.POST("/providers/:id/sync-models", handlers.SyncProviderModels()) // 同步模型列表
+			adminAI.GET("/providers/:id/models", handlers.GetProviderModels())        // 获取提供商模型
 			adminAI.GET("/scenes", handlers.GetAISceneConfigs())
 			adminAI.PUT("/scenes/:scene", handlers.UpdateAISceneConfig())
 			adminAI.POST("/test", handlers.TestAIConnection())
@@ -72,6 +76,7 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config) {
 		{
 			cBooks.GET("", handlers.ListPublishedBooks)
 			cBooks.GET("/:id", handlers.GetPublishedBook)
+			cBooks.GET("/:id/content", handlers.GetPublishedBookContent(cfg)) // 获取绘本内容（从 MinIO）
 		}
 
 		// C 端收藏路由（需要 C 端 JWT）
@@ -84,4 +89,3 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config) {
 		}
 	}
 }
-

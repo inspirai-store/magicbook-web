@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"context"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -36,6 +38,13 @@ func InitObjectStore(cfg *config.Config) error {
 		return err
 	}
 	objectStore = store
+	
+	// 确保 bucket 存在并设置公开读策略
+	ctx := context.Background()
+	if err := store.EnsureBucket(ctx, cfg.MinIOBucket); err != nil {
+		return fmt.Errorf("初始化 bucket 失败: %w", err)
+	}
+	
 	return nil
 }
 

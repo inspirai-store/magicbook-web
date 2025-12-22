@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"time"
@@ -15,6 +16,14 @@ type ObjectStore interface {
 	GetPresignedPutURL(ctx context.Context, bucket, objectKey string, expiry time.Duration) (string, error)
 	// GetPresignedGetURL 获取下载预签名 URL
 	GetPresignedGetURL(ctx context.Context, bucket, objectKey string, expiry time.Duration) (string, error)
+	// PutObject 直接上传对象
+	PutObject(ctx context.Context, bucket, objectKey string, data []byte, contentType string) error
+	// GetObject 读取对象内容
+	GetObject(ctx context.Context, bucket, objectKey string) ([]byte, error)
+	// CopyObject 复制对象
+	CopyObject(ctx context.Context, bucket, srcKey, dstKey string) error
+	// RemoveObject 删除对象
+	RemoveObject(ctx context.Context, bucket, key string) error
 }
 
 // MinIOStore MinIO 实现
@@ -52,7 +61,61 @@ func (m *MinIOStore) GetPresignedGetURL(ctx context.Context, bucket, objectKey s
 	return url.String(), nil
 }
 
-// EnsureBucket 确保 bucket 存在（开发环境自动创建）
+// PutObject 直接上传对象
+func (m *MinIOStore) PutObject(ctx context.Context, bucket, objectKey string, data []byte, contentType string) error {
+	reader := bytes.NewReader(data)
+	_, err := m.client.PutObject(ctx, bucket, objectKey, reader, int64(len(data)), minio.PutObjectOptions{
+		ContentType: contentType,
+	})
+	if err != nil {
+		return fmt.Errorf("上传对象失败: %w", err)
+	}
+	return nil
+}
+
+// GetObject 读取对象内容
+func (m *MinIOStore) GetObject(ctx context.Context, bucket, objectKey string) ([]byte, error) {
+	obj, err := m.client.GetObject(ctx, bucket, objectKey, minio.GetObjectOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("获取对象失败: %w", err)
+	}
+	defer obj.Close()
+
+	buf := new(bytes.Buffer)
+	_, err = buf.ReadFrom(obj)
+	if err != nil {
+		return nil, fmt.Errorf("读取对象内容失败: %w", err)
+	}
+	return buf.Bytes(), nil
+}
+
+// CopyObject 复制对象
+func (m *MinIOStore) CopyObject(ctx context.Context, bucket, srcKey, dstKey string) error {
+	src := minio.CopySrcOptions{
+		Bucket: bucket,
+		Object: srcKey,
+	}
+	dst := minio.CopyDestOptions{
+		Bucket: bucket,
+		Object: dstKey,
+	}
+	_, err := m.client.CopyObject(ctx, dst, src)
+	if err != nil {
+		return fmt.Errorf("复制对象失败: %w", err)
+	}
+	return nil
+}
+
+// RemoveObject 删除对象
+func (m *MinIOStore) RemoveObject(ctx context.Context, bucket, key string) error {
+	err := m.client.RemoveObject(ctx, bucket, key, minio.RemoveObjectOptions{})
+	if err != nil {
+		return fmt.Errorf("删除对象失败: %w", err)
+	}
+	return nil
+}
+
+// EnsureBucket 确保 bucket 存在（开发环境自动创建），并设置公开读策略
 func (m *MinIOStore) EnsureBucket(ctx context.Context, bucket string) error {
 	exists, err := m.client.BucketExists(ctx, bucket)
 	if err != nil {
@@ -63,6 +126,32 @@ func (m *MinIOStore) EnsureBucket(ctx context.Context, bucket string) error {
 			return fmt.Errorf("创建 bucket 失败: %w", err)
 		}
 	}
+
+	// 始终设置公开读策略（即使 bucket 已存在）
+	// 注意：这里允许任何人读取该桶下的所有文件
+	policy := fmt.Sprintf(`{
+		"Version": "2012-10-17",
+		"Statement": [
+			{
+				"Effect": "Allow",
+				"Principal": {"AWS": ["*"]},
+				"Action": ["s3:GetBucketLocation", "s3:ListBucket"],
+				"Resource": ["arn:aws:s3:::%s"]
+			},
+			{
+				"Effect": "Allow",
+				"Principal": {"AWS": ["*"]},
+				"Action": ["s3:GetObject"],
+				"Resource": ["arn:aws:s3:::%s/*"]
+			}
+		]
+	}`, bucket, bucket)
+
+	err = m.client.SetBucketPolicy(ctx, bucket, policy)
+	if err != nil {
+		return fmt.Errorf("设置 bucket 公开读策略失败: %w", err)
+	}
+
 	return nil
 }
 

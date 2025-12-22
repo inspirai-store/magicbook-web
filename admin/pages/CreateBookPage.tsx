@@ -3,10 +3,13 @@
  * 采用分屏设计：左侧输入，右侧预览
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   Book, 
-  ApiClient, 
+  Page,
+  ApiClient,
+  generateImage,
+  generateAudio,
   StoryType, 
   EmotionTone, 
   EduTheme, 
@@ -26,12 +29,31 @@ import {
   Type,
   BookOpen,
   Heart,
-  GraduationCap,
-  Users,
-  MapPin,
-  FileText
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+  Save,
+  FileText,
+  Image as ImageIcon
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+
+// 页面状态类型：editing（编辑表单）| generating_story（生成故事）| generating_images（生成插图）| generating_audio（生成配音）| previewing（预览生成结果）
+type PageState = 'editing' | 'generating_story' | 'generating_images' | 'generating_audio' | 'previewing';
+
+// 生成进度
+interface GenerationProgress {
+  current: number;  // 当前进度（第几项）
+  total: number;    // 总数
+  step: string;     // 步骤描述
+  percentage: number; // 百分比 0-100
+}
+
+// 生成的绘本数据结构
+interface GeneratedBook {
+  title: string;
+  pages: Page[];
+}
 
 interface CreateBookPageProps {
   adminApi: ApiClient;
@@ -106,6 +128,20 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onCancel }: C
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  // 页面状态：editing（编辑表单）| generating_*（生成中）| previewing（预览生成结果）
+  const [pageState, setPageState] = useState<PageState>('editing');
+  // 生成的绘本数据
+  const [generatedBook, setGeneratedBook] = useState<GeneratedBook | null>(null);
+  // 当前预览的页码（0-indexed）
+  const [previewPage, setPreviewPage] = useState(0);
+  // 生成进度
+  const [progress, setProgress] = useState<GenerationProgress>({ 
+    current: 0, 
+    total: 0, 
+    step: '', 
+    percentage: 0 
+  });
+
   // 基础表单数据
   const [title, setTitle] = useState(editingBook?.title || '');
   const [theme, setTheme] = useState(editingBook?.theme || '');
@@ -134,21 +170,45 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onCancel }: C
     sceneSettingName: sceneSettings.find(s => s.id === sceneSetting)?.name || '神秘森林',
   }), [title, theme, artStyle, age, pageCount, storyType, emotionTone, characterType, sceneSetting]);
 
-  // GenAI 生成
+  // 编辑模式：加载已保存的 pages 内容
+  useEffect(() => {
+    if (isEditing && editingBook?.id && editingBook?.content_key) {
+      const loadContent = async () => {
+        try {
+          const resp = await adminApi.get<{ pages: Page[] }>(`/api/admin/books/${editingBook.id}/content`);
+          if (resp.pages && resp.pages.length > 0) {
+            setGeneratedBook({
+              title: editingBook.title,
+              pages: resp.pages,
+            });
+            setPageState('previewing');
+          }
+        } catch (err) {
+          console.error('加载绘本内容失败:', err);
+        }
+      };
+      loadContent();
+    }
+  }, [isEditing, editingBook?.id, editingBook?.content_key, adminApi]);
+
+  // GenAI 生成 - 三步流程：生成故事 -> 生成插图 -> 生成配音
   const handleGenAICreate = async () => {
     if (!theme) {
       setError('请填写故事主题');
       return;
     }
-    setLoading(true);
     setError('');
+    
     try {
+      // ========== 步骤 1: 生成故事文本 ==========
+      setPageState('generating_story');
+      setProgress({ current: 0, total: 1, step: '正在编写中英双语故事...', percentage: 10 });
+      
       const genaiPayload = {
         age,
         theme,
         interests,
         art_style: artStyle,
-        // 增强配置选项
         page_count: pageCount,
         story_type: storyType,
         emotion_tone: emotionTone,
@@ -156,18 +216,137 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onCancel }: C
         character_type: characterType,
         scene_setting: sceneSetting,
       };
-      const response = await adminApi.post<{ book: Book }>('/api/genai/generate', genaiPayload);
-      await adminApi.post('/api/admin/books', {
-        title: response.book?.title || `${theme}的奇妙故事`,
+      const response = await adminApi.post<{ book: GeneratedBook }>('/api/genai/generate', genaiPayload);
+      
+      if (!response.book || !response.book.pages || response.book.pages.length === 0) {
+        throw new Error('生成的绘本内容为空');
+      }
+      
+      const book = response.book;
+      const totalPages = book.pages.length;
+      
+      // ========== 步骤 2: 生成插图 ==========
+      setPageState('generating_images');
+      for (let i = 0; i < totalPages; i++) {
+        const page = book.pages[i];
+        setProgress({ 
+          current: i + 1, 
+          total: totalPages, 
+          step: `正在绘制第 ${i + 1}/${totalPages} 页插图...`, 
+          percentage: 10 + Math.floor(((i + 1) / totalPages) * 40) 
+        });
+        
+        try {
+          page.imageUrl = await generateImage(page.imagePrompt, artStyle, adminApi);
+        } catch (err) {
+          console.error(`图像生成失败 (第 ${i + 1} 页):`, err);
+          // 降级处理：使用占位图
+          page.imageUrl = `https://placehold.co/800x800/fb923c/ffffff?text=Page+${i + 1}`;
+        }
+      }
+      
+      // ========== 步骤 3: 生成配音 ==========
+      setPageState('generating_audio');
+      for (let i = 0; i < totalPages; i++) {
+        const page = book.pages[i];
+        setProgress({ 
+          current: i + 1, 
+          total: totalPages, 
+          step: `正在录制第 ${i + 1}/${totalPages} 页配音...`, 
+          percentage: 50 + Math.floor(((i + 1) / totalPages) * 50) 
+        });
+        
+        try {
+          // 生成中文配音
+          page.audioDataCn = await generateAudio(`温柔朗读：${page.textCn}`, 'Kore', adminApi);
+          // 生成英文配音
+          page.audioDataEn = await generateAudio(`Friendly reading: ${page.textEn}`, 'Puck', adminApi);
+        } catch (err) {
+          console.error(`音频生成失败 (第 ${i + 1} 页):`, err);
+          // 降级处理：继续，但该页无音频
+        }
+      }
+      
+      // 完成，进入预览模式
+      setGeneratedBook(book);
+      setPreviewPage(0);
+      setPageState('previewing');
+      setProgress({ current: totalPages, total: totalPages, step: '完成！', percentage: 100 });
+    } catch (err: any) {
+      console.error('生成失败:', err);
+      setError(err.message || '生成失败，请重试');
+      setPageState('editing');
+    }
+  };
+
+  // 保存生成的绘本到后端
+  const handleSaveGeneratedBook = async () => {
+    if (!generatedBook) return;
+    
+    setLoading(true);
+    setError('');
+    try {
+      // 步骤 1: 上传 pages 内容到对象存储
+      const uploadResp = await adminApi.post<{ content_key: string }>('/api/admin/books/content', {
+        pages: generatedBook.pages,
+      });
+      
+      if (!uploadResp.content_key) {
+        throw new Error('上传内容失败：未返回 content_key');
+      }
+      
+      // 步骤 2: 创建书籍记录，带上 content_key
+      await adminApi.post<{ id: number }>('/api/admin/books', {
+        title: generatedBook.title || `${theme}的奇妙故事`,
         theme,
         art_style: artStyle,
         status: 'draft',
+        content_key: uploadResp.content_key,
       });
-      onSuccess();
+      
+      // 保存成功，短暂延迟后返回列表页
+      setTimeout(() => {
+        onSuccess();
+      }, 1000);
     } catch (err: any) {
-      setError(err.message || '生成失败，请重试');
+      console.error('保存绘本失败:', err);
+      setError(err.message || '保存失败，请重试');
     } finally {
       setLoading(false);
+    }
+  };
+
+  // 重新生成 - 返回编辑状态
+  const handleRegenerate = () => {
+    setGeneratedBook(null);
+    setPreviewPage(0);
+    setPageState('editing');
+    setError('');
+  };
+
+  // 播放音频
+  const playAudio = async (audioBase64: string, lang: 'cn' | 'en') => {
+    try {
+      // 导入音频工具
+      const { decode, decodeAudioData } = await import('../utils/audioUtils');
+      
+      // 解码 Base64 为 Uint8Array
+      const audioData = decode(audioBase64);
+      
+      // 创建 AudioContext
+      const audioContext = new AudioContext();
+      
+      // 解码为 AudioBuffer（Gemini TTS 采样率为 24000Hz）
+      const audioBuffer = await decodeAudioData(audioData, audioContext, 24000, 1);
+      
+      // 播放
+      const source = audioContext.createBufferSource();
+      source.buffer = audioBuffer;
+      source.connect(audioContext.destination);
+      source.start(0);
+    } catch (err) {
+      console.error('音频播放失败:', err);
+      setError('音频播放失败');
     }
   };
 
@@ -405,25 +584,33 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onCancel }: C
 
           <div className="p-3 md:p-4 border-t border-slate-100 flex gap-2 md:gap-3 bg-slate-50/30">
             <button
-              onClick={onCancel}
-              className="px-4 py-1.5 rounded-lg font-bold text-slate-500 hover:bg-slate-100 transition-colors text-[11px] border border-slate-200"
+              onClick={pageState === 'previewing' ? handleRegenerate : onCancel}
+              disabled={pageState.startsWith('generating')}
+              className="px-4 py-1.5 rounded-lg font-bold text-slate-500 hover:bg-slate-100 transition-colors text-[11px] border border-slate-200 disabled:opacity-50"
             >
-              取消
+              {pageState === 'previewing' ? '返回修改' : '取消'}
             </button>
             <button
-              onClick={mode === 'genai' ? handleGenAICreate : handleSave}
-              disabled={loading}
+              onClick={pageState === 'previewing' ? handleSaveGeneratedBook : (mode === 'genai' ? handleGenAICreate : handleSave)}
+              disabled={loading || pageState.startsWith('generating')}
               className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-black text-white transition-all ${
-                mode === 'genai' 
-                  ? 'bg-magic border border-magic/10' 
-                  : 'bg-primary border border-primary/10'
+                pageState === 'previewing'
+                  ? 'bg-primary border border-primary/10'
+                  : mode === 'genai' 
+                    ? 'bg-magic border border-magic/10' 
+                    : 'bg-primary border border-primary/10'
               } active:scale-95 disabled:opacity-50 text-[11px] uppercase tracking-wider`}
             >
-              {loading ? (
+              {loading || pageState.startsWith('generating') ? (
                 <div className="flex items-center gap-1.5">
                   <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  <span>处理中</span>
+                  <span>{pageState.startsWith('generating') ? 'AI 生成中' : '处理中'}</span>
                 </div>
+              ) : pageState === 'previewing' ? (
+                <>
+                  <Save className="w-3.5 h-3.5" />
+                  <span>保存绘本</span>
+                </>
               ) : (
                 <>
                   {mode === 'genai' ? <Sparkles className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
@@ -438,41 +625,220 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onCancel }: C
         <div className="w-full lg:w-[280px] xl:w-[320px] flex flex-col gap-3 md:gap-4">
           <div className="flex items-center gap-1.5 text-slate-500 ml-1">
             <Eye className="w-3 h-3 md:w-3.5 md:h-3.5" />
-            <span className="text-[9px] md:text-[10px] font-black uppercase tracking-widest">实时预览</span>
+            <span className="text-[9px] md:text-[10px] font-black uppercase tracking-widest">
+              {pageState === 'previewing' ? '绘本预览' : '实时预览'}
+            </span>
           </div>
           
-          <div className={`flex-1 glass-panel rounded-xl p-4 md:p-6 flex flex-col items-center justify-center relative overflow-hidden min-h-[320px]`}>
-            {/* 绘本模拟卡片 */}
-            <motion.div 
-              layout
-              className="w-full max-w-[220px] aspect-[3/4] bg-white rounded-lg shadow-lg relative overflow-hidden group border border-slate-200"
-            >
-              <div className="absolute inset-0 bg-slate-900/40 z-10" />
-              <div className="w-full h-full bg-slate-100 flex items-center justify-center text-5xl md:text-6xl grayscale opacity-20">
-                {artStyles.find(s => s.id === artStyle)?.emoji || '📖'}
-              </div>
-              
-              <div className="absolute bottom-4 left-4 right-4 z-20 text-white">
-                <p className="text-[8px] font-black text-white/70 mb-0.5 uppercase tracking-widest">
-                  {previewData.artStyle} • {previewData.age}
-                </p>
-                <h3 className="text-sm md:text-base font-black leading-tight mb-1 line-clamp-2">
-                  {previewData.title}
-                </h3>
-                <p className="text-[9px] font-medium text-white/90 line-clamp-2 leading-relaxed">
-                  一个{previewData.emotionToneName}的{previewData.storyTypeName}，{previewData.characterTypeName}在{previewData.sceneSettingName}的奇妙冒险...
-                </p>
-              </div>
-            </motion.div>
+          <div className={`flex-1 glass-panel rounded-xl p-4 md:p-6 flex flex-col relative overflow-hidden min-h-[320px]`}>
+            <AnimatePresence mode="wait">
+              {/* 编辑状态：表单摘要卡片 */}
+              {pageState === 'editing' && (
+                <motion.div
+                  key="editing"
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  className="flex-1 flex items-center justify-center"
+                >
+                  <div className="w-full max-w-[220px] aspect-[3/4] bg-white rounded-lg shadow-lg relative overflow-hidden group border border-slate-200">
+                    <div className="absolute inset-0 bg-slate-900/40 z-10" />
+                    <div className="w-full h-full bg-slate-100 flex items-center justify-center text-5xl md:text-6xl grayscale opacity-20">
+                      {artStyles.find(s => s.id === artStyle)?.emoji || '📖'}
+                    </div>
+                    
+                    <div className="absolute bottom-4 left-4 right-4 z-20 text-white">
+                      <p className="text-[8px] font-black text-white/70 mb-0.5 uppercase tracking-widest">
+                        {previewData.artStyle} • {previewData.age}
+                      </p>
+                      <h3 className="text-sm md:text-base font-black leading-tight mb-1 line-clamp-2">
+                        {previewData.title}
+                      </h3>
+                      <p className="text-[9px] font-medium text-white/90 line-clamp-2 leading-relaxed">
+                        一个{previewData.emotionToneName}的{previewData.storyTypeName}，{previewData.characterTypeName}在{previewData.sceneSettingName}的奇妙冒险...
+                      </p>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
 
-            {loading && mode === 'genai' && (
-              <div className="absolute inset-0 bg-white/80 backdrop-blur-md z-30 flex flex-col items-center justify-center p-4 text-center">
-                <div className="w-10 h-10 border-2 border-slate-200 border-t-primary rounded-full animate-spin mb-3" />
-                <h4 className="text-sm font-black text-slate-900 mb-1 text-primary">生成中</h4>
-                <p className="text-[10px] text-slate-500 font-medium">AI 正在构思精美的插画...</p>
-              </div>
-            )}
+              {/* 生成中状态：进度条和步骤提示 */}
+              {pageState.startsWith('generating') && (
+                <motion.div
+                  key="generating"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="flex-1 flex flex-col items-center justify-center p-4 text-center"
+                >
+                  <div className="w-16 h-16 border-4 border-slate-200 border-t-primary rounded-full animate-spin mb-6" />
+                  <h4 className="text-base font-black text-primary mb-2">
+                    {pageState === 'generating_story' && 'AI 正在编写故事'}
+                    {pageState === 'generating_images' && 'AI 正在绘制插图'}
+                    {pageState === 'generating_audio' && 'AI 正在录制配音'}
+                  </h4>
+                  <p className="text-xs text-slate-600 font-medium mb-4">
+                    {progress.step}
+                  </p>
+                  
+                  {/* 进度条 */}
+                  <div className="w-full max-w-[200px] space-y-2">
+                    <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <motion.div 
+                        className="h-full bg-gradient-to-r from-primary/80 to-primary rounded-full"
+                        initial={{ width: 0 }}
+                        animate={{ width: `${progress.percentage}%` }}
+                        transition={{ duration: 0.3 }}
+                      />
+                    </div>
+                    <p className="text-xs font-black text-slate-500">
+                      {progress.percentage}%
+                    </p>
+                  </div>
+                  
+                  <div className="mt-6 flex gap-1.5">
+                    <div className="w-2 h-2 bg-primary/30 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                    <div className="w-2 h-2 bg-primary/50 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                    <div className="w-2 h-2 bg-primary/70 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                  </div>
+                </motion.div>
+              )}
 
+              {/* 预览状态：绘本内容预览 */}
+              {pageState === 'previewing' && generatedBook && (
+                <motion.div
+                  key="previewing"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  className="flex-1 flex flex-col"
+                >
+                  {/* 绘本标题 */}
+                  <div className="text-center mb-3">
+                    <h3 className="text-sm md:text-base font-black text-slate-900 line-clamp-1">
+                      {generatedBook.title}
+                    </h3>
+                    <p className="text-[9px] text-slate-500 mt-0.5">
+                      共 {generatedBook.pages.length} 页
+                    </p>
+                  </div>
+
+                  {/* 当前页内容 */}
+                  <div className="flex-1 bg-white rounded-lg border border-slate-200 p-3 overflow-hidden flex flex-col">
+                    {/* 插图：如果有 imageUrl 则显示图片，否则显示描述 */}
+                    <div className="aspect-[4/3] rounded-lg mb-3 overflow-hidden border border-slate-200">
+                      {generatedBook.pages[previewPage]?.imageUrl ? (
+                        <img 
+                          src={generatedBook.pages[previewPage].imageUrl} 
+                          alt={`第 ${previewPage + 1} 页插图`}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center border-dashed">
+                          <div className="text-center text-slate-400 px-3">
+                            <ImageIcon className="w-8 h-8 mx-auto mb-1 opacity-50" />
+                            <p className="text-[8px] font-bold uppercase tracking-wider">插图描述</p>
+                            <p className="text-[9px] mt-1 line-clamp-2 text-slate-500">
+                              {generatedBook.pages[previewPage]?.imagePrompt || '暂无描述'}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 故事文本 */}
+                    <div className="flex-1 overflow-y-auto space-y-2 scrollbar-hide">
+                      <div className="bg-amber-50/50 rounded-lg p-2 border border-amber-100">
+                        <div className="flex items-center justify-between mb-0.5">
+                          <p className="text-[9px] font-bold text-amber-600 uppercase tracking-wider">中文</p>
+                          {generatedBook.pages[previewPage]?.audioDataCn && (
+                            <button
+                              onClick={() => playAudio(generatedBook.pages[previewPage].audioDataCn!, 'cn')}
+                              className="p-1 rounded hover:bg-amber-100 transition-colors"
+                              title="播放中文配音"
+                            >
+                              <svg className="w-3 h-3 text-amber-600" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M8 5v14l11-7z"/>
+                              </svg>
+                            </button>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-800 leading-relaxed">
+                          {generatedBook.pages[previewPage]?.textCn || '暂无内容'}
+                        </p>
+                      </div>
+                      <div className="bg-blue-50/50 rounded-lg p-2 border border-blue-100">
+                        <div className="flex items-center justify-between mb-0.5">
+                          <p className="text-[9px] font-bold text-blue-600 uppercase tracking-wider">English</p>
+                          {generatedBook.pages[previewPage]?.audioDataEn && (
+                            <button
+                              onClick={() => playAudio(generatedBook.pages[previewPage].audioDataEn!, 'en')}
+                              className="p-1 rounded hover:bg-blue-100 transition-colors"
+                              title="播放英文配音"
+                            >
+                              <svg className="w-3 h-3 text-blue-600" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M8 5v14l11-7z"/>
+                              </svg>
+                            </button>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-600 leading-relaxed italic">
+                          {generatedBook.pages[previewPage]?.textEn || 'No content'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 翻页控制 */}
+                  <div className="flex items-center justify-between mt-3 gap-2">
+                    <button
+                      onClick={() => setPreviewPage(p => Math.max(0, p - 1))}
+                      disabled={previewPage === 0}
+                      className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <div className="flex-1 text-center">
+                      <span className="text-xs font-black text-slate-700">
+                        {previewPage + 1} / {generatedBook.pages.length}
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => setPreviewPage(p => Math.min(generatedBook.pages.length - 1, p + 1))}
+                      disabled={previewPage === generatedBook.pages.length - 1}
+                      className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* 操作按钮 */}
+                  <div className="flex gap-2 mt-3">
+                    <button
+                      onClick={handleRegenerate}
+                      className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 text-[10px] font-bold transition-all"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      重新生成
+                    </button>
+                    <button
+                      onClick={handleSaveGeneratedBook}
+                      disabled={loading}
+                      className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg bg-primary text-white text-[10px] font-bold transition-all hover:bg-primary/90 disabled:opacity-50"
+                    >
+                      {loading ? (
+                        <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      ) : (
+                        <Save className="w-3 h-3" />
+                      )}
+                      保存绘本
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* 错误提示 */}
             {error && (
               <div className="absolute bottom-4 left-4 right-4 z-40 bg-rose-50 border border-rose-200 p-2.5 rounded-lg flex items-start gap-2">
                 <AlertCircle className="w-3.5 h-3.5 text-rose-500 shrink-0" />

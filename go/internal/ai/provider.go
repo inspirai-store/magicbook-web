@@ -39,20 +39,33 @@ type Provider interface {
 
 	// Supports 检查是否支持某场景
 	Supports(scene Scene) bool
+
+	// ListModels 获取可用模型列表
+	ListModels(ctx context.Context) ([]ModelInfo, error)
+}
+
+// ModelInfo 模型信息
+type ModelInfo struct {
+	ModelID     string `json:"model_id"`     // 模型 ID
+	DisplayName string `json:"display_name"` // 显示名称
+	Description string `json:"description"`  // 描述
+	Scene       string `json:"scene"`        // 支持的场景：text, image, audio
+	InputLimit  int    `json:"input_limit"`  // 输入 token 限制
+	OutputLimit int    `json:"output_limit"` // 输出 token 限制
 }
 
 // ================== 请求/响应类型定义 ==================
 
 // TextRequest 文本生成请求
 type TextRequest struct {
-	Prompt       string            `json:"prompt"`        // 提示词
-	Model        string            `json:"model"`         // 模型名称
-	SystemPrompt string            `json:"system_prompt"` // 系统提示（可选）
-	MaxTokens    int               `json:"max_tokens"`    // 最大 token 数
-	Temperature  float64           `json:"temperature"`   // 温度参数 (0.0-1.0)
-	ResponseJSON bool              `json:"response_json"` // 是否返回 JSON 格式
-	JSONSchema   map[string]any    `json:"json_schema"`   // JSON Schema（可选）
-	ExtraParams  map[string]any    `json:"extra_params"`  // 额外参数
+	Prompt       string         `json:"prompt"`        // 提示词
+	Model        string         `json:"model"`         // 模型名称
+	SystemPrompt string         `json:"system_prompt"` // 系统提示（可选）
+	MaxTokens    int            `json:"max_tokens"`    // 最大 token 数
+	Temperature  float64        `json:"temperature"`   // 温度参数 (0.0-1.0)
+	ResponseJSON bool           `json:"response_json"` // 是否返回 JSON 格式
+	JSONSchema   map[string]any `json:"json_schema"`   // JSON Schema（可选）
+	ExtraParams  map[string]any `json:"extra_params"`  // 额外参数
 }
 
 // TextResponse 文本生成响应
@@ -81,19 +94,19 @@ type ImageResponse struct {
 
 // AudioRequest 语音生成请求
 type AudioRequest struct {
-	Text     string `json:"text"`      // 要转换的文本
-	Model    string `json:"model"`     // 模型名称
-	Voice    string `json:"voice"`     // 声音类型
-	Language string `json:"language"`  // 语言代码 (如 "zh-CN", "en-US")
+	Text     string  `json:"text"`     // 要转换的文本
+	Model    string  `json:"model"`    // 模型名称
+	Voice    string  `json:"voice"`    // 声音类型
+	Language string  `json:"language"` // 语言代码 (如 "zh-CN", "en-US")
 	Speed    float64 `json:"speed"`    // 语速 (0.5-2.0)
 }
 
 // AudioResponse 语音生成响应
 type AudioResponse struct {
-	AudioURL    string `json:"audio_url"`    // 音频 URL（如果提供商返回 URL）
-	AudioBase64 string `json:"audio_base64"` // Base64 编码的音频数据
-	MimeType    string `json:"mime_type"`    // MIME 类型 (如 "audio/mp3")
-	Duration    float64 `json:"duration"`    // 音频时长（秒）
+	AudioURL    string  `json:"audio_url"`    // 音频 URL（如果提供商返回 URL）
+	AudioBase64 string  `json:"audio_base64"` // Base64 编码的音频数据
+	MimeType    string  `json:"mime_type"`    // MIME 类型 (如 "audio/mp3")
+	Duration    float64 `json:"duration"`     // 音频时长（秒）
 }
 
 // ================== 绘本生成专用类型 ==================
@@ -146,4 +159,3 @@ func NewProviderError(provider ProviderName, code, message string) *ProviderErro
 		Message:  message,
 	}
 }
-

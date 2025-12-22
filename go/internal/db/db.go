@@ -57,8 +57,11 @@ func AutoMigrate() error {
 		&Book{},
 		&BookVersion{},
 		&Favorite{},
+		&Tag{},
+		&BookTag{},
 		&AIProvider{},
 		&AISceneConfig{},
+		&AIModel{},
 	)
 }
 
@@ -84,7 +87,7 @@ func SeedAISceneConfigs() error {
 	if err := DB.Where("name = ?", AIProviderGemini).First(&gemini).Error; err != nil {
 		return err
 	}
-	
+
 	configs := []AISceneConfig{
 		{Scene: AISceneText, ProviderID: gemini.ID, Model: "gemini-2.0-flash", IsDefault: true, Priority: 0, Config: "{}"},
 		{Scene: AISceneImage, ProviderID: gemini.ID, Model: "gemini-2.0-flash-preview-image-generation", IsDefault: true, Priority: 0, Config: "{}"},
@@ -96,4 +99,3 @@ func SeedAISceneConfigs() error {
 	}
 	return nil
 }
-

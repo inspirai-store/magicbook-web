@@ -157,7 +157,7 @@ func handleProxyRequest(c *gin.Context, cfg *config.Config, req *GenAIRequest) {
 	// 优先使用数据库中的 API Key
 	service := ai.GetService()
 	providers, err := service.GetAllProviders(c.Request.Context())
-	
+
 	apiKey := ""
 	for _, p := range providers {
 		if p.Name == db.AIProviderGemini && p.APIKey != "" {
@@ -165,7 +165,7 @@ func handleProxyRequest(c *gin.Context, cfg *config.Config, req *GenAIRequest) {
 			break
 		}
 	}
-	
+
 	// 回退到环境变量配置
 	if apiKey == "" {
 		apiKey = cfg.GenAIKey

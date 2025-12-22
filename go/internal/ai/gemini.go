@@ -93,9 +93,13 @@ func (p *GeminiProvider) GenerateText(ctx context.Context, req *TextRequest) (*T
 		return nil, NewProviderError(ProviderGemini, "PARSE_ERROR", fmt.Sprintf("解析响应失败: %v", err))
 	}
 
-	// 检查错误
+	// 检查错误（Google API 的 error.code 是 HTTP 状态码数字，error.status 是错误类型字符串）
 	if geminiResp.Error.Message != "" {
-		return nil, NewProviderError(ProviderGemini, geminiResp.Error.Code, geminiResp.Error.Message)
+		errorCode := geminiResp.Error.Status
+		if errorCode == "" {
+			errorCode = fmt.Sprintf("HTTP_%d", geminiResp.Error.Code)
+		}
+		return nil, NewProviderError(ProviderGemini, errorCode, geminiResp.Error.Message)
 	}
 
 	// 提取文本内容
@@ -121,7 +125,7 @@ func (p *GeminiProvider) GenerateText(ctx context.Context, req *TextRequest) (*T
 // GenerateImage 生成图像
 func (p *GeminiProvider) GenerateImage(ctx context.Context, req *ImageRequest) (*ImageResponse, error) {
 	if req.Model == "" {
-		req.Model = "gemini-2.0-flash-preview-image-generation"
+		req.Model = "gemini-2.0-flash-exp-image-generation"
 	}
 
 	// 构建完整的提示词
@@ -157,9 +161,13 @@ func (p *GeminiProvider) GenerateImage(ctx context.Context, req *ImageRequest) (
 		return nil, NewProviderError(ProviderGemini, "PARSE_ERROR", fmt.Sprintf("解析响应失败: %v", err))
 	}
 
-	// 检查错误
+	// 检查错误（Google API 的 error.code 是 HTTP 状态码数字，error.status 是错误类型字符串）
 	if geminiResp.Error.Message != "" {
-		return nil, NewProviderError(ProviderGemini, geminiResp.Error.Code, geminiResp.Error.Message)
+		errorCode := geminiResp.Error.Status
+		if errorCode == "" {
+			errorCode = fmt.Sprintf("HTTP_%d", geminiResp.Error.Code)
+		}
+		return nil, NewProviderError(ProviderGemini, errorCode, geminiResp.Error.Message)
 	}
 
 	// 提取图像数据
@@ -222,9 +230,13 @@ func (p *GeminiProvider) GenerateAudio(ctx context.Context, req *AudioRequest) (
 		return nil, NewProviderError(ProviderGemini, "PARSE_ERROR", fmt.Sprintf("解析响应失败: %v", err))
 	}
 
-	// 检查错误
+	// 检查错误（Google API 的 error.code 是 HTTP 状态码数字，error.status 是错误类型字符串）
 	if geminiResp.Error.Message != "" {
-		return nil, NewProviderError(ProviderGemini, geminiResp.Error.Code, geminiResp.Error.Message)
+		errorCode := geminiResp.Error.Status
+		if errorCode == "" {
+			errorCode = fmt.Sprintf("HTTP_%d", geminiResp.Error.Code)
+		}
+		return nil, NewProviderError(ProviderGemini, errorCode, geminiResp.Error.Message)
 	}
 
 	// 提取音频数据
@@ -248,7 +260,7 @@ func (p *GeminiProvider) GenerateAudio(ctx context.Context, req *AudioRequest) (
 func (p *GeminiProvider) GenerateStory(ctx context.Context, req *StoryRequest) (*StoryResponse, error) {
 	// 构建故事生成提示词
 	prompt := buildStoryPrompt(req)
-	
+
 	// 构建 JSON Schema
 	jsonSchema := map[string]any{
 		"type": "object",
@@ -292,6 +304,126 @@ func (p *GeminiProvider) GenerateStory(ctx context.Context, req *StoryRequest) (
 	return &story, nil
 }
 
+// ================== 模型列表 ==================
+
+// ListModels 获取 Gemini 可用模型列表
+func (p *GeminiProvider) ListModels(ctx context.Context) ([]ModelInfo, error) {
+	url := fmt.Sprintf("%s/models?key=%s", p.baseURL, p.apiKey)
+
+	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+	if err != nil {
+		return nil, NewProviderError(ProviderGemini, "REQUEST_ERROR", fmt.Sprintf("创建请求失败: %v", err))
+	}
+
+	resp, err := p.httpClient.Do(req)
+	if err != nil {
+		return nil, NewProviderError(ProviderGemini, "NETWORK_ERROR", fmt.Sprintf("网络请求失败: %v", err))
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, NewProviderError(ProviderGemini, "READ_ERROR", fmt.Sprintf("读取响应失败: %v", err))
+	}
+
+	// 解析响应
+	var listResp geminiListModelsResponse
+	if err := json.Unmarshal(body, &listResp); err != nil {
+		return nil, NewProviderError(ProviderGemini, "PARSE_ERROR", fmt.Sprintf("解析响应失败: %v", err))
+	}
+
+	// 检查错误
+	if listResp.Error.Message != "" {
+		errorCode := listResp.Error.Status
+		if errorCode == "" {
+			errorCode = fmt.Sprintf("HTTP_%d", listResp.Error.Code)
+		}
+		return nil, NewProviderError(ProviderGemini, errorCode, listResp.Error.Message)
+	}
+
+	// 转换为通用格式
+	models := make([]ModelInfo, 0, len(listResp.Models))
+	for _, m := range listResp.Models {
+		// 根据模型名称和支持的方法判断场景
+		scene := detectModelScene(m.Name, m.SupportedGenerationMethods)
+		if scene == "" {
+			continue // 跳过不支持的模型
+		}
+
+		// 提取模型 ID（去掉 "models/" 前缀）
+		modelID := m.Name
+		if len(modelID) > 7 && modelID[:7] == "models/" {
+			modelID = modelID[7:]
+		}
+
+		models = append(models, ModelInfo{
+			ModelID:     modelID,
+			DisplayName: m.DisplayName,
+			Description: m.Description,
+			Scene:       scene,
+			InputLimit:  m.InputTokenLimit,
+			OutputLimit: m.OutputTokenLimit,
+		})
+	}
+
+	return models, nil
+}
+
+// detectModelScene 根据模型名称和支持的方法检测场景
+func detectModelScene(name string, methods []string) string {
+	// 检查是否支持 generateContent
+	supportsGenerate := false
+	for _, m := range methods {
+		if m == "generateContent" {
+			supportsGenerate = true
+			break
+		}
+	}
+	if !supportsGenerate {
+		return ""
+	}
+
+	// 根据模型名称判断场景
+	switch {
+	case contains(name, "image-generation") || contains(name, "imagen"):
+		return string(SceneImage)
+	case contains(name, "tts") || contains(name, "audio"):
+		return string(SceneAudio)
+	default:
+		return string(SceneText) // 默认为文本生成
+	}
+}
+
+// contains 检查字符串是否包含子串（忽略大小写）
+func contains(s, substr string) bool {
+	return len(s) >= len(substr) && (s == substr || len(substr) == 0 ||
+		(len(s) > 0 && len(substr) > 0 && containsLower(s, substr)))
+}
+
+func containsLower(s, substr string) bool {
+	for i := 0; i <= len(s)-len(substr); i++ {
+		match := true
+		for j := 0; j < len(substr); j++ {
+			sc := s[i+j]
+			pc := substr[j]
+			if sc >= 'A' && sc <= 'Z' {
+				sc += 32
+			}
+			if pc >= 'A' && pc <= 'Z' {
+				pc += 32
+			}
+			if sc != pc {
+				match = false
+				break
+			}
+		}
+		if match {
+			return true
+		}
+	}
+	return false
+}
+
 // ================== 辅助方法 ==================
 
 // doRequest 发送 HTTP 请求
@@ -333,13 +465,14 @@ type geminiTextResponse struct {
 		FinishReason string `json:"finishReason"`
 	} `json:"candidates"`
 	UsageMetadata struct {
-		PromptTokenCount int `json:"promptTokenCount"`
+		PromptTokenCount     int `json:"promptTokenCount"`
 		CandidatesTokenCount int `json:"candidatesTokenCount"`
-		TotalTokenCount int `json:"totalTokenCount"`
+		TotalTokenCount      int `json:"totalTokenCount"`
 	} `json:"usageMetadata"`
 	Error struct {
-		Code    string `json:"code"`
+		Code    int    `json:"code"` // Google API 返回数字类型的错误码
 		Message string `json:"message"`
+		Status  string `json:"status"` // 如 "INVALID_ARGUMENT"
 	} `json:"error"`
 }
 
@@ -356,8 +489,9 @@ type geminiImageResponse struct {
 		} `json:"content"`
 	} `json:"candidates"`
 	Error struct {
-		Code    string `json:"code"`
+		Code    int    `json:"code"` // Google API 返回数字类型的错误码
 		Message string `json:"message"`
+		Status  string `json:"status"`
 	} `json:"error"`
 }
 
@@ -373,8 +507,27 @@ type geminiAudioResponse struct {
 		} `json:"content"`
 	} `json:"candidates"`
 	Error struct {
-		Code    string `json:"code"`
+		Code    int    `json:"code"` // Google API 返回数字类型的错误码
 		Message string `json:"message"`
+		Status  string `json:"status"`
+	} `json:"error"`
+}
+
+// geminiListModelsResponse ListModels API 响应
+type geminiListModelsResponse struct {
+	Models []struct {
+		Name                       string   `json:"name"`
+		DisplayName                string   `json:"displayName"`
+		Description                string   `json:"description"`
+		Version                    string   `json:"version"`
+		InputTokenLimit            int      `json:"inputTokenLimit"`
+		OutputTokenLimit           int      `json:"outputTokenLimit"`
+		SupportedGenerationMethods []string `json:"supportedGenerationMethods"`
+	} `json:"models"`
+	Error struct {
+		Code    int    `json:"code"`
+		Message string `json:"message"`
+		Status  string `json:"status"`
 	} `json:"error"`
 }
 
@@ -489,4 +642,3 @@ func DecodeBase64Image(data string) ([]byte, error) {
 func DecodeBase64Audio(data string) ([]byte, error) {
 	return base64.StdEncoding.DecodeString(data)
 }
-
