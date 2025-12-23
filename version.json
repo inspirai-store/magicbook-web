@@ -3,9 +3,9 @@
   "components": {
     "api": {
       "test": {
-        "ver": 1,
-        "fingerprint": "828d4bfe3a3c55f827f44cdad980f3817f918f9677e1760f1718828fcd7e8a63",
-        "prev_fingerprint": ""
+        "ver": 2,
+        "fingerprint": "fb097180608e877a4cbcfc8d818c8e883e10f54a27636ebe611dd0d48fea4303",
+        "prev_fingerprint": "828d4bfe3a3c55f827f44cdad980f3817f918f9677e1760f1718828fcd7e8a63"
       },
       "uat": {
         "ver": 0,
@@ -15,8 +15,8 @@
     },
     "book": {
       "test": {
-        "ver": 0,
-        "fingerprint": "",
+        "ver": 1,
+        "fingerprint": "98cd99e16f5a12b8cbe8d733a88d6168287f5dc715c796b10a92b0dc02d48a2a",
         "prev_fingerprint": ""
       },
       "uat": {
@@ -27,8 +27,8 @@
     },
     "admin": {
       "test": {
-        "ver": 0,
-        "fingerprint": "",
+        "ver": 1,
+        "fingerprint": "c86c6f45b3c57f01dfb74b59f718e747813bbddfbc5f8ba546250292a688bc2b",
         "prev_fingerprint": ""
       },
       "uat": {
