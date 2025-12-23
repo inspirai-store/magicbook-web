@@ -3,8 +3,8 @@
   "components": {
     "api": {
       "test": {
-        "ver": 0,
-        "fingerprint": "",
+        "ver": 1,
+        "fingerprint": "828d4bfe3a3c55f827f44cdad980f3817f918f9677e1760f1718828fcd7e8a63",
         "prev_fingerprint": ""
       },
       "uat": {
@@ -39,4 +39,3 @@
     }
   }
 }
-
