@@ -65,6 +65,7 @@ func AutoMigrate() error {
 		&AIProvider{},
 		&AISceneConfig{},
 		&AIModel{},
+		&GenerationTask{},
 	)
 }
 

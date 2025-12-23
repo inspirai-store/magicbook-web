@@ -27,9 +27,9 @@
     },
     "admin": {
       "test": {
-        "ver": 1,
-        "fingerprint": "c86c6f45b3c57f01dfb74b59f718e747813bbddfbc5f8ba546250292a688bc2b",
-        "prev_fingerprint": ""
+        "ver": 2,
+        "fingerprint": "d0c6de9e3d80205fb72cbb5b08de0e770469343afe99e23b4f8b63d6d459ee18",
+        "prev_fingerprint": "c86c6f45b3c57f01dfb74b59f718e747813bbddfbc5f8ba546250292a688bc2b"
       },
       "uat": {
         "ver": 0,

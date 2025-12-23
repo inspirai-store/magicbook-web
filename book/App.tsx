@@ -206,21 +206,21 @@ const App: React.FC = () => {
     >
       {/* 首页：绘本列表 + 搜索筛选 */}
       {state === AppState.HOME && (
-        <div className="py-6">
+        <div className="py-3">
           {/* 搜索栏 */}
-          <div className="mb-6">
-            <div className="flex gap-2">
+          <div className="mb-3">
+            <div className="flex gap-1.5">
               <input
                 type="text"
                 placeholder="🔍 搜索绘本标题或简介..."
                 value={searchKeyword}
                 onChange={(e) => setSearchKeyword(e.target.value)}
-                className="flex-1 px-4 py-3 rounded-xl border border-gray-200 focus:border-orange-500 focus:outline-none"
+                className="flex-1 px-3 py-2 text-sm rounded-lg border border-gray-200 focus:border-orange-500 focus:outline-none"
               />
               {(searchKeyword || selectedAgeRange || selectedTheme) && (
                 <button
                   onClick={resetFilters}
-                  className="px-4 py-3 bg-gray-100 text-gray-600 rounded-xl hover:bg-gray-200"
+                  className="px-3 py-2 bg-gray-100 text-gray-600 text-sm rounded-lg hover:bg-gray-200"
                 >
                   清除
                 </button>
@@ -229,15 +229,15 @@ const App: React.FC = () => {
           </div>
 
           {/* 年龄段筛选 */}
-          <div className="mb-4">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-sm font-medium text-gray-600">年龄段：</span>
-              <div className="flex gap-2 flex-wrap">
+          <div className="mb-2">
+            <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
+              <span className="text-xs font-medium text-gray-500">年龄段：</span>
+              <div className="flex gap-1.5 flex-wrap">
                 {ageRanges.map(age => (
                   <button
                     key={age}
                     onClick={() => setSelectedAgeRange(selectedAgeRange === age ? '' : age)}
-                    className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
+                    className={`px-2 py-0.5 rounded-full text-xs font-medium transition-colors ${
                       selectedAgeRange === age
                         ? 'bg-blue-500 text-white'
                         : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
@@ -251,15 +251,15 @@ const App: React.FC = () => {
           </div>
 
           {/* 主题筛选 */}
-          <div className="mb-6">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-sm font-medium text-gray-600">主题：</span>
-              <div className="flex gap-2 flex-wrap">
+          <div className="mb-3">
+            <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
+              <span className="text-xs font-medium text-gray-500">主题：</span>
+              <div className="flex gap-1.5 flex-wrap">
                 {themes.map(theme => (
                   <button
                     key={theme}
                     onClick={() => setSelectedTheme(selectedTheme === theme ? '' : theme)}
-                    className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
+                    className={`px-2 py-0.5 rounded-full text-xs font-medium transition-colors ${
                       selectedTheme === theme
                         ? 'bg-purple-500 text-white'
                         : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
@@ -273,15 +273,15 @@ const App: React.FC = () => {
           </div>
 
           {/* 结果统计和收藏入口 */}
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-2xl font-bold text-gray-800">
+          <div className="flex justify-between items-center mb-3">
+            <h2 className="text-lg font-bold text-gray-800">
               精选绘本 
-              {totalBooks > 0 && <span className="text-gray-400 text-lg ml-2">({totalBooks}本)</span>}
+              {totalBooks > 0 && <span className="text-gray-400 text-sm ml-1">({totalBooks})</span>}
             </h2>
             {favoriteIds.size > 0 && (
               <button 
                 onClick={() => setState(AppState.FAVORITES)}
-                className="text-orange-500 hover:text-orange-600 font-medium"
+                className="text-orange-500 hover:text-orange-600 text-sm font-medium"
               >
                 我的收藏 ({favoriteIds.size}) →
               </button>
@@ -290,14 +290,14 @@ const App: React.FC = () => {
 
           {/* 绘本列表 */}
           {loading ? (
-            <div className="text-center py-12">
-              <div className="text-4xl animate-bounce mb-4">📚</div>
-              <p className="text-gray-500">加载中...</p>
+            <div className="text-center py-8">
+              <div className="text-3xl animate-bounce mb-2">📚</div>
+              <p className="text-gray-500 text-sm">加载中...</p>
             </div>
           ) : (books || []).length === 0 ? (
-            <div className="text-center py-12 bg-gray-50 rounded-2xl">
-              <div className="text-4xl mb-4">📖</div>
-              <p className="text-gray-500">
+            <div className="text-center py-8 bg-gray-50 rounded-xl">
+              <div className="text-3xl mb-2">📖</div>
+              <p className="text-gray-500 text-sm">
                 {searchKeyword || selectedAgeRange || selectedTheme 
                   ? '没有找到符合条件的绘本' 
                   : '暂无绘本，敬请期待'}
@@ -305,7 +305,7 @@ const App: React.FC = () => {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 md:gap-3">
                 {(books || []).map(book => (
                   <BookCard 
                     key={book.id} 
@@ -319,21 +319,21 @@ const App: React.FC = () => {
 
               {/* 分页 */}
               {totalBooks > pageSize && (
-                <div className="flex justify-center items-center gap-2 mt-8">
+                <div className="flex justify-center items-center gap-1.5 mt-6">
                   <button
                     onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                     disabled={currentPage === 1}
-                    className="px-4 py-2 bg-gray-100 rounded-lg disabled:opacity-30"
+                    className="px-3 py-1.5 bg-gray-100 text-sm rounded-lg disabled:opacity-30"
                   >
                     上一页
                   </button>
-                  <span className="text-gray-600">
-                    第 {currentPage} / {Math.ceil(totalBooks / pageSize)} 页
+                  <span className="text-gray-500 text-xs">
+                    {currentPage} / {Math.ceil(totalBooks / pageSize)}
                   </span>
                   <button
                     onClick={() => setCurrentPage(p => p + 1)}
                     disabled={currentPage >= Math.ceil(totalBooks / pageSize)}
-                    className="px-4 py-2 bg-gray-100 rounded-lg disabled:opacity-30"
+                    className="px-3 py-1.5 bg-gray-100 text-sm rounded-lg disabled:opacity-30"
                   >
                     下一页
                   </button>
@@ -419,10 +419,10 @@ interface BookCardProps {
 const BookCard: React.FC<BookCardProps> = ({ book, isFavorite, onOpen, onToggleFavorite }) => {
   return (
     <div 
-      className="bg-white rounded-xl shadow-md overflow-hidden cursor-pointer hover:shadow-lg transition-shadow"
+      className="bg-white rounded-lg shadow-sm overflow-hidden cursor-pointer hover:shadow-md transition-shadow"
       onClick={onOpen}
     >
-      <div className="relative aspect-square bg-gray-100">
+      <div className="relative aspect-[3/4] bg-gray-100">
         {book.coverImageUrl || book.cover_url ? (
           <img 
             src={book.coverImageUrl || book.cover_url} 
@@ -430,12 +430,12 @@ const BookCard: React.FC<BookCardProps> = ({ book, isFavorite, onOpen, onToggleF
             className="w-full h-full object-cover"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-4xl">📖</div>
+          <div className="w-full h-full flex items-center justify-center text-2xl">📖</div>
         )}
         {/* 收藏按钮 */}
         <button
           onClick={(e) => { e.stopPropagation(); onToggleFavorite(); }}
-          className={`absolute top-2 right-2 w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
+          className={`absolute top-1 right-1 w-6 h-6 rounded-full flex items-center justify-center text-[10px] transition-colors ${
             isFavorite ? 'bg-red-500 text-white' : 'bg-white/80 text-gray-500 hover:bg-white'
           }`}
         >
@@ -443,14 +443,14 @@ const BookCard: React.FC<BookCardProps> = ({ book, isFavorite, onOpen, onToggleF
         </button>
         {/* 年龄段标签 */}
         {book.age_range && (
-          <div className="absolute bottom-2 left-2 px-2 py-1 bg-blue-500/90 text-white text-xs rounded-full">
+          <div className="absolute bottom-1 left-1 px-1.5 py-0.5 bg-blue-500/90 text-white text-[9px] rounded-full">
             {book.age_range}岁
           </div>
         )}
       </div>
-      <div className="p-3">
-        <h3 className="font-medium text-gray-800 truncate">{book.title}</h3>
-        <p className="text-sm text-gray-500 truncate">{book.childName || book.child_name}</p>
+      <div className="p-2">
+        <h3 className="text-xs font-medium text-gray-800 truncate">{book.title}</h3>
+        <p className="text-[10px] text-gray-500 truncate">{book.childName || book.child_name}</p>
       </div>
     </div>
   );

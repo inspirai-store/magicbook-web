@@ -39,6 +39,11 @@ type ObjectUpload struct {
 	ContentType string // MIME 类型
 }
 
+// ObjectStoreInterface 对象存储接口（用于依赖注入）
+type ObjectStoreInterface interface {
+	PutObjectBatch(ctx context.Context, bucket string, objects []ObjectUpload) error
+}
+
 // MinIOStore MinIO 实现
 type MinIOStore struct {
 	client   *minio.Client

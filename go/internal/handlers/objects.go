@@ -26,6 +26,11 @@ type PresignResponse struct {
 
 var objectStore storage.ObjectStore
 
+// GetObjectStore 获取对象存储实例（供 worker 使用）
+func GetObjectStore() storage.ObjectStore {
+	return objectStore
+}
+
 // InitObjectStore 初始化对象存储（在 main.go 中调用）
 func InitObjectStore(cfg *config.Config) error {
 	store, err := storage.NewMinIOStore(

@@ -12,6 +12,7 @@ import {
   generateImage,
   generateAudio,
   fetchPagesFromSlots,
+  createTask,
   StoryType, 
   EmotionTone, 
   EduTheme, 
@@ -36,9 +37,17 @@ import {
   RefreshCw,
   Save,
   FileText,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Volume2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { clsx, type ClassValue } from 'clsx';
+import { twMerge } from 'tailwind-merge';
+
+// 工具函数：合并 Tailwind 类名
+function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
 
 // 页面状态类型：editing（编辑表单）| generating_story（生成故事）| generating_images（生成插图）| generating_audio（生成配音）| previewing（预览生成结果）
 type PageState = 'editing' | 'generating_story' | 'generating_images' | 'generating_audio' | 'previewing';
@@ -61,6 +70,7 @@ interface CreateBookPageProps {
   adminApi: ApiClient;
   editingBook?: Book | null;
   onSuccess: () => void;
+  onTaskCreated?: () => void;
   onCancel: () => void;
 }
 
@@ -125,7 +135,7 @@ const sceneSettings: { id: SceneSetting; name: string; emoji: string }[] = [
   { id: 'magic', name: '魔法世界', emoji: '✨' },
 ];
 
-export function CreateBookPage({ adminApi, editingBook, onSuccess, onCancel }: CreateBookPageProps) {
+export function CreateBookPage({ adminApi, editingBook, onSuccess, onTaskCreated, onCancel }: CreateBookPageProps) {
   const isEditing = !!editingBook;
   const [mode, setMode] = useState<CreateMode>(isEditing ? 'manual' : 'genai');
   const [loading, setLoading] = useState(false);
@@ -305,6 +315,41 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onCancel }: C
       console.error('生成失败:', err);
       setError(err.message || '生成失败，请重试');
       setPageState('editing');
+    }
+  };
+
+  // 创建后台生成任务（异步执行，支持断点续传）
+  const handleCreateBackgroundTask = async () => {
+    if (!theme) {
+      setError('请填写故事主题');
+      return;
+    }
+    setError('');
+    setLoading(true);
+
+    try {
+      await createTask(adminApi, {
+        age,
+        theme,
+        interests,
+        art_style: artStyle,
+        page_count: pageCount,
+        story_type: storyType,
+        emotion_tone: emotionTone,
+        edu_theme: eduTheme,
+        character_type: characterType,
+        scene_setting: sceneSetting,
+      });
+
+      // 任务创建成功，跳转到任务列表页
+      if (onTaskCreated) {
+        onTaskCreated();
+      }
+    } catch (err: any) {
+      console.error('创建任务失败:', err);
+      setError(err.message || '创建任务失败，请重试');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -637,42 +682,99 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onCancel }: C
             </AnimatePresence>
           </div>
 
-          <div className="p-3 md:p-4 border-t border-slate-100 flex gap-2 md:gap-3 bg-slate-50/30">
-            <button
-              onClick={pageState === 'previewing' ? handleRegenerate : onCancel}
-              disabled={pageState.startsWith('generating')}
-              className="px-4 py-1.5 rounded-lg font-bold text-slate-500 hover:bg-slate-100 transition-colors text-[11px] border border-slate-200 disabled:opacity-50"
-            >
-              {pageState === 'previewing' ? '返回修改' : '取消'}
-            </button>
-            <button
-              onClick={pageState === 'previewing' ? handleSaveGeneratedBook : (mode === 'genai' ? handleGenAICreate : handleSave)}
-              disabled={loading || pageState.startsWith('generating')}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-black text-white transition-all ${
-                pageState === 'previewing'
-                  ? 'bg-primary border border-primary/10'
-                  : mode === 'genai' 
-                    ? 'bg-magic border border-magic/10' 
-                    : 'bg-primary border border-primary/10'
-              } active:scale-95 disabled:opacity-50 text-[11px] uppercase tracking-wider`}
-            >
-              {loading || pageState.startsWith('generating') ? (
-                <div className="flex items-center gap-1.5">
-                  <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  <span>{pageState.startsWith('generating') ? 'AI 生成中' : '处理中'}</span>
-                </div>
-              ) : pageState === 'previewing' ? (
-                <>
-                  <Save className="w-3.5 h-3.5" />
-                  <span>保存绘本</span>
-                </>
-              ) : (
-                <>
-                  {mode === 'genai' ? <Sparkles className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                  <span>{mode === 'genai' ? '生成绘本' : (isEditing ? '保存修改' : '创建绘本')}</span>
-                </>
+          <div className="p-3 md:p-4 border-t border-slate-100 flex flex-col gap-2 bg-slate-50/30">
+            {/* 主按钮行 */}
+            <div className="flex gap-2 md:gap-3">
+              <button
+                onClick={pageState === 'previewing' ? handleRegenerate : onCancel}
+                disabled={pageState.startsWith('generating')}
+                className="px-4 py-1.5 rounded-lg font-bold text-slate-500 hover:bg-slate-100 transition-colors text-[11px] border border-slate-200 disabled:opacity-50"
+              >
+                {pageState === 'previewing' ? '返回修改' : '取消'}
+              </button>
+              
+              {/* GenAI 模式：后台生成（主按钮） */}
+              {mode === 'genai' && pageState === 'editing' && (
+                <button
+                  onClick={handleCreateBackgroundTask}
+                  disabled={loading}
+                  className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-black text-white bg-magic border border-magic/10 active:scale-95 disabled:opacity-50 text-[11px] uppercase tracking-wider transition-all"
+                >
+                  {loading ? (
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span>创建中</span>
+                    </div>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>后台生成</span>
+                    </>
+                  )}
+                </button>
               )}
-            </button>
+              
+              {/* 预览模式：保存按钮 */}
+              {pageState === 'previewing' && (
+                <button
+                  onClick={handleSaveGeneratedBook}
+                  disabled={loading}
+                  className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-black text-white bg-primary border border-primary/10 active:scale-95 disabled:opacity-50 text-[11px] uppercase tracking-wider transition-all"
+                >
+                  {loading ? (
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span>保存中</span>
+                    </div>
+                  ) : (
+                    <>
+                      <Save className="w-3.5 h-3.5" />
+                      <span>保存绘本</span>
+                    </>
+                  )}
+                </button>
+              )}
+              
+              {/* 生成中状态：显示进度 */}
+              {pageState.startsWith('generating') && (
+                <div className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-black text-white bg-magic/80 border border-magic/10 text-[11px] uppercase tracking-wider">
+                  <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <span>AI 生成中</span>
+                </div>
+              )}
+              
+              {/* 手动模式按钮 */}
+              {mode === 'manual' && pageState === 'editing' && (
+                <button
+                  onClick={handleSave}
+                  disabled={loading}
+                  className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-black text-white bg-primary border border-primary/10 active:scale-95 disabled:opacity-50 text-[11px] uppercase tracking-wider transition-all"
+                >
+                  {loading ? (
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span>处理中</span>
+                    </div>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>{isEditing ? '保存修改' : '创建绘本'}</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+            
+            {/* 次要操作：即时生成（等待完成） */}
+            {mode === 'genai' && pageState === 'editing' && !isEditing && (
+              <button
+                onClick={handleGenAICreate}
+                disabled={loading}
+                className="w-full py-1 text-[10px] font-bold text-slate-400 hover:text-slate-600 transition-colors"
+              >
+                或 即时生成（等待完成后预览）
+              </button>
+            )}
           </div>
         </div>
 

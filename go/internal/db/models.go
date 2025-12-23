@@ -186,3 +186,42 @@ const (
 	AIProviderClaude   = "claude"
 	AIProviderDeepSeek = "deepseek"
 )
+
+// ================== 生成任务相关模型 ==================
+
+// GenerationTask 生成任务表
+type GenerationTask struct {
+	ID             uint      `gorm:"primarykey" json:"id"`
+	Status         string    `gorm:"not null;default:'pending';size:20;index" json:"status"` // pending, running, completed, failed, cancelled
+	CurrentStep    string    `gorm:"size:20" json:"current_step"`                            // story, image, audio
+	CurrentPage    int       `json:"current_page"`                                           // 当前页码 (0-indexed)
+	TotalPages     int       `json:"total_pages"`                                            // 总页数
+	RequestPayload string    `gorm:"type:text" json:"-"`                                     // 生成参数 JSON
+	PartialResult  string    `gorm:"type:longtext" json:"-"`                                 // 部分结果 JSON (断点续传)
+	ErrorMessage   string    `gorm:"type:text" json:"error_message"`                         // 错误信息
+	BookID         *uint     `json:"book_id"`                                                // 完成后关联的书籍 ID
+	CreatorID      uint      `gorm:"not null;index" json:"creator_id"`                       // 创建者 (管理员 ID)
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
+}
+
+// TableName 指定生成任务表名
+func (GenerationTask) TableName() string {
+	return "generation_tasks"
+}
+
+// TaskStatus 任务状态常量
+const (
+	TaskStatusPending   = "pending"   // 待处理
+	TaskStatusRunning   = "running"   // 运行中
+	TaskStatusCompleted = "completed" // 已完成
+	TaskStatusFailed    = "failed"    // 失败
+	TaskStatusCancelled = "cancelled" // 已取消
+)
+
+// TaskStep 任务步骤常量
+const (
+	TaskStepStory = "story" // 生成故事
+	TaskStepImage = "image" // 生成图片
+	TaskStepAudio = "audio" // 生成音频
+)

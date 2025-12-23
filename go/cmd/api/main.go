@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/gin-gonic/gin"
 	"github.com/yuni-ai/magic-book/internal/ai"
@@ -13,6 +15,7 @@ import (
 	"github.com/yuni-ai/magic-book/internal/handlers"
 	"github.com/yuni-ai/magic-book/internal/middleware"
 	"github.com/yuni-ai/magic-book/internal/routes"
+	"github.com/yuni-ai/magic-book/internal/worker"
 )
 
 func main() {
@@ -70,6 +73,16 @@ func main() {
 		log.Println("✅ AI Service 初始化成功")
 	}
 
+	// 启动任务 Worker
+	var taskWorker *worker.TaskWorker
+	if store := handlers.GetObjectStore(); store != nil {
+		taskWorker = worker.NewTaskWorker(cfg, store)
+		taskWorker.Start()
+		log.Println("✅ Task Worker 已启动")
+	} else {
+		log.Printf("⚠️  Task Worker 未启动（对象存储未初始化）")
+	}
+
 	// 创建 Gin 引擎
 	if cfg.Env == "production" {
 		gin.SetMode(gin.ReleaseMode)
@@ -81,6 +94,18 @@ func main() {
 
 	// 注册路由
 	routes.RegisterRoutes(r, cfg)
+
+	// 优雅关闭
+	go func() {
+		sigCh := make(chan os.Signal, 1)
+		signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
+		<-sigCh
+		log.Println("收到关闭信号，正在停止服务...")
+		if taskWorker != nil {
+			taskWorker.Stop()
+		}
+		os.Exit(0)
+	}()
 
 	// 启动服务器
 	addr := fmt.Sprintf(":%d", cfg.Port)

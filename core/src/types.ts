@@ -130,3 +130,54 @@ export interface IStorageProvider {
   deleteBook: (id: string) => Promise<void>;
 }
 
+// ================== 生成任务相关类型 ==================
+
+/** 任务状态 */
+export type TaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
+
+/** 任务步骤 */
+export type TaskStep = 'story' | 'image' | 'audio' | '';
+
+/**
+ * GenerationTask 生成任务
+ */
+export interface GenerationTask {
+  id: number;
+  status: TaskStatus;
+  current_step: TaskStep;
+  current_page: number;
+  total_pages: number;
+  progress: number;        // 进度百分比 0-100
+  error_message?: string;
+  book_id?: number;
+  theme?: string;          // 从 request payload 提取的主题
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * 创建任务请求
+ */
+export interface CreateTaskRequest {
+  age?: string;
+  theme: string;
+  interests?: string;
+  art_style?: string;
+  page_count?: string;
+  story_type?: string;
+  emotion_tone?: string;
+  edu_theme?: string;
+  character_type?: string;
+  scene_setting?: string;
+}
+
+/**
+ * 任务列表响应
+ */
+export interface TaskListResponse {
+  tasks: GenerationTask[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+

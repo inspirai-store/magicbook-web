@@ -57,6 +57,17 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config) {
 			adminAI.GET("/models", handlers.GetAvailableModels())
 		}
 
+		// 生成任务路由（需要管理员 JWT）
+		adminTasks := api.Group("/admin/tasks", middleware.Auth(cfg))
+		{
+			adminTasks.GET("", handlers.ListTasks)
+			adminTasks.POST("", handlers.CreateTask)
+			adminTasks.GET("/:id", handlers.GetTask)
+			adminTasks.POST("/:id/resume", handlers.ResumeTask)
+			adminTasks.POST("/:id/cancel", handlers.CancelTask)
+			adminTasks.DELETE("/:id", handlers.DeleteTask)
+		}
+
 		// ========== C 端用户路由 ==========
 		// C 端认证路由（无需 JWT）
 		cAuth := api.Group("/c/auth")

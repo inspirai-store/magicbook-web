@@ -26,19 +26,19 @@
 }
 
   .magic-card {
-    @apply bg-white rounded-xl border border-slate-200 transition-all duration-200 hover:border-primary/40 hover:bg-slate-50/30;
+    @apply bg-white rounded-lg border border-slate-200 transition-all duration-200 hover:border-primary/40 hover:bg-slate-50/30;
   }
   
   .btn-primary {
-    @apply bg-primary text-white px-4 py-2 rounded-lg font-bold hover:bg-primary-dark transition-all active:scale-95 border border-primary/10;
+    @apply bg-primary text-white px-3 py-1.5 rounded-lg font-bold hover:bg-primary-dark transition-all active:scale-95 border border-primary/10;
   }
   
   .btn-magic {
-    @apply bg-magic text-white px-4 py-2 rounded-lg font-bold hover:bg-magic-dark transition-all active:scale-95 border border-magic/10;
+    @apply bg-magic text-white px-3 py-1.5 rounded-lg font-bold hover:bg-magic-dark transition-all active:scale-95 border border-magic/10;
   }
   
   .btn-ghost {
-    @apply px-4 py-2 rounded-lg font-bold text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent hover:border-slate-200 transition-all active:scale-95;
+    @apply px-3 py-1.5 rounded-lg font-bold text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent hover:border-slate-200 transition-all active:scale-95;
   }
 
   /* 移除渐变，使用纯色加半透明叠加模拟深度 */
