@@ -3,9 +3,10 @@ kind: Ingress
 metadata:
   name: magic-book-ingress
   annotations:
-    nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+    # Traefik annotations
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
 spec:
-  ingressClassName: nginx
+  ingressClassName: traefik
   rules:
   # API 后端
   - host: api.magic-book.yuni-ai.local

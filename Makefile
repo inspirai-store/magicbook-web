@@ -265,27 +265,27 @@ build-temp: ## 使用临时 tag 构建所有组件镜像（构建失败则立即
 		echo "[INFO] 构建 Book..."; \
 		api_url=""; \
 		case "$(ENV)" in \
-			test) api_url="https://api-test.magic-book.yuni-ai.local";; \
-			uat) api_url="https://api-uat.magic-book.yuni-ai.local";; \
+			test) api_url="https://book-api.inner.inspirai.store";; \
+			uat) api_url="https://book-api.uat.inspirai.store";; \
 			*) api_url="http://localhost:8080";; \
 		esac; \
 		echo "[INFO] Book 构建参数: VITE_API_URL=$$api_url"; \
 		$(DOCKER) build \
 			--build-arg VITE_API_URL="$$api_url" \
-			-t "$(BOOK_IMAGE_REPO):$(TEMP_TAG)" -f book/Dockerfile book || exit 1; \
+			-t "$(BOOK_IMAGE_REPO):$(TEMP_TAG)" -f book/Dockerfile . || exit 1; \
 	fi
 	@if echo " $(COMPONENTS) " | grep -q " admin "; then \
 		echo "[INFO] 构建 Admin..."; \
 		api_url=""; \
 		case "$(ENV)" in \
-			test) api_url="https://api-test.magic-book.yuni-ai.local";; \
-			uat) api_url="https://api-uat.magic-book.yuni-ai.local";; \
+			test) api_url="https://book-api.inner.inspirai.store";; \
+			uat) api_url="https://book-api.uat.inspirai.store";; \
 			*) api_url="http://localhost:8080";; \
 		esac; \
 		echo "[INFO] Admin 构建参数: VITE_API_URL=$$api_url"; \
 		$(DOCKER) build \
 			--build-arg VITE_API_URL="$$api_url" \
-			-t "$(ADMIN_IMAGE_REPO):$(TEMP_TAG)" -f admin/Dockerfile admin || exit 1; \
+			-t "$(ADMIN_IMAGE_REPO):$(TEMP_TAG)" -f admin/Dockerfile . || exit 1; \
 	fi
 	@echo "[INFO] ✓ 所有组件构建成功"
 
@@ -343,13 +343,13 @@ image-book: ## 构建 Book 镜像
 	@echo "构建 Book 镜像：$(BOOK_IMAGE_REPO):$(BOOK_TAG)"
 	@api_url=""; \
 	case "$(ENV)" in \
-		test) api_url="https://api-test.magic-book.yuni-ai.local";; \
-		uat) api_url="https://api-uat.magic-book.yuni-ai.local";; \
+		test) api_url="https://book-api.inner.inspirai.store";; \
+		uat) api_url="https://book-api.uat.inspirai.store";; \
 		*) api_url="http://localhost:8080";; \
 	esac; \
 	$(DOCKER) build \
 		--build-arg VITE_API_URL="$$api_url" \
-		-t "$(BOOK_IMAGE_REPO):$(BOOK_TAG)" -f book/Dockerfile book
+		-t "$(BOOK_IMAGE_REPO):$(BOOK_TAG)" -f book/Dockerfile .
 
 push-book: ## 推送 Book 镜像
 	@echo "推送 Book 镜像：$(BOOK_IMAGE_REPO):$(BOOK_TAG)"
@@ -359,13 +359,13 @@ image-admin: ## 构建 Admin 镜像
 	@echo "构建 Admin 镜像：$(ADMIN_IMAGE_REPO):$(ADMIN_TAG)"
 	@api_url=""; \
 	case "$(ENV)" in \
-		test) api_url="https://api-test.magic-book.yuni-ai.local";; \
-		uat) api_url="https://api-uat.magic-book.yuni-ai.local";; \
+		test) api_url="https://book-api.inner.inspirai.store";; \
+		uat) api_url="https://book-api.uat.inspirai.store";; \
 		*) api_url="http://localhost:8080";; \
 	esac; \
 	$(DOCKER) build \
 		--build-arg VITE_API_URL="$$api_url" \
-		-t "$(ADMIN_IMAGE_REPO):$(ADMIN_TAG)" -f admin/Dockerfile admin
+		-t "$(ADMIN_IMAGE_REPO):$(ADMIN_TAG)" -f admin/Dockerfile .
 
 push-admin: ## 推送 Admin 镜像
 	@echo "推送 Admin 镜像：$(ADMIN_IMAGE_REPO):$(ADMIN_TAG)"

@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"strconv"
 	"time"
 
@@ -127,7 +128,18 @@ func handleBookGeneration(c *gin.Context, raw []byte) {
 	story, err := service.GenerateStory(ctx, storyReq)
 	if err != nil {
 		log.Printf("AI 生成故事失败: %v", err)
-		// 如果 AI 调用失败，返回 mock 数据（降级处理）
+
+		// 仅在 development 环境下降级为 mock 数据
+		// test/uat/production 环境直接返回错误
+		env := os.Getenv("ENV")
+		if env != "" && env != "development" {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": "AI 生成失败: " + err.Error(),
+			})
+			return
+		}
+
+		// development 环境：降级为 mock 数据
 		c.JSON(http.StatusOK, gin.H{
 			"book": gin.H{
 				"title":     form.Theme + "的奇妙故事",

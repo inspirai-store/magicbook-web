@@ -1,8 +1,8 @@
 # Admin 管理后台 Dockerfile
 # 多阶段构建：builder + runtime（nginx）
 #
-# 构建命令：
-#   docker build -t alexxiong/magic-book-admin:latest -f admin/Dockerfile admin
+# 构建命令（需要在项目根目录执行）：
+#   docker build -t alexxiong/magic-book-admin:latest -f admin/Dockerfile .
 #
 # 构建参数：
 #   --build-arg VITE_API_URL=https://api.example.com
@@ -15,18 +15,24 @@ ARG VITE_API_URL=http://localhost:8080
 
 WORKDIR /build
 
-# 复制 package.json 和 lock 文件先安装依赖（利用 Docker 缓存）
+# 复制根目录的 package.json 和 yarn.lock（用于 workspace 解析）
 COPY package.json yarn.lock ./
 
-# 安装依赖
+# 复制 core 包（本地依赖）
+COPY core/ ./core/
+
+# 复制 admin 包
+COPY admin/package.json ./admin/
+
+# 安装依赖（使用 workspace 模式）
 RUN yarn install --frozen-lockfile
 
-# 复制源代码
-COPY . ./
+# 复制 admin 源代码
+COPY admin/ ./admin/
 
 # 设置环境变量并构建
 ENV VITE_API_URL=${VITE_API_URL}
-RUN yarn build
+RUN yarn workspace admin build
 
 # ========= Runtime 阶段 =========
 FROM nginx:alpine AS runtime
@@ -65,7 +71,7 @@ server {
 EOF
 
 # 从 builder 阶段复制构建产物
-COPY --from=builder /build/dist /usr/share/nginx/html
+COPY --from=builder /build/admin/dist /usr/share/nginx/html
 
 # 暴露端口
 EXPOSE 80
@@ -76,4 +82,3 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
 
 # 启动 nginx
 CMD ["nginx", "-g", "daemon off;"]
-

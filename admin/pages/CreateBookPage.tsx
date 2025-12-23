@@ -759,135 +759,141 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onCancel }: C
                 </motion.div>
               )}
 
-              {/* 预览状态：绘本内容预览 */}
+              {/* 预览状态：绘本内容预览 (同步用户端体验) */}
               {pageState === 'previewing' && generatedBook && (
                 <motion.div
                   key="previewing"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
+                  initial={{ opacity: 0, scale: 0.98 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.98 }}
                   className="flex-1 flex flex-col"
                 >
-                  {/* 绘本标题 */}
-                  <div className="text-center mb-3">
-                    <h3 className="text-sm md:text-base font-black text-slate-900 line-clamp-1">
+                  {/* 绘本标题卡片 */}
+                  <div className="bg-white/50 backdrop-blur-sm rounded-xl p-3 border border-slate-100 mb-3 text-center">
+                    <h3 className="text-sm font-black text-slate-800 line-clamp-1">
                       {generatedBook.title}
                     </h3>
-                    <p className="text-[9px] text-slate-500 mt-0.5">
-                      共 {generatedBook.pages.length} 页
+                    <p className="text-[9px] font-black text-primary/60 uppercase tracking-widest mt-0.5">
+                      Page {previewPage + 1} of {generatedBook.pages.length}
                     </p>
                   </div>
 
-                  {/* 当前页内容 */}
-                  <div className="flex-1 bg-white rounded-lg border border-slate-200 p-3 overflow-hidden flex flex-col">
-                    {/* 插图：如果有 imageUrl 则显示图片，否则显示描述 */}
-                    <div className="aspect-[4/3] rounded-lg mb-3 overflow-hidden border border-slate-200">
+                  {/* 模拟移动端绘本卡片 */}
+                  <div className="flex-1 flex flex-col gap-3 min-h-0">
+                    {/* 插图卡片 */}
+                    <div className="relative aspect-square w-full bg-white rounded-2xl shadow-magic overflow-hidden border-2 border-white shrink-0">
                       {generatedBook.pages[previewPage]?.imageUrl ? (
                         <img 
                           src={generatedBook.pages[previewPage].imageUrl} 
-                          alt={`第 ${previewPage + 1} 页插图`}
+                          alt={`Page ${previewPage + 1}`}
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <div className="w-full h-full bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center border-dashed">
-                          <div className="text-center text-slate-400 px-3">
-                            <ImageIcon className="w-8 h-8 mx-auto mb-1 opacity-50" />
-                            <p className="text-[8px] font-bold uppercase tracking-wider">插图描述</p>
-                            <p className="text-[9px] mt-1 line-clamp-2 text-slate-500">
-                              {generatedBook.pages[previewPage]?.imagePrompt || '暂无描述'}
-                            </p>
-                          </div>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-50 text-slate-300">
+                          <ImageIcon className="w-8 h-8 opacity-20 mb-1" />
+                          <p className="text-[8px] font-bold opacity-30 uppercase tracking-wider">No Image</p>
                         </div>
                       )}
                     </div>
 
-                    {/* 故事文本 */}
-                    <div className="flex-1 overflow-y-auto space-y-2 scrollbar-hide">
-                      <div className="bg-amber-50/50 rounded-lg p-2 border border-amber-100">
-                        <div className="flex items-center justify-between mb-0.5">
-                          <p className="text-[9px] font-bold text-amber-600 uppercase tracking-wider">中文</p>
-                          {generatedBook.pages[previewPage]?.audioDataCn && (
-                            <button
-                              onClick={() => playAudio(generatedBook.pages[previewPage].audioDataCn!, 'cn')}
-                              className="p-1 rounded hover:bg-amber-100 transition-colors"
-                              title="播放中文配音"
-                            >
-                              <svg className="w-3 h-3 text-amber-600" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M8 5v14l11-7z"/>
-                              </svg>
-                            </button>
-                          )}
-                        </div>
-                        <p className="text-xs text-slate-800 leading-relaxed">
+                    {/* 文字区域 (沉浸式布局) */}
+                    <div className="flex-1 overflow-y-auto space-y-3 px-1 scrollbar-hide">
+                      <div className="relative group">
+                        <p className="text-[13px] md:text-sm font-story text-slate-900 leading-relaxed text-center">
                           {generatedBook.pages[previewPage]?.textCn || '暂无内容'}
                         </p>
+                        {generatedBook.pages[previewPage]?.audioDataCn && (
+                          <button
+                            onClick={() => playAudio(generatedBook.pages[previewPage].audioDataCn!, 'cn')}
+                            className="absolute -right-1 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-amber-500 hover:bg-amber-50 transition-all opacity-0 group-hover:opacity-100"
+                          >
+                            <Volume2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
-                      <div className="bg-blue-50/50 rounded-lg p-2 border border-blue-100">
-                        <div className="flex items-center justify-between mb-0.5">
-                          <p className="text-[9px] font-bold text-blue-600 uppercase tracking-wider">English</p>
-                          {generatedBook.pages[previewPage]?.audioDataEn && (
-                            <button
-                              onClick={() => playAudio(generatedBook.pages[previewPage].audioDataEn!, 'en')}
-                              className="p-1 rounded hover:bg-blue-100 transition-colors"
-                              title="播放英文配音"
-                            >
-                              <svg className="w-3 h-3 text-blue-600" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M8 5v14l11-7z"/>
-                              </svg>
-                            </button>
-                          )}
-                        </div>
-                        <p className="text-xs text-slate-600 leading-relaxed italic">
+                      
+                      <div className="relative group border-t border-slate-100/50 pt-3">
+                        <p className="text-[11px] md:text-xs font-story text-slate-500 italic leading-relaxed text-center">
                           {generatedBook.pages[previewPage]?.textEn || 'No content'}
                         </p>
+                        {generatedBook.pages[previewPage]?.audioDataEn && (
+                          <button
+                            onClick={() => playAudio(generatedBook.pages[previewPage].audioDataEn!, 'en')}
+                            className="absolute -right-1 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-blue-500 hover:bg-blue-50 transition-all opacity-0 group-hover:opacity-100"
+                          >
+                            <Volume2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
 
-                  {/* 翻页控制 */}
-                  <div className="flex items-center justify-between mt-3 gap-2">
-                    <button
-                      onClick={() => setPreviewPage(p => Math.max(0, p - 1))}
-                      disabled={previewPage === 0}
-                      className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
-                    <div className="flex-1 text-center">
-                      <span className="text-xs font-black text-slate-700">
-                        {previewPage + 1} / {generatedBook.pages.length}
-                      </span>
-                    </div>
-                    <button
-                      onClick={() => setPreviewPage(p => Math.min(generatedBook.pages.length - 1, p + 1))}
-                      disabled={previewPage === generatedBook.pages.length - 1}
-                      className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                  </div>
+                  {/* 底部翻页和操作栏 */}
+                  <div className="mt-4 space-y-3">
+                    {/* 翻页控制 */}
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        onClick={() => setPreviewPage(p => Math.max(0, p - 1))}
+                        disabled={previewPage === 0}
+                        className="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-20 transition-all"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      
+                      <div className="flex-1 flex items-center justify-center gap-2">
+                        <button 
+                          onClick={() => generatedBook.pages[previewPage]?.audioDataCn && playAudio(generatedBook.pages[previewPage].audioDataCn!, 'cn')}
+                          disabled={!generatedBook.pages[previewPage]?.audioDataCn}
+                          className={cn(
+                            "px-3 py-1 rounded-full text-[9px] font-black transition-all",
+                            generatedBook.pages[previewPage]?.audioDataCn ? "bg-amber-100 text-amber-700" : "bg-slate-50 text-slate-300"
+                          )}
+                        >
+                          中
+                        </button>
+                        <button 
+                          onClick={() => generatedBook.pages[previewPage]?.audioDataEn && playAudio(generatedBook.pages[previewPage].audioDataEn!, 'en')}
+                          disabled={!generatedBook.pages[previewPage]?.audioDataEn}
+                          className={cn(
+                            "px-3 py-1 rounded-full text-[9px] font-black transition-all",
+                            generatedBook.pages[previewPage]?.audioDataEn ? "bg-blue-100 text-blue-700" : "bg-slate-50 text-slate-300"
+                          )}
+                        >
+                          EN
+                        </button>
+                      </div>
 
-                  {/* 操作按钮 */}
-                  <div className="flex gap-2 mt-3">
-                    <button
-                      onClick={handleRegenerate}
-                      className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 text-[10px] font-bold transition-all"
-                    >
-                      <RefreshCw className="w-3 h-3" />
-                      重新生成
-                    </button>
-                    <button
-                      onClick={handleSaveGeneratedBook}
-                      disabled={loading}
-                      className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg bg-primary text-white text-[10px] font-bold transition-all hover:bg-primary/90 disabled:opacity-50"
-                    >
-                      {loading ? (
-                        <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      ) : (
-                        <Save className="w-3 h-3" />
-                      )}
-                      保存绘本
-                    </button>
+                      <button
+                        onClick={() => setPreviewPage(p => Math.min(generatedBook.pages.length - 1, p + 1))}
+                        disabled={previewPage === generatedBook.pages.length - 1}
+                        className="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-20 transition-all"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {/* 操作按钮 */}
+                    <div className="flex gap-2">
+                      <button
+                        onClick={handleRegenerate}
+                        className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-[11px] font-bold transition-all"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        重新生成
+                      </button>
+                      <button
+                        onClick={handleSaveGeneratedBook}
+                        disabled={loading}
+                        className="flex-[1.5] flex items-center justify-center gap-1.5 py-2 rounded-xl bg-primary text-white text-[11px] font-black transition-all hover:shadow-lg hover:shadow-primary/20 active:scale-95 disabled:opacity-50"
+                      >
+                        {loading ? (
+                          <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        ) : (
+                          <Save className="w-3.5 h-3.5" />
+                        )}
+                        保存绘本
+                      </button>
+                    </div>
                   </div>
                 </motion.div>
               )}

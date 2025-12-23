@@ -35,10 +35,32 @@ replicas:
 patchesStrategicMerge:
   - ingress-patch.yaml
 
+# ConfigMap 生成器：覆盖 base 配置，使用公共中间件
+configMapGenerator:
+  - name: magic-book-config
+    behavior: replace
+    literals:
+      # Redis 配置 - 公共中间件，db=2 用于 UAT 环境隔离
+      - redis-addr=192.168.50.154:30379
+      - redis-db=2
+      # MinIO 配置 - 公共中间件
+      - minio-endpoint=192.168.50.154:30900
+      - minio-bucket=book
+      - minio-use-ssl=false
+
+# Secret 生成器：覆盖 base 配置
 secretGenerator:
   - name: magic-book-secret
     behavior: replace
     literals:
-      - mysql-dsn=root:uatpass@tcp(mysql-uat:3306)/magicbook?charset=utf8mb4&parseTime=True&loc=Local
-      - redis-password=uatredis
-      - jwt-secret=uat-jwt-secret-replace-me
+      # MySQL - 公共中间件，独立数据库 magicbook_uat
+      - mysql-dsn=magicbook_uat:MagicBook_UAT_2024!@tcp(192.168.50.154:30306)/magicbook_uat?charset=utf8mb4&parseTime=True&loc=Local
+      # Redis 密码 - 公共中间件
+      - redis-password=HL+4E5JXv2zGQ1TivobhKcNvXtdSB189
+      # JWT 密钥（生产级别，需要更换为安全值）
+      - jwt-secret=uat-jwt-secret-replace-me-with-secure-value
+      # MinIO 凭证 - 公共中间件
+      - minio-access-key=minioadmin
+      - minio-secret-key=c4vap2id5+D3iacpxXa5/2nBDK9rmVC6
+      # GenAI API Key（需要配置）
+      - gemini-api-key=

@@ -15,6 +15,8 @@ spec:
       labels:
         app: magic-book-api
     spec:
+      imagePullSecrets:
+        - name: docker-registry-secret
       containers:
       - name: api
         image: magic-book-api:latest
@@ -25,11 +27,13 @@ spec:
           value: "production"
         - name: PORT
           value: "8080"
+        # MySQL
         - name: MYSQL_DSN
           valueFrom:
             secretKeyRef:
               name: magic-book-secret
               key: mysql-dsn
+        # Redis
         - name: REDIS_ADDR
           valueFrom:
             configMapKeyRef:
@@ -40,11 +44,49 @@ spec:
             secretKeyRef:
               name: magic-book-secret
               key: redis-password
+        - name: REDIS_DB
+          valueFrom:
+            configMapKeyRef:
+              name: magic-book-config
+              key: redis-db
+        # JWT
         - name: JWT_SECRET
           valueFrom:
             secretKeyRef:
               name: magic-book-secret
               key: jwt-secret
+        # MinIO
+        - name: MINIO_ENDPOINT
+          valueFrom:
+            configMapKeyRef:
+              name: magic-book-config
+              key: minio-endpoint
+        - name: MINIO_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: magic-book-secret
+              key: minio-access-key
+        - name: MINIO_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: magic-book-secret
+              key: minio-secret-key
+        - name: MINIO_BUCKET
+          valueFrom:
+            configMapKeyRef:
+              name: magic-book-config
+              key: minio-bucket
+        - name: MINIO_USE_SSL
+          valueFrom:
+            configMapKeyRef:
+              name: magic-book-config
+              key: minio-use-ssl
+        # GenAI
+        - name: GEMINI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: magic-book-secret
+              key: gemini-api-key
         resources:
           requests:
             memory: "128Mi"
@@ -83,6 +125,8 @@ spec:
       labels:
         app: magic-book-book
     spec:
+      imagePullSecrets:
+        - name: docker-registry-secret
       containers:
       - name: book
         image: magic-book-book:latest
@@ -126,6 +170,8 @@ spec:
       labels:
         app: magic-book-admin
     spec:
+      imagePullSecrets:
+        - name: docker-registry-secret
       containers:
       - name: admin
         image: magic-book-admin:latest

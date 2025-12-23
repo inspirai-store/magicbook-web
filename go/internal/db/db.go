@@ -2,9 +2,11 @@ package db
 
 import (
 	"context"
+	"log"
 	"time"
 
 	"github.com/redis/go-redis/v9"
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 )
@@ -34,11 +36,12 @@ func InitMySQL(dsn string) error {
 }
 
 // InitRedis 初始化 Redis 连接
-func InitRedis(addr, password string) error {
+// db 参数指定 Redis 数据库编号（0-15），用于多环境隔离
+func InitRedis(addr, password string, db int) error {
 	rdb := redis.NewClient(&redis.Options{
 		Addr:     addr,
 		Password: password,
-		DB:       0,
+		DB:       db,
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -77,6 +80,42 @@ func SeedAIProviders() error {
 		// 使用 FirstOrCreate 避免重复插入
 		DB.Where("name = ?", p.Name).FirstOrCreate(&p)
 	}
+	return nil
+}
+
+// SeedAdmin 初始化默认管理员账户
+func SeedAdmin() error {
+	// 默认管理员账户：admin/admin
+	defaultUsername := "admin"
+	defaultPassword := "admin"
+
+	// 检查是否已存在
+	var count int64
+	if err := DB.Model(&User{}).Where("username = ?", defaultUsername).Count(&count).Error; err != nil {
+		return err
+	}
+	if count > 0 {
+		log.Println("默认管理员已存在，跳过创建")
+		return nil
+	}
+
+	// 生成密码哈希
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(defaultPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+
+	// 创建管理员用户
+	admin := User{
+		Username: defaultUsername,
+		Password: string(hashedPassword),
+		Role:     "admin",
+	}
+	if err := DB.Create(&admin).Error; err != nil {
+		return err
+	}
+
+	log.Printf("✅ 默认管理员创建成功：%s/%s", defaultUsername, defaultPassword)
 	return nil
 }
 

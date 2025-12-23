@@ -2,10 +2,13 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: magic-book-ingress
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
 spec:
+  ingressClassName: traefik
   rules:
-  # API 后端
-  - host: api-test.magic-book.yuni-ai.local
+  # API 后端 - Test 环境
+  - host: book-api.inner.inspirai.store
     http:
       paths:
       - path: /
@@ -15,8 +18,8 @@ spec:
             name: magic-book-api
             port:
               number: 80
-  # Book 用户前端
-  - host: test.magic-book.yuni-ai.local
+  # Book 用户前端 - Test 环境
+  - host: book.inner.inspirai.store
     http:
       paths:
       - path: /
@@ -26,8 +29,8 @@ spec:
             name: magic-book-book
             port:
               number: 80
-  # Admin 管理后台
-  - host: admin-test.magic-book.yuni-ai.local
+  # Admin 管理后台 - Test 环境
+  - host: book-admin.inner.inspirai.store
     http:
       paths:
       - path: /

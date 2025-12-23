@@ -3,5 +3,10 @@ kind: ConfigMap
 metadata:
   name: magic-book-config
 data:
+  # Redis 配置
   redis-addr: "redis-service:6379"
-
+  redis-db: "0"
+  # MinIO 配置
+  minio-endpoint: "minio-service:9000"
+  minio-bucket: "magicbook"
+  minio-use-ssl: "false"

@@ -381,29 +381,22 @@ func (p *GeminiProvider) ListModels(ctx context.Context) ([]ModelInfo, error) {
 	return models, nil
 }
 
-// detectModelScene 根据模型名称和支持的方法检测场景
+// detectModelScene 根据模型名称猜测场景（仅用于提示，不做过滤）
 func detectModelScene(name string, methods []string) string {
-	// 检查是否支持 generateContent
-	supportsGenerate := false
-	for _, m := range methods {
-		if m == "generateContent" {
-			supportsGenerate = true
-			break
-		}
-	}
-	if !supportsGenerate {
-		return ""
-	}
-
-	// 根据模型名称判断场景
+	// 根据模型名称猜测最可能的场景，仅作为提示
 	switch {
-	case contains(name, "image-generation") || contains(name, "imagen"):
+	case contains(name, "imagen") || contains(name, "image-generation"):
 		return string(SceneImage)
 	case contains(name, "tts") || contains(name, "audio"):
 		return string(SceneAudio)
 	default:
-		return string(SceneText) // 默认为文本生成
+		return string(SceneText)
 	}
+}
+
+// GetAllScenes 返回所有可用场景（用于为每个模型创建多场景记录）
+func GetAllScenes() []string {
+	return []string{string(SceneText), string(SceneImage), string(SceneAudio)}
 }
 
 // contains 检查字符串是否包含子串（忽略大小写）

@@ -34,11 +34,34 @@ replicas:
 
 patchesStrategicMerge:
   - ingress-patch.yaml
+  - deployment-patch.yaml
 
+# ConfigMap 生成器：覆盖 base 配置，使用公共中间件
+configMapGenerator:
+  - name: magic-book-config
+    behavior: replace
+    literals:
+      # Redis 配置 - 公共中间件，db=1 用于 test 环境隔离
+      - redis-addr=192.168.50.154:30379
+      - redis-db=1
+      # MinIO 配置 - 公共中间件
+      - minio-endpoint=192.168.50.154:30900
+      - minio-bucket=book-test
+      - minio-use-ssl=false
+
+# Secret 生成器：覆盖 base 配置
 secretGenerator:
   - name: magic-book-secret
     behavior: replace
     literals:
-      - mysql-dsn=root:testpass@tcp(mysql-test:3306)/magicbook?charset=utf8mb4&parseTime=True&loc=Local
-      - redis-password=testredis
-      - jwt-secret=test-jwt-secret-replace-me
+      # MySQL - 公共中间件，独立数据库 magicbook_test
+      - mysql-dsn=magicbook_test:MagicBook_Test_2024!@tcp(192.168.50.154:30306)/magicbook_test?charset=utf8mb4&parseTime=True&loc=Local
+      # Redis 密码 - 公共中间件
+      - redis-password=HL+4E5JXv2zGQ1TivobhKcNvXtdSB189
+      # JWT 密钥
+      - jwt-secret=test-jwt-secret-replace-me-with-secure-value
+      # MinIO 凭证 - 公共中间件
+      - minio-access-key=minioadmin
+      - minio-secret-key=c4vap2id5+D3iacpxXa5/2nBDK9rmVC6
+      # GenAI API Key（需要配置）
+      - gemini-api-key=

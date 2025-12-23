@@ -450,18 +450,22 @@ func SyncProviderModels() gin.HandlerFunc {
 			return
 		}
 
-		// 批量插入新模型
-		dbModels := make([]db.AIModel, len(models))
-		for i, m := range models {
-			dbModels[i] = db.AIModel{
-				ProviderID:  uint(providerID),
-				ModelID:     m.ModelID,
-				DisplayName: m.DisplayName,
-				Description: m.Description,
-				Scene:       m.Scene,
-				InputLimit:  m.InputLimit,
-				OutputLimit: m.OutputLimit,
-				IsAvailable: true,
+		// 为每个模型创建三个场景的记录（text、image、audio）
+		// 用户可以自由选择任何模型用于任何场景
+		allScenes := []string{"text", "image", "audio"}
+		dbModels := make([]db.AIModel, 0, len(models)*3)
+		for _, m := range models {
+			for _, scene := range allScenes {
+				dbModels = append(dbModels, db.AIModel{
+					ProviderID:  uint(providerID),
+					ModelID:     m.ModelID,
+					DisplayName: m.DisplayName,
+					Description: m.Description,
+					Scene:       scene,
+					InputLimit:  m.InputLimit,
+					OutputLimit: m.OutputLimit,
+					IsAvailable: true,
+				})
 			}
 		}
 

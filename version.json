@@ -3,9 +3,9 @@
   "components": {
     "api": {
       "test": {
-        "ver": 2,
-        "fingerprint": "fb097180608e877a4cbcfc8d818c8e883e10f54a27636ebe611dd0d48fea4303",
-        "prev_fingerprint": "828d4bfe3a3c55f827f44cdad980f3817f918f9677e1760f1718828fcd7e8a63"
+        "ver": 8,
+        "fingerprint": "8cc55b889db3122b982b5b03ce2bf6456a1bc689562c150f201eb0f26a3bc146",
+        "prev_fingerprint": "607a194a6db2b39d6a02d9c151711ade7e87371a6610be882cd2fd5751b4ee35"
       },
       "uat": {
         "ver": 0,

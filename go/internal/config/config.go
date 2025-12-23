@@ -12,6 +12,7 @@ type Config struct {
 	MySQLDSN       string
 	RedisAddr      string
 	RedisPassword  string
+	RedisDB        int    // Redis 数据库编号（0-15）
 	JWTSecret      string
 	MinIOEndpoint  string
 	MinIOAccessKey string
@@ -29,6 +30,7 @@ func Load() (*Config, error) {
 		MySQLDSN:       getEnv("MYSQL_DSN", "root:password@tcp(localhost:3306)/magicbook?charset=utf8mb4&parseTime=True&loc=Local"),
 		RedisAddr:      getEnv("REDIS_ADDR", "localhost:6379"),
 		RedisPassword:  getEnv("REDIS_PASSWORD", ""),
+		RedisDB:        getEnvInt("REDIS_DB", 0), // 默认使用 db 0
 		JWTSecret:      getEnv("JWT_SECRET", "default-secret-change-in-production"),
 		MinIOEndpoint:  getEnv("MINIO_ENDPOINT", "localhost:9000"),
 		MinIOAccessKey: getEnv("MINIO_ACCESS_KEY", "minio"),

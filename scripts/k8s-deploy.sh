@@ -26,36 +26,6 @@ VERSIONING="${PROJECT_ROOT}/scripts/versioning.sh"
 print_info() { echo "[INFO] $1"; }
 print_error() { echo "[ERROR] $1" >&2; }
 
-# ===================================================================
-# Deployment 镜像保护：避免发布失败时把镜像停留在 :latest
-# ===================================================================
-get_deploy_image() {
-  local ns="$1"
-  local deploy="$2"
-  kubectl -n "$ns" get "deployment/${deploy}" -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || true
-}
-
-restore_images() {
-  local ns="$1"
-  local prev_api="$2"
-  local prev_book="$3"
-  local prev_admin="$4"
-
-  # 仅在 deployment 存在且 prev_image 非空时恢复
-  if [[ -n "$prev_api" ]]; then
-    print_info "restore image (on failure): magic-book-api=${prev_api}"
-    kubectl -n "$ns" set image deployment/magic-book-api api="${prev_api}" >/dev/null 2>&1 || true
-  fi
-  if [[ -n "$prev_book" ]]; then
-    print_info "restore image (on failure): magic-book-book=${prev_book}"
-    kubectl -n "$ns" set image deployment/magic-book-book book="${prev_book}" >/dev/null 2>&1 || true
-  fi
-  if [[ -n "$prev_admin" ]]; then
-    print_info "restore image (on failure): magic-book-admin=${prev_admin}"
-    kubectl -n "$ns" set image deployment/magic-book-admin admin="${prev_admin}" >/dev/null 2>&1 || true
-  fi
-}
-
 env="${1:-}"
 cmd="${2:-}"
 
@@ -80,6 +50,9 @@ case "$env" in
   test) context="k8s-inspirai-admin"; namespace="yuni-ai-test" ;;
   uat)  context="k8s-inspirai-admin"; namespace="yuni-ai-uat" ;;
 esac
+
+# Deployment 名称前缀（与 kustomization 的 namePrefix 对应）
+deploy_prefix="${env}-"
 
 overlay="$DEPLOY_DIR/$env"
 if [[ ! -d "$overlay" ]]; then
@@ -131,14 +104,6 @@ case "$cmd" in
       exit 1
     fi
 
-    # 记录发布前镜像（用于失败回滚）
-    prev_api_image="$(get_deploy_image "$namespace" "magic-book-api")"
-    prev_book_image="$(get_deploy_image "$namespace" "magic-book-book")"
-    prev_admin_image="$(get_deploy_image "$namespace" "magic-book-admin")"
-
-    # 失败自动回滚镜像
-    trap 'restore_images "'"$namespace"'" "'"$prev_api_image"'" "'"$prev_book_image"'" "'"$prev_admin_image"'"' ERR
-
     # 使用 kustomize edit 设置正确的镜像 tag
     print_info "更新 kustomization.yaml 镜像 tag..."
     pushd "$overlay" >/dev/null
@@ -166,27 +131,24 @@ case "$cmd" in
     # 恢复原始 kustomization.yaml（避免 git 仓库产生未提交更改）
     mv "${overlay}/kustomization.yaml.bak" "${overlay}/kustomization.yaml"
 
-    # 使用 kubectl set image 覆写 Deployment 的镜像
+    # 使用 kubectl set image 覆写 Deployment 的镜像（使用带前缀的名称）
     if [[ -n "${API_TAG:-}" ]]; then
-      print_info "set image: magic-book-api=${api_repo}:${API_TAG}"
-      kubectl -n "$namespace" set image deployment/magic-book-api api="${api_repo}:${API_TAG}" || true
+      print_info "set image: ${deploy_prefix}magic-book-api=${api_repo}:${API_TAG}"
+      kubectl -n "$namespace" set image deployment/${deploy_prefix}magic-book-api api="${api_repo}:${API_TAG}" || true
     fi
     if [[ -n "${BOOK_TAG:-}" ]]; then
-      print_info "set image: magic-book-book=${book_repo}:${BOOK_TAG}"
-      kubectl -n "$namespace" set image deployment/magic-book-book book="${book_repo}:${BOOK_TAG}" || true
+      print_info "set image: ${deploy_prefix}magic-book-book=${book_repo}:${BOOK_TAG}"
+      kubectl -n "$namespace" set image deployment/${deploy_prefix}magic-book-book book="${book_repo}:${BOOK_TAG}" || true
     fi
     if [[ -n "${ADMIN_TAG:-}" ]]; then
-      print_info "set image: magic-book-admin=${admin_repo}:${ADMIN_TAG}"
-      kubectl -n "$namespace" set image deployment/magic-book-admin admin="${admin_repo}:${ADMIN_TAG}" || true
+      print_info "set image: ${deploy_prefix}magic-book-admin=${admin_repo}:${ADMIN_TAG}"
+      kubectl -n "$namespace" set image deployment/${deploy_prefix}magic-book-admin admin="${admin_repo}:${ADMIN_TAG}" || true
     fi
 
-    # apply 成功：取消失败回滚 trap
-    trap - ERR
-
     print_info "等待 rollout：namespace=$namespace"
-    kubectl -n "$namespace" rollout status deployment/magic-book-api --timeout=300s || true
-    kubectl -n "$namespace" rollout status deployment/magic-book-book --timeout=300s || true
-    kubectl -n "$namespace" rollout status deployment/magic-book-admin --timeout=300s || true
+    kubectl -n "$namespace" rollout status deployment/${deploy_prefix}magic-book-api --timeout=300s || true
+    kubectl -n "$namespace" rollout status deployment/${deploy_prefix}magic-book-book --timeout=300s || true
+    kubectl -n "$namespace" rollout status deployment/${deploy_prefix}magic-book-admin --timeout=300s || true
     ;;
   status)
     kubectl -n "$namespace" get pods -o wide
@@ -194,7 +156,7 @@ case "$cmd" in
     kubectl -n "$namespace" get ingress || true
     ;;
   logs)
-    # 默认看 api 服务日志
+    # 默认看 api 服务日志（使用带前缀的 label）
     kubectl -n "$namespace" logs -l app=magic-book-api --tail=200 -f
     ;;
   validate)
@@ -205,4 +167,3 @@ case "$cmd" in
     print_info "validate OK"
     ;;
 esac
-

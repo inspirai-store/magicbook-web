@@ -28,11 +28,11 @@ func main() {
 	}
 	log.Println("✅ MySQL 连接成功")
 
-	// 初始化 Redis
-	if err := db.InitRedis(cfg.RedisAddr, cfg.RedisPassword); err != nil {
+	// 初始化 Redis（使用指定的 DB 编号进行环境隔离）
+	if err := db.InitRedis(cfg.RedisAddr, cfg.RedisPassword, cfg.RedisDB); err != nil {
 		log.Fatalf("无法连接 Redis: %v", err)
 	}
-	log.Println("✅ Redis 连接成功")
+	log.Printf("✅ Redis 连接成功 (db=%d)", cfg.RedisDB)
 
 	// 自动迁移数据库（开发模式）
 	if os.Getenv("ENV") != "production" {
@@ -40,6 +40,11 @@ func main() {
 			log.Fatalf("数据库迁移失败: %v", err)
 		}
 		log.Println("✅ 数据库迁移完成")
+
+		// 初始化默认管理员账户
+		if err := db.SeedAdmin(); err != nil {
+			log.Printf("⚠️  默认管理员创建失败: %v", err)
+		}
 
 		// 初始化 AI 提供商和场景配置默认数据
 		if err := db.SeedAIProviders(); err != nil {

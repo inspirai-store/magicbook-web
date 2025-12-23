@@ -1,0 +1,15 @@
+# Test 环境 API Deployment Patch
+# 修改 ENV 为 test，以启用自动迁移
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: magic-book-api
+spec:
+  template:
+    spec:
+      containers:
+      - name: api
+        env:
+        - name: ENV
+          value: "test"
+
