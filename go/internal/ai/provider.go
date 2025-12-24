@@ -42,6 +42,17 @@ type Provider interface {
 
 	// ListModels 获取可用模型列表
 	ListModels(ctx context.Context) ([]ModelInfo, error)
+
+	// ================== 角色参考图相关方法 ==================
+
+	// GenerateCharacterImage 生成角色参考图
+	GenerateCharacterImage(ctx context.Context, req *CharacterImageRequest) (*CharacterImageResponse, error)
+
+	// GenerateImageWithRef 使用参考图生成图像
+	GenerateImageWithRef(ctx context.Context, req *ImageRequestWithRef) (*ImageResponse, error)
+
+	// SupportsReferenceMode 是否支持原生参考图模式
+	SupportsReferenceMode() bool
 }
 
 // ModelInfo 模型信息
@@ -107,6 +118,36 @@ type AudioResponse struct {
 	AudioBase64 string  `json:"audio_base64"` // Base64 编码的音频数据
 	MimeType    string  `json:"mime_type"`    // MIME 类型 (如 "audio/mp3")
 	Duration    float64 `json:"duration"`     // 音频时长（秒）
+}
+
+// ================== 参考图相关类型 ==================
+
+// ReferenceImage 参考图
+type ReferenceImage struct {
+	Data     []byte `json:"data"`      // 图片二进制数据
+	MimeType string `json:"mime_type"` // MIME 类型
+	Role     string `json:"role"`      // 角色名称（可选，用于标识）
+}
+
+// ImageRequestWithRef 带参考图的图像生成请求
+type ImageRequestWithRef struct {
+	ImageRequest
+	ReferenceImages []ReferenceImage `json:"reference_images"` // 参考图列表
+}
+
+// CharacterImageRequest 角色参考图生成请求
+type CharacterImageRequest struct {
+	Name        string `json:"name"`        // 角色名称
+	Description string `json:"description"` // 角色描述（外貌、性格、特征）
+	ArtStyle    string `json:"art_style"`   // 画风
+	Model       string `json:"model"`       // 模型名称
+}
+
+// CharacterImageResponse 角色参考图生成响应
+type CharacterImageResponse struct {
+	ImageBase64 string `json:"image_base64"` // Base64 编码的图像数据
+	MimeType    string `json:"mime_type"`    // MIME 类型
+	Traits      string `json:"traits"`       // AI 提取/生成的特征描述（可选）
 }
 
 // ================== 绘本生成专用类型 ==================

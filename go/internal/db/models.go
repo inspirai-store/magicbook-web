@@ -191,18 +191,20 @@ const (
 
 // GenerationTask 生成任务表
 type GenerationTask struct {
-	ID             uint      `gorm:"primarykey" json:"id"`
-	Status         string    `gorm:"not null;default:'pending';size:20;index" json:"status"` // pending, running, completed, failed, cancelled
-	CurrentStep    string    `gorm:"size:20" json:"current_step"`                            // story, image, audio
-	CurrentPage    int       `json:"current_page"`                                           // 当前页码 (0-indexed)
-	TotalPages     int       `json:"total_pages"`                                            // 总页数
-	RequestPayload string    `gorm:"type:text" json:"-"`                                     // 生成参数 JSON
-	PartialResult  string    `gorm:"type:longtext" json:"-"`                                 // 部分结果 JSON (断点续传)
-	ErrorMessage   string    `gorm:"type:text" json:"error_message"`                         // 错误信息
-	BookID         *uint     `json:"book_id"`                                                // 完成后关联的书籍 ID
-	CreatorID      uint      `gorm:"not null;index" json:"creator_id"`                       // 创建者 (管理员 ID)
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	ID                  uint      `gorm:"primarykey" json:"id"`
+	Status              string    `gorm:"not null;default:'pending';size:20;index" json:"status"` // pending, running, completed, failed, cancelled
+	CurrentStep         string    `gorm:"size:20" json:"current_step"`                            // story, character, image, audio
+	CurrentPage         int       `json:"current_page"`                                           // 当前页码 (0-indexed)
+	TotalPages          int       `json:"total_pages"`                                            // 总页数
+	RequestPayload      string    `gorm:"type:text" json:"-"`                                     // 生成参数 JSON
+	PartialResult       string    `gorm:"type:longtext" json:"-"`                                 // 部分结果 JSON (断点续传)
+	ErrorMessage        string    `gorm:"type:text" json:"error_message"`                         // 错误信息
+	BookID              *uint     `json:"book_id"`                                                // 完成后关联的书籍 ID
+	CreatorID           uint      `gorm:"not null;index" json:"creator_id"`                       // 创建者 (管理员 ID)
+	CharacterIDs        string    `gorm:"size:256" json:"character_ids"`                          // 角色参考图 IDs（逗号分隔）
+	CharactersGenerated bool      `gorm:"default:false" json:"characters_generated"`              // 是否已生成角色参考图
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
 }
 
 // TableName 指定生成任务表名
@@ -221,7 +223,32 @@ const (
 
 // TaskStep 任务步骤常量
 const (
-	TaskStepStory = "story" // 生成故事
-	TaskStepImage = "image" // 生成图片
-	TaskStepAudio = "audio" // 生成音频
+	TaskStepStory     = "story"     // 生成故事
+	TaskStepCharacter = "character" // 提取角色并生成参考图
+	TaskStepImage     = "image"     // 生成图片
+	TaskStepAudio     = "audio"     // 生成音频
 )
+
+// ================== 角色形象库相关模型 ==================
+
+// CharacterProfile 角色形象库
+type CharacterProfile struct {
+	ID          uint           `gorm:"primarykey" json:"id"`
+	Name        string         `gorm:"not null;size:64" json:"name"`         // 角色名称
+	Description string         `gorm:"type:text" json:"description"`         // 角色描述
+	ImageURL    string         `gorm:"size:512" json:"image_url"`            // 参考图 URL（对象存储公开地址）
+	ImageKey    string         `gorm:"size:256" json:"image_key"`            // 对象存储 Key
+	Traits      string         `gorm:"type:text" json:"traits"`              // 特征描述 JSON
+	ArtStyle    string         `gorm:"size:64" json:"art_style"`             // 画风
+	CreatorID   uint           `gorm:"not null;index" json:"creator_id"`     // 创建者（管理员 ID）
+	BookID      *uint          `gorm:"index" json:"book_id"`                 // 来源绘本 ID（可选）
+	IsPublic    bool           `gorm:"default:false" json:"is_public"`       // 是否公开（可供其他管理员使用）
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`
+}
+
+// TableName 指定角色形象表名
+func (CharacterProfile) TableName() string {
+	return "character_profiles"
+}

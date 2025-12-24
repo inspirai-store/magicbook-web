@@ -6,6 +6,56 @@
  * - 后续接入后端 API 后，可逐步把 DTO/VO 与领域模型拆分（例如 BookMeta、BookContent 等）。
  */
 
+// ================== 生成元数据类型 ==================
+
+/**
+ * 角色参考信息
+ */
+export interface CharacterRef {
+  character_id?: number;
+  character_name: string;
+  image_url: string;
+}
+
+/**
+ * 生成配置信息
+ */
+export interface GenerationConfig {
+  art_style?: string;
+  aspect_ratio?: string;
+  image_size?: string;
+  voice_cn?: string;
+  voice_en?: string;
+}
+
+/**
+ * GenerationMetadata 生成元数据
+ * 记录每一页生成过程中使用的提示词、模型和配置信息
+ */
+export interface GenerationMetadata {
+  // 使用的模型
+  text_model?: string;
+  image_model?: string;
+  audio_model?: string;
+
+  // 提示词
+  story_prompt?: string;        // 故事生成提示词（整体）
+  image_prompt?: string;        // 图片提示词
+  audio_prompt_cn?: string;     // 中文配音提示词
+  audio_prompt_en?: string;     // 英文配音提示词
+
+  // 角色参考图
+  character_refs?: CharacterRef[];
+
+  // 生成配置
+  config?: GenerationConfig;
+
+  // 时间戳
+  generated_at?: string;
+}
+
+// ================== 页面类型 ==================
+
 export interface Page {
   textCn: string;
   textEn: string;
@@ -13,6 +63,8 @@ export interface Page {
   imageUrl?: string;
   audioDataCn?: string;
   audioDataEn?: string;
+  // 生成元数据（可选，用于追溯和微调）
+  metadata?: GenerationMetadata;
 }
 
 /**
@@ -136,7 +188,7 @@ export interface IStorageProvider {
 export type TaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
 
 /** 任务步骤 */
-export type TaskStep = 'story' | 'image' | 'audio' | '';
+export type TaskStep = 'story' | 'character' | 'image' | 'audio' | '';
 
 /**
  * GenerationTask 生成任务
@@ -169,6 +221,7 @@ export interface CreateTaskRequest {
   edu_theme?: string;
   character_type?: string;
   scene_setting?: string;
+  character_ids?: number[];  // 历史角色 ID（可选，用于保持角色一致性）
 }
 
 /**
@@ -179,5 +232,96 @@ export interface TaskListResponse {
   total: number;
   page: number;
   page_size: number;
+}
+
+// ================== 角色形象库相关类型 ==================
+
+/**
+ * CharacterProfile 角色形象
+ */
+export interface CharacterProfile {
+  id: number;
+  name: string;
+  description: string;
+  image_url: string;
+  image_key?: string;
+  traits?: string;           // JSON 字符串，包含角色特征
+  art_style?: string;
+  creator_id: number;
+  book_id?: number;
+  is_public: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * 创建角色请求
+ */
+export interface CreateCharacterRequest {
+  name: string;
+  description?: string;
+  image_url?: string;
+  image_key?: string;
+  traits?: string;
+  art_style?: string;
+  book_id?: number;
+  is_public?: boolean;
+}
+
+/**
+ * 更新角色请求
+ */
+export interface UpdateCharacterRequest {
+  name?: string;
+  description?: string;
+  image_url?: string;
+  image_key?: string;
+  traits?: string;
+  art_style?: string;
+  is_public?: boolean;
+}
+
+/**
+ * 角色列表响应
+ */
+export interface CharacterListResponse {
+  characters: CharacterProfile[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+/**
+ * AI 生成角色请求
+ */
+export interface GenerateCharacterRequest {
+  name: string;
+  description: string;
+  art_style?: string;
+}
+
+/**
+ * 推测角色请求
+ */
+export interface SuggestCharactersRequest {
+  theme: string;
+  character_type?: string;
+  art_style?: string;
+  count?: number;
+}
+
+/**
+ * 推荐的角色
+ */
+export interface SuggestedCharacter {
+  name: string;
+  description: string;
+}
+
+/**
+ * 推测角色响应
+ */
+export interface SuggestCharactersResponse {
+  characters: SuggestedCharacter[];
 }
 

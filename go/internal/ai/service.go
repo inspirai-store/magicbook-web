@@ -179,6 +179,45 @@ func (s *Service) GenerateStory(ctx context.Context, req *StoryRequest) (*StoryR
 	return nil, fmt.Errorf("当前提供商不支持故事生成")
 }
 
+// ================== 角色参考图相关方法 ==================
+
+// GenerateCharacterImage 生成角色参考图（使用场景默认配置）
+func (s *Service) GenerateCharacterImage(ctx context.Context, req *CharacterImageRequest) (*CharacterImageResponse, error) {
+	provider, model, err := s.GetProviderForScene(SceneImage)
+	if err != nil {
+		return nil, err
+	}
+
+	if req.Model == "" {
+		req.Model = model
+	}
+
+	return provider.GenerateCharacterImage(ctx, req)
+}
+
+// GenerateImageWithRef 使用参考图生成图像（使用场景默认配置）
+func (s *Service) GenerateImageWithRef(ctx context.Context, req *ImageRequestWithRef) (*ImageResponse, error) {
+	provider, model, err := s.GetProviderForScene(SceneImage)
+	if err != nil {
+		return nil, err
+	}
+
+	if req.Model == "" {
+		req.Model = model
+	}
+
+	return provider.GenerateImageWithRef(ctx, req)
+}
+
+// SupportsReferenceMode 检查当前图像提供商是否支持参考图模式
+func (s *Service) SupportsReferenceMode() bool {
+	provider, _, err := s.GetProviderForScene(SceneImage)
+	if err != nil {
+		return false
+	}
+	return provider.SupportsReferenceMode()
+}
+
 // ================== 配置管理 ==================
 
 // SceneConfigWithProvider 场景配置（包含提供商信息）

@@ -301,6 +301,54 @@ func (p *OpenAIProvider) doRequest(ctx context.Context, url string, payload map[
 	return respBody, nil
 }
 
+// ================== 角色参考图相关方法 ==================
+
+// SupportsReferenceMode 检查是否支持原生参考图模式
+// OpenAI DALL-E 不支持原生参考图模式
+func (p *OpenAIProvider) SupportsReferenceMode() bool {
+	return false
+}
+
+// GenerateCharacterImage 生成角色参考图
+func (p *OpenAIProvider) GenerateCharacterImage(ctx context.Context, req *CharacterImageRequest) (*CharacterImageResponse, error) {
+	if req.Model == "" {
+		req.Model = "dall-e-3"
+	}
+
+	// 构建角色参考图生成提示词
+	prompt := fmt.Sprintf(`A character reference sheet for a children's book illustration.
+Character Name: %s
+Character Description: %s
+Art Style: %s children's book illustration style
+
+Single character portrait, front-facing or 3/4 view. Clear and detailed character design. Friendly, expressive, and age-appropriate. High quality, colorful, and vibrant. Clean background. The character should be memorable and consistent.`, req.Name, req.Description, req.ArtStyle)
+
+	// 使用常规图像生成
+	imageResp, err := p.GenerateImage(ctx, &ImageRequest{
+		Prompt: prompt,
+		Model:  req.Model,
+		Style:  req.ArtStyle,
+		Size:   "1024x1024",
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return &CharacterImageResponse{
+		ImageBase64: imageResp.ImageBase64,
+		MimeType:    imageResp.MimeType,
+		Traits:      req.Description,
+	}, nil
+}
+
+// GenerateImageWithRef 使用参考图生成图像
+// OpenAI DALL-E 不支持原生参考图，会将角色描述嵌入提示词
+func (p *OpenAIProvider) GenerateImageWithRef(ctx context.Context, req *ImageRequestWithRef) (*ImageResponse, error) {
+	// 由于 DALL-E 不支持原生参考图，直接使用普通图像生成
+	// 调用者应该在提示词中已经包含了角色描述
+	return p.GenerateImage(ctx, &req.ImageRequest)
+}
+
 // ListModels 获取可用模型列表
 func (p *OpenAIProvider) ListModels(ctx context.Context) ([]ModelInfo, error) {
 	// 返回预定义的模型列表

@@ -10,7 +10,8 @@ import {
   ChevronRight,
   Menu,
   X,
-  ListChecks
+  ListChecks,
+  Users
 } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -41,6 +42,7 @@ export function Sidebar({
   const menuItems = [
     { id: 'books', label: '绘本列表', icon: BookOpen },
     { id: 'create', label: '创建绘本', icon: PlusCircle },
+    { id: 'characters', label: '角色库', icon: Users },
     { id: 'tasks', label: '生成任务', icon: ListChecks },
     { id: 'ai-settings', label: 'AI 设置', icon: Settings },
   ];

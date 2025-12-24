@@ -34,6 +34,7 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config) {
 			adminBooks.DELETE("/:id", handlers.DeleteBook)
 			adminBooks.POST("/:id/objects/presign", handlers.ObjectPresign(cfg))
 			adminBooks.POST("/:id/publish", handlers.PublishBook)
+			adminBooks.POST("/:id/pages/:pageNum/regenerate", handlers.RegeneratePageContent(cfg)) // 单页重新生成
 		}
 
 		// GenAI 代理路由（需要管理员 JWT）
@@ -66,6 +67,18 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config) {
 			adminTasks.POST("/:id/resume", handlers.ResumeTask)
 			adminTasks.POST("/:id/cancel", handlers.CancelTask)
 			adminTasks.DELETE("/:id", handlers.DeleteTask)
+		}
+
+		// 角色形象库路由（需要管理员 JWT）
+		adminCharacters := api.Group("/admin/characters", middleware.Auth(cfg))
+		{
+			adminCharacters.GET("", handlers.ListCharacters)
+			adminCharacters.POST("", handlers.CreateCharacter)
+			adminCharacters.POST("/generate", handlers.GenerateCharacter(cfg)) // AI 生成角色参考图
+			adminCharacters.POST("/suggest", handlers.SuggestCharacters)       // AI 推测主题角色
+			adminCharacters.GET("/:id", handlers.GetCharacter)
+			adminCharacters.PUT("/:id", handlers.UpdateCharacter)
+			adminCharacters.DELETE("/:id", handlers.DeleteCharacter)
 		}
 
 		// ========== C 端用户路由 ==========

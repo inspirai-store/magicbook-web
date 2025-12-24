@@ -13,12 +13,14 @@ import {
   generateAudio,
   fetchPagesFromSlots,
   createTask,
+  CreateTaskRequest,
   StoryType, 
   EmotionTone, 
   EduTheme, 
   CharacterType, 
   SceneSetting 
 } from '@yuni-ai/core';
+import { CharacterPicker } from '../components/CharacterPicker';
 import { 
   ArrowLeft, 
   Sparkles, 
@@ -171,6 +173,8 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onTaskCreated
   const [eduTheme, setEduTheme] = useState<EduTheme>('kindness');
   const [characterType, setCharacterType] = useState<CharacterType>('animal');
   const [sceneSetting, setSceneSetting] = useState<SceneSetting>('forest');
+  // 角色参考图选择
+  const [selectedCharacterIds, setSelectedCharacterIds] = useState<number[]>([]);
 
   // 预览数据
   const previewData = useMemo(() => ({
@@ -328,7 +332,7 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onTaskCreated
     setLoading(true);
 
     try {
-      await createTask(adminApi, {
+      const taskRequest: CreateTaskRequest = {
         age,
         theme,
         interests,
@@ -339,7 +343,12 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onTaskCreated
         edu_theme: eduTheme,
         character_type: characterType,
         scene_setting: sceneSetting,
-      });
+      };
+      // 添加选中的角色 ID（如果有）
+      if (selectedCharacterIds.length > 0) {
+        taskRequest.character_ids = selectedCharacterIds;
+      }
+      await createTask(adminApi, taskRequest);
 
       // 任务创建成功，跳转到任务列表页
       if (onTaskCreated) {
@@ -678,6 +687,21 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onTaskCreated
                     ))}
                   </div>
                 </div>
+
+                {/* 角色参考图选择 (仅 GenAI 模式显示) */}
+                {mode === 'genai' && (
+                  <CharacterPicker
+                    adminApi={adminApi}
+                    selectedCharacterIds={selectedCharacterIds}
+                    onSelectionChange={setSelectedCharacterIds}
+                    artStyle={artStyle}
+                    maxSelection={3}
+                    theme={theme}
+                    onCharacterGenerated={(char) => {
+                      console.log('新角色已生成:', char.name);
+                    }}
+                  />
+                )}
               </motion.div>
             </AnimatePresence>
           </div>

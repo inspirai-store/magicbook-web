@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/yuni-ai/magic-book/internal/ai"
@@ -95,22 +97,38 @@ func main() {
 	// 注册路由
 	routes.RegisterRoutes(r, cfg)
 
+	// 启动服务器
+	addr := fmt.Sprintf(":%d", cfg.Port)
+	srv := &http.Server{
+		Addr:    addr,
+		Handler: r,
+	}
+
 	// 优雅关闭
 	go func() {
 		sigCh := make(chan os.Signal, 1)
 		signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
 		<-sigCh
 		log.Println("收到关闭信号，正在停止服务...")
+
+		// 先停止 Task Worker
 		if taskWorker != nil {
 			taskWorker.Stop()
+			log.Println("✅ Task Worker 已停止")
 		}
-		os.Exit(0)
+
+		// 给 HTTP 服务器 5 秒时间优雅关闭
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(ctx); err != nil {
+			log.Printf("⚠️  服务器关闭超时: %v", err)
+		} else {
+			log.Println("✅ HTTP 服务器已关闭")
+		}
 	}()
 
-	// 启动服务器
-	addr := fmt.Sprintf(":%d", cfg.Port)
 	log.Printf("🚀 服务器启动在 %s", addr)
-	if err := r.Run(addr); err != nil {
+	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("服务器启动失败: %v", err)
 	}
 }

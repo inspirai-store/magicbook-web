@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/yuni-ai/magic-book/internal/ai"
 	"github.com/yuni-ai/magic-book/internal/config"
 	"github.com/yuni-ai/magic-book/internal/db"
 	"github.com/yuni-ai/magic-book/internal/storage"
@@ -434,6 +435,183 @@ func GetBookContent(cfg *config.Config) gin.HandlerFunc {
 			"page_count": book.PageCount,
 			"pages":      pageSlots,
 		})
+	}
+}
+
+// RegeneratePageRequest 单页重新生成请求
+type RegeneratePageRequest struct {
+	ContentType  string `json:"content_type" binding:"required"` // text, image, audio_cn, audio_en
+	Prompt       string `json:"prompt"`                          // 自定义提示词（可选）
+	ArtStyle     string `json:"art_style"`                       // 画风（图片重新生成时使用）
+	Voice        string `json:"voice"`                           // 声音（音频重新生成时使用）
+	CharacterIDs []uint `json:"character_ids"`                   // 角色 ID 列表（图片重新生成时使用）
+}
+
+// RegeneratePageContent 单页内容重新生成
+// POST /api/admin/books/:id/pages/:pageNum/regenerate
+func RegeneratePageContent(cfg *config.Config) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		bookID := c.Param("id")
+		pageNumStr := c.Param("pageNum")
+
+		var req RegeneratePageRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "请求参数错误: " + err.Error()})
+			return
+		}
+
+		// 查询书籍
+		var book db.Book
+		if err := db.DB.First(&book, bookID).Error; err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "书籍不存在"})
+			return
+		}
+
+		// 解析页码
+		var pageNum int
+		if _, err := fmt.Sscanf(pageNumStr, "%d", &pageNum); err != nil || pageNum < 1 || pageNum > book.PageCount {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "无效的页码"})
+			return
+		}
+
+		// 检查对象存储是否初始化
+		if objectStore == nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "对象存储未初始化"})
+			return
+		}
+
+		ctx := c.Request.Context()
+
+		// 获取 AI 服务
+		aiSvc := ai.GetService()
+		if aiSvc == nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "AI 服务未初始化"})
+			return
+		}
+
+		var result map[string]interface{}
+
+		switch req.ContentType {
+		case "image":
+			// 重新生成图片
+			prompt := req.Prompt
+			if prompt == "" {
+				// 尝试从对象存储读取原始提示词
+				prompt = "Generate a children's book illustration" // 默认提示词
+			}
+
+			// 加载角色参考图（如果有）
+			var refs []ai.ReferenceImage
+			if len(req.CharacterIDs) > 0 {
+				var characters []db.CharacterProfile
+				if err := db.DB.Where("id IN ?", req.CharacterIDs).Find(&characters).Error; err == nil {
+					for _, char := range characters {
+						if char.ImageKey != "" {
+							imageData, err := objectStore.GetObject(ctx, cfg.MinIOBucket, char.ImageKey)
+							if err == nil && len(imageData) > 0 {
+								refs = append(refs, ai.ReferenceImage{
+									Data:     imageData,
+									MimeType: "image/png",
+									Role:     char.Name,
+								})
+							}
+						}
+					}
+				}
+			}
+
+			// 生成图片
+			var imageResp *ai.ImageResponse
+			var err error
+			if len(refs) > 0 {
+				imageReq := &ai.ImageRequestWithRef{
+					ImageRequest: ai.ImageRequest{
+						Prompt: prompt,
+						Style:  req.ArtStyle,
+					},
+					ReferenceImages: refs,
+				}
+				imageResp, err = aiSvc.GenerateImageWithRef(ctx, imageReq)
+			} else {
+				imageReq := &ai.ImageRequest{
+					Prompt: prompt,
+					Style:  req.ArtStyle,
+				}
+				imageResp, err = aiSvc.GenerateImage(ctx, imageReq)
+			}
+
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "生成图片失败: " + err.Error()})
+				return
+			}
+
+			// 保存到对象存储
+			imageData, _ := base64.StdEncoding.DecodeString(imageResp.ImageBase64)
+			ext := getFileExtension(imageResp.MimeType)
+			imageKey := fmt.Sprintf("%spage-%d-image.%s", book.ContentKey, pageNum, ext)
+			if err := objectStore.PutObject(ctx, cfg.MinIOBucket, imageKey, imageData, imageResp.MimeType); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "保存图片失败: " + err.Error()})
+				return
+			}
+
+			result = map[string]interface{}{
+				"type":      "image",
+				"image_url": objectStore.GetPublicURL(cfg.MinIOBucket, imageKey),
+				"page_num":  pageNum,
+			}
+
+		case "audio_cn", "audio_en":
+			// 重新生成音频
+			text := req.Prompt
+			if text == "" {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "文本内容不能为空"})
+				return
+			}
+
+			voice := req.Voice
+			if voice == "" {
+				if req.ContentType == "audio_cn" {
+					voice = "Kore"
+				} else {
+					voice = "Puck"
+				}
+			}
+
+			audioReq := &ai.AudioRequest{
+				Text:  text,
+				Voice: voice,
+			}
+			audioResp, err := aiSvc.GenerateAudio(ctx, audioReq)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "生成音频失败: " + err.Error()})
+				return
+			}
+
+			// 保存到对象存储
+			audioData, _ := base64.StdEncoding.DecodeString(audioResp.AudioBase64)
+			ext := getFileExtension(audioResp.MimeType)
+			audioType := "cn"
+			if req.ContentType == "audio_en" {
+				audioType = "en"
+			}
+			audioKey := fmt.Sprintf("%spage-%d-audio-%s.%s", book.ContentKey, pageNum, audioType, ext)
+			if err := objectStore.PutObject(ctx, cfg.MinIOBucket, audioKey, audioData, audioResp.MimeType); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "保存音频失败: " + err.Error()})
+				return
+			}
+
+			result = map[string]interface{}{
+				"type":      req.ContentType,
+				"audio_url": objectStore.GetPublicURL(cfg.MinIOBucket, audioKey),
+				"page_num":  pageNum,
+			}
+
+		default:
+			c.JSON(http.StatusBadRequest, gin.H{"error": "不支持的内容类型: " + req.ContentType})
+			return
+		}
+
+		c.JSON(http.StatusOK, result)
 	}
 }
 

@@ -66,6 +66,7 @@ func AutoMigrate() error {
 		&AISceneConfig{},
 		&AIModel{},
 		&GenerationTask{},
+		&CharacterProfile{},
 	)
 }
 

@@ -150,22 +150,33 @@ func (w *TaskWorker) executeTask(ctx context.Context, taskID uint) error {
 
 // TaskRequest 任务请求参数
 type TaskRequest struct {
-	Age           string `json:"age"`
-	Theme         string `json:"theme"`
-	Interests     string `json:"interests"`
-	ArtStyle      string `json:"art_style"`
-	PageCount     string `json:"page_count"`
-	StoryType     string `json:"story_type"`
-	EmotionTone   string `json:"emotion_tone"`
-	EduTheme      string `json:"edu_theme"`
-	CharacterType string `json:"character_type"`
-	SceneSetting  string `json:"scene_setting"`
+	Age           string  `json:"age"`
+	Theme         string  `json:"theme"`
+	Interests     string  `json:"interests"`
+	ArtStyle      string  `json:"art_style"`
+	PageCount     string  `json:"page_count"`
+	StoryType     string  `json:"story_type"`
+	EmotionTone   string  `json:"emotion_tone"`
+	EduTheme      string  `json:"edu_theme"`
+	CharacterType string  `json:"character_type"`
+	SceneSetting  string  `json:"scene_setting"`
+	CharacterIDs  []uint  `json:"character_ids"` // 使用历史角色 ID（可选）
+}
+
+// CharacterInfo 角色信息（用于断点续传）
+type CharacterInfo struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	ImageURL    string `json:"image_url"`
+	ImageKey    string `json:"image_key"`
+	ProfileID   uint   `json:"profile_id"` // 保存到角色库后的 ID
 }
 
 // PartialResult 部分结果（用于断点续传）
 type PartialResult struct {
-	Title string                   `json:"title"`
-	Pages []map[string]interface{} `json:"pages"`
+	Title      string                   `json:"title"`
+	Pages      []map[string]interface{} `json:"pages"`
+	Characters []CharacterInfo          `json:"characters"` // 角色信息
 }
 
 // doGeneration 执行生成逻辑
@@ -204,7 +215,7 @@ func (w *TaskWorker) doGeneration(ctx context.Context, task *db.GenerationTask, 
 			return fmt.Errorf("生成的故事内容为空")
 		}
 
-		// 初始化部分结果
+		// 初始化部分结果（包含元数据）
 		partial.Title = story.Title
 		partial.Pages = make([]map[string]interface{}, len(story.Pages))
 		for i, page := range story.Pages {
@@ -213,6 +224,10 @@ func (w *TaskWorker) doGeneration(ctx context.Context, task *db.GenerationTask, 
 				"textEn":      page.TextEn,
 				"imagePrompt": page.ImagePrompt,
 			}
+			// 记录故事生成元数据
+			w.recordPageMetadata(partial.Pages[i], "story", "gemini-2.0-flash", "", nil, map[string]interface{}{
+				"art_style": req.ArtStyle,
+			})
 		}
 
 		// 更新总页数和保存部分结果
@@ -222,13 +237,54 @@ func (w *TaskWorker) doGeneration(ctx context.Context, task *db.GenerationTask, 
 
 	totalPages := len(partial.Pages)
 
-	// ========== 步骤 2: 生成插图 ==========
+	// ========== 步骤 2: 提取角色并生成参考图 ==========
+	if !task.CharactersGenerated && len(partial.Characters) == 0 {
+		task.CurrentStep = db.TaskStepCharacter
+		task.CurrentPage = 0
+		w.database.Save(task)
+
+		// 检查是否使用历史角色
+		if len(req.CharacterIDs) > 0 {
+			// 从数据库加载历史角色
+			characters, err := w.loadHistoryCharacters(ctx, req.CharacterIDs)
+			if err != nil {
+				log.Printf("警告: 加载历史角色失败: %v，将提取新角色", err)
+			} else {
+				partial.Characters = characters
+				task.CharactersGenerated = true
+				w.savePartialResult(task, partial)
+			}
+		}
+
+		// 如果没有使用历史角色，则提取并生成新角色
+		if len(partial.Characters) == 0 {
+			// 提取故事中的角色
+			characters, err := w.extractCharacters(ctx, partial)
+			if err != nil {
+				log.Printf("警告: 提取角色失败: %v，将跳过角色参考图生成", err)
+			} else if len(characters) > 0 {
+				// 为每个角色生成参考图
+				if err := w.generateCharacterImages(ctx, characters, req.ArtStyle); err != nil {
+					log.Printf("警告: 生成角色参考图失败: %v", err)
+				} else {
+					partial.Characters = characters
+				}
+			}
+			task.CharactersGenerated = true
+			w.savePartialResult(task, partial)
+		}
+	}
+
+	// ========== 步骤 3: 生成插图 ==========
 	startPage := 0
 	if task.CurrentStep == db.TaskStepImage {
 		startPage = task.CurrentPage
 	} else if task.CurrentStep == db.TaskStepAudio {
 		// 图片已完成，跳过
 		startPage = totalPages
+	} else if task.CurrentStep == db.TaskStepCharacter {
+		// 角色步骤刚完成，从头开始图片生成
+		startPage = 0
 	}
 
 	task.CurrentStep = db.TaskStepImage
@@ -243,12 +299,8 @@ func (w *TaskWorker) doGeneration(ctx context.Context, task *db.GenerationTask, 
 		page := partial.Pages[i]
 		prompt := page["imagePrompt"].(string)
 
-		// 生成图片
-		imageReq := &ai.ImageRequest{
-			Prompt: prompt,
-			Style:  req.ArtStyle,
-		}
-		imageResp, err := w.aiService.GenerateImage(ctx, imageReq)
+		// 生成图片（使用角色参考图）
+		imageResp, err := w.generatePageImage(ctx, prompt, partial.Characters, req.ArtStyle)
 		if err != nil {
 			return fmt.Errorf("生成第 %d 页图片失败: %w", i+1, err)
 		}
@@ -259,6 +311,12 @@ func (w *TaskWorker) doGeneration(ctx context.Context, task *db.GenerationTask, 
 
 		// 保存图片数据
 		page["imageUrl"] = fmt.Sprintf("data:%s;base64,%s", imageResp.MimeType, imageResp.ImageBase64)
+		
+		// 记录图片生成元数据
+		w.recordPageMetadata(page, "image", "gemini-2.0-flash-exp-image-generation", prompt, partial.Characters, map[string]interface{}{
+			"art_style": req.ArtStyle,
+		})
+		
 		partial.Pages[i] = page
 		w.savePartialResult(task, partial)
 	}
@@ -283,8 +341,9 @@ func (w *TaskWorker) doGeneration(ctx context.Context, task *db.GenerationTask, 
 		textEn := page["textEn"].(string)
 
 		// 生成中文配音
+		audioCnPrompt := fmt.Sprintf("温柔朗读：%s", textCn)
 		audioCnReq := &ai.AudioRequest{
-			Text:  fmt.Sprintf("温柔朗读：%s", textCn),
+			Text:  audioCnPrompt,
 			Voice: "Kore",
 		}
 		audioCnResp, err := w.aiService.GenerateAudio(ctx, audioCnReq)
@@ -295,10 +354,16 @@ func (w *TaskWorker) doGeneration(ctx context.Context, task *db.GenerationTask, 
 			return fmt.Errorf("第 %d 页中文配音生成为空", i+1)
 		}
 		page["audioDataCn"] = fmt.Sprintf("data:%s;base64,%s", audioCnResp.MimeType, audioCnResp.AudioBase64)
+		
+		// 记录中文配音元数据
+		w.recordPageMetadata(page, "audio_cn", "gemini-2.5-flash-preview-tts", audioCnPrompt, nil, map[string]interface{}{
+			"voice_cn": "Kore",
+		})
 
 		// 生成英文配音
+		audioEnPrompt := fmt.Sprintf("Friendly reading: %s", textEn)
 		audioEnReq := &ai.AudioRequest{
-			Text:  fmt.Sprintf("Friendly reading: %s", textEn),
+			Text:  audioEnPrompt,
 			Voice: "Puck",
 		}
 		audioEnResp, err := w.aiService.GenerateAudio(ctx, audioEnReq)
@@ -309,6 +374,11 @@ func (w *TaskWorker) doGeneration(ctx context.Context, task *db.GenerationTask, 
 			return fmt.Errorf("第 %d 页英文配音生成为空", i+1)
 		}
 		page["audioDataEn"] = fmt.Sprintf("data:%s;base64,%s", audioEnResp.MimeType, audioEnResp.AudioBase64)
+		
+		// 记录英文配音元数据
+		w.recordPageMetadata(page, "audio_en", "gemini-2.5-flash-preview-tts", audioEnPrompt, nil, map[string]interface{}{
+			"voice_en": "Puck",
+		})
 
 		partial.Pages[i] = page
 		w.savePartialResult(task, partial)
@@ -367,11 +437,15 @@ func (w *TaskWorker) uploadContent(ctx context.Context, partial *PartialResult) 
 	for i, page := range partial.Pages {
 		pageNum := i + 1
 
-		// 1. 上传文本 JSON
+		// 1. 上传文本 JSON（包含元数据）
 		pageData := map[string]interface{}{
 			"textCn":      page["textCn"],
 			"textEn":      page["textEn"],
 			"imagePrompt": page["imagePrompt"],
+		}
+		// 包含生成元数据（如果存在）
+		if metadata, ok := page["metadata"].(map[string]interface{}); ok && metadata != nil {
+			pageData["metadata"] = metadata
 		}
 		pageJSON, err := json.Marshal(pageData)
 		if err != nil {
@@ -440,6 +514,258 @@ func (w *TaskWorker) savePartialResult(task *db.GenerationTask, partial *Partial
 	}
 	task.PartialResult = string(data)
 	w.database.Save(task)
+}
+
+// ================== 角色提取与参考图生成 ==================
+
+// extractCharacters 从故事中提取角色信息
+func (w *TaskWorker) extractCharacters(ctx context.Context, partial *PartialResult) ([]CharacterInfo, error) {
+	// 合并所有页面的文本用于角色提取
+	var storyText strings.Builder
+	for _, page := range partial.Pages {
+		if textCn, ok := page["textCn"].(string); ok {
+			storyText.WriteString(textCn)
+			storyText.WriteString("\n")
+		}
+	}
+
+	// 使用 AI 提取角色
+	prompt := fmt.Sprintf(`分析以下儿童绘本故事，提取主要角色信息（最多 3 个主要角色）。
+
+故事内容：
+%s
+
+请返回 JSON 格式：
+{
+  "characters": [
+    {
+      "name": "角色名称",
+      "description": "外貌、性格、特征的详细描述（用于生成角色参考图）"
+    }
+  ]
+}
+
+注意：
+1. 只提取故事中的主要角色（有名字或明确描述的）
+2. 描述要详细，包含外貌特征（颜色、形状、穿着等）
+3. 如果角色是动物，要描述动物类型和特征`, storyText.String())
+
+	textReq := &ai.TextRequest{
+		Prompt:       prompt,
+		ResponseJSON: true,
+	}
+
+	textResp, err := w.aiService.GenerateText(ctx, textReq)
+	if err != nil {
+		return nil, fmt.Errorf("AI 提取角色失败: %w", err)
+	}
+
+	// 解析角色信息
+	var result struct {
+		Characters []struct {
+			Name        string `json:"name"`
+			Description string `json:"description"`
+		} `json:"characters"`
+	}
+	if err := json.Unmarshal([]byte(textResp.Content), &result); err != nil {
+		return nil, fmt.Errorf("解析角色 JSON 失败: %w", err)
+	}
+
+	// 转换为 CharacterInfo
+	characters := make([]CharacterInfo, 0, len(result.Characters))
+	for _, c := range result.Characters {
+		if c.Name != "" && c.Description != "" {
+			characters = append(characters, CharacterInfo{
+				Name:        c.Name,
+				Description: c.Description,
+			})
+		}
+	}
+
+	log.Printf("📝 提取到 %d 个角色", len(characters))
+	return characters, nil
+}
+
+// generateCharacterImages 为角色生成参考图
+func (w *TaskWorker) generateCharacterImages(ctx context.Context, characters []CharacterInfo, artStyle string) error {
+	for i := range characters {
+		char := &characters[i]
+		log.Printf("🎨 正在为角色 '%s' 生成参考图...", char.Name)
+
+		// 生成角色参考图
+		req := &ai.CharacterImageRequest{
+			Name:        char.Name,
+			Description: char.Description,
+			ArtStyle:    artStyle,
+		}
+
+		resp, err := w.aiService.GenerateCharacterImage(ctx, req)
+		if err != nil {
+			log.Printf("警告: 生成角色 '%s' 参考图失败: %v", char.Name, err)
+			continue
+		}
+
+		// 保存到对象存储
+		if w.store != nil {
+			imageData, err := base64.StdEncoding.DecodeString(resp.ImageBase64)
+			if err == nil {
+				imageKey := fmt.Sprintf("characters/%s.png", uuid.New().String())
+				if err := w.store.PutObject(ctx, w.cfg.MinIOBucket, imageKey, imageData, resp.MimeType); err == nil {
+					char.ImageKey = imageKey
+					char.ImageURL = w.store.GetPublicURL(w.cfg.MinIOBucket, imageKey)
+					log.Printf("✅ 角色 '%s' 参考图已保存: %s", char.Name, imageKey)
+				}
+			}
+		}
+
+		// 如果没有保存到对象存储，使用 data URL
+		if char.ImageURL == "" {
+			char.ImageURL = fmt.Sprintf("data:%s;base64,%s", resp.MimeType, resp.ImageBase64)
+		}
+	}
+
+	return nil
+}
+
+// generatePageImage 生成单页插图（使用角色参考图）
+func (w *TaskWorker) generatePageImage(ctx context.Context, prompt string, characters []CharacterInfo, artStyle string) (*ai.ImageResponse, error) {
+	// 检查是否有角色参考图可用，且模型支持参考图模式
+	if len(characters) > 0 && w.aiService.SupportsReferenceMode() {
+		// 加载角色参考图
+		var refs []ai.ReferenceImage
+		for _, char := range characters {
+			if char.ImageKey != "" && w.store != nil {
+				imageData, err := w.store.GetObject(ctx, w.cfg.MinIOBucket, char.ImageKey)
+				if err == nil && len(imageData) > 0 {
+					refs = append(refs, ai.ReferenceImage{
+						Data:     imageData,
+						MimeType: "image/png",
+						Role:     char.Name,
+					})
+				}
+			}
+		}
+
+		// 如果成功加载了参考图，使用参考图模式
+		if len(refs) > 0 {
+			req := &ai.ImageRequestWithRef{
+				ImageRequest: ai.ImageRequest{
+					Prompt: prompt,
+					Style:  artStyle,
+				},
+				ReferenceImages: refs,
+			}
+			return w.aiService.GenerateImageWithRef(ctx, req)
+		}
+	}
+
+	// 降级：将角色描述嵌入提示词
+	enhancedPrompt := w.enhancePromptWithCharacters(prompt, characters)
+	req := &ai.ImageRequest{
+		Prompt: enhancedPrompt,
+		Style:  artStyle,
+	}
+	return w.aiService.GenerateImage(ctx, req)
+}
+
+// enhancePromptWithCharacters 将角色描述嵌入提示词（降级方案）
+func (w *TaskWorker) enhancePromptWithCharacters(prompt string, characters []CharacterInfo) string {
+	if len(characters) == 0 {
+		return prompt
+	}
+
+	var charDesc strings.Builder
+	charDesc.WriteString("Character descriptions for consistency:\n")
+	for _, char := range characters {
+		charDesc.WriteString(fmt.Sprintf("- %s: %s\n", char.Name, char.Description))
+	}
+	charDesc.WriteString("\nScene: ")
+	charDesc.WriteString(prompt)
+
+	return charDesc.String()
+}
+
+// loadHistoryCharacters 从数据库加载历史角色
+func (w *TaskWorker) loadHistoryCharacters(ctx context.Context, ids []uint) ([]CharacterInfo, error) {
+	var profiles []db.CharacterProfile
+	if err := w.database.Where("id IN ?", ids).Find(&profiles).Error; err != nil {
+		return nil, err
+	}
+
+	characters := make([]CharacterInfo, 0, len(profiles))
+	for _, p := range profiles {
+		characters = append(characters, CharacterInfo{
+			Name:        p.Name,
+			Description: p.Description,
+			ImageURL:    p.ImageURL,
+			ImageKey:    p.ImageKey,
+			ProfileID:   p.ID,
+		})
+	}
+
+	log.Printf("📚 加载了 %d 个历史角色", len(characters))
+	return characters, nil
+}
+
+// ================== 元数据记录 ==================
+
+// PageMetadata 页面生成元数据
+type PageMetadata struct {
+	TextModel     string                   `json:"text_model,omitempty"`
+	ImageModel    string                   `json:"image_model,omitempty"`
+	AudioModel    string                   `json:"audio_model,omitempty"`
+	StoryPrompt   string                   `json:"story_prompt,omitempty"`
+	ImagePrompt   string                   `json:"image_prompt,omitempty"`
+	AudioPromptCn string                   `json:"audio_prompt_cn,omitempty"`
+	AudioPromptEn string                   `json:"audio_prompt_en,omitempty"`
+	CharacterRefs []map[string]interface{} `json:"character_refs,omitempty"`
+	Config        map[string]interface{}   `json:"config,omitempty"`
+	GeneratedAt   string                   `json:"generated_at,omitempty"`
+}
+
+// recordPageMetadata 记录页面生成元数据
+func (w *TaskWorker) recordPageMetadata(page map[string]interface{}, step string, model string, prompt string, characters []CharacterInfo, config map[string]interface{}) {
+	// 获取或初始化 metadata
+	metadata, ok := page["metadata"].(map[string]interface{})
+	if !ok || metadata == nil {
+		metadata = make(map[string]interface{})
+	}
+
+	// 根据步骤记录不同信息
+	switch step {
+	case "story":
+		metadata["story_prompt"] = prompt
+		metadata["text_model"] = model
+	case "image":
+		metadata["image_prompt"] = prompt
+		metadata["image_model"] = model
+		// 记录使用的角色参考图
+		if len(characters) > 0 {
+			charRefs := make([]map[string]interface{}, 0, len(characters))
+			for _, c := range characters {
+				charRefs = append(charRefs, map[string]interface{}{
+					"character_id":   c.ProfileID,
+					"character_name": c.Name,
+					"image_url":      c.ImageURL,
+				})
+			}
+			metadata["character_refs"] = charRefs
+		}
+	case "audio_cn":
+		metadata["audio_prompt_cn"] = prompt
+		metadata["audio_model"] = model
+	case "audio_en":
+		metadata["audio_prompt_en"] = prompt
+		metadata["audio_model"] = model
+	}
+
+	// 记录配置和时间戳
+	if config != nil {
+		metadata["config"] = config
+	}
+	metadata["generated_at"] = time.Now().Format(time.RFC3339)
+
+	page["metadata"] = metadata
 }
 
 // failTask 标记任务失败

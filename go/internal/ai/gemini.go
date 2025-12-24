@@ -255,6 +255,176 @@ func (p *GeminiProvider) GenerateAudio(ctx context.Context, req *AudioRequest) (
 	return nil, NewProviderError(ProviderGemini, "NO_AUDIO", "未能生成语音")
 }
 
+// ================== 角色参考图相关方法 ==================
+
+// 支持参考图模式的模型列表
+var referenceImageModels = map[string]bool{
+	"gemini-2.0-flash-exp-image-generation": true,
+	"gemini-2.0-flash-preview-image-generation": true,
+}
+
+// SupportsReferenceMode 检查是否支持原生参考图模式
+func (p *GeminiProvider) SupportsReferenceMode() bool {
+	// 目前 Gemini 的图像生成模型都支持参考图模式
+	return true
+}
+
+// GenerateCharacterImage 生成角色参考图
+func (p *GeminiProvider) GenerateCharacterImage(ctx context.Context, req *CharacterImageRequest) (*CharacterImageResponse, error) {
+	if req.Model == "" {
+		req.Model = "gemini-2.0-flash-exp-image-generation"
+	}
+
+	// 构建角色参考图生成提示词
+	prompt := fmt.Sprintf(`Generate a character reference sheet for a children's book illustration.
+
+Character Name: %s
+Character Description: %s
+Art Style: %s children's book illustration style
+
+Requirements:
+1. Single character portrait, front-facing or 3/4 view
+2. Clear and detailed character design
+3. Friendly, expressive, and age-appropriate
+4. High quality, colorful, and vibrant
+5. Clean background (solid color or simple gradient)
+6. The character should be memorable and consistent for future illustrations
+
+Please generate a high-quality character reference image.`, req.Name, req.Description, req.ArtStyle)
+
+	// 构建请求体
+	payload := map[string]any{
+		"contents": []map[string]any{
+			{
+				"parts": []map[string]any{
+					{"text": prompt},
+				},
+			},
+		},
+		"generationConfig": map[string]any{
+			"responseModalities": []string{"TEXT", "IMAGE"},
+		},
+	}
+
+	// 发送请求
+	url := fmt.Sprintf("%s/models/%s:generateContent?key=%s", p.baseURL, req.Model, p.apiKey)
+	respBody, err := p.doRequest(ctx, url, payload)
+	if err != nil {
+		return nil, err
+	}
+
+	// 解析响应
+	var geminiResp geminiImageResponse
+	if err := json.Unmarshal(respBody, &geminiResp); err != nil {
+		return nil, NewProviderError(ProviderGemini, "PARSE_ERROR", fmt.Sprintf("解析响应失败: %v", err))
+	}
+
+	// 检查错误
+	if geminiResp.Error.Message != "" {
+		errorCode := geminiResp.Error.Status
+		if errorCode == "" {
+			errorCode = fmt.Sprintf("HTTP_%d", geminiResp.Error.Code)
+		}
+		return nil, NewProviderError(ProviderGemini, errorCode, geminiResp.Error.Message)
+	}
+
+	// 提取图像数据
+	for _, candidate := range geminiResp.Candidates {
+		for _, part := range candidate.Content.Parts {
+			if part.InlineData.MimeType != "" && part.InlineData.Data != "" {
+				return &CharacterImageResponse{
+					ImageBase64: part.InlineData.Data,
+					MimeType:    part.InlineData.MimeType,
+					Traits:      req.Description, // 使用输入的描述作为特征
+				}, nil
+			}
+		}
+	}
+
+	return nil, NewProviderError(ProviderGemini, "NO_IMAGE", "未能生成角色参考图")
+}
+
+// GenerateImageWithRef 使用参考图生成图像
+func (p *GeminiProvider) GenerateImageWithRef(ctx context.Context, req *ImageRequestWithRef) (*ImageResponse, error) {
+	if req.Model == "" {
+		req.Model = "gemini-2.0-flash-exp-image-generation"
+	}
+
+	// 构建完整的提示词
+	fullPrompt := req.Prompt
+	if req.Style != "" {
+		fullPrompt = fmt.Sprintf("%s. In a %s children's book illustration style. Colorful, high-quality, friendly, and expressive characters.", req.Prompt, req.Style)
+	}
+
+	// 添加参考图说明
+	if len(req.ReferenceImages) > 0 {
+		fullPrompt += "\n\nIMPORTANT: Use the provided reference images to maintain character consistency. The characters in the generated image should look exactly like the ones in the reference images."
+	}
+
+	// 构建 multipart 请求内容
+	parts := []map[string]any{
+		{"text": fullPrompt},
+	}
+
+	// 添加参考图到请求
+	for _, ref := range req.ReferenceImages {
+		parts = append(parts, map[string]any{
+			"inlineData": map[string]any{
+				"mimeType": ref.MimeType,
+				"data":     base64.StdEncoding.EncodeToString(ref.Data),
+			},
+		})
+	}
+
+	// 构建请求体
+	payload := map[string]any{
+		"contents": []map[string]any{
+			{
+				"parts": parts,
+			},
+		},
+		"generationConfig": map[string]any{
+			"responseModalities": []string{"TEXT", "IMAGE"},
+		},
+	}
+
+	// 发送请求
+	url := fmt.Sprintf("%s/models/%s:generateContent?key=%s", p.baseURL, req.Model, p.apiKey)
+	respBody, err := p.doRequest(ctx, url, payload)
+	if err != nil {
+		return nil, err
+	}
+
+	// 解析响应
+	var geminiResp geminiImageResponse
+	if err := json.Unmarshal(respBody, &geminiResp); err != nil {
+		return nil, NewProviderError(ProviderGemini, "PARSE_ERROR", fmt.Sprintf("解析响应失败: %v", err))
+	}
+
+	// 检查错误
+	if geminiResp.Error.Message != "" {
+		errorCode := geminiResp.Error.Status
+		if errorCode == "" {
+			errorCode = fmt.Sprintf("HTTP_%d", geminiResp.Error.Code)
+		}
+		return nil, NewProviderError(ProviderGemini, errorCode, geminiResp.Error.Message)
+	}
+
+	// 提取图像数据
+	for _, candidate := range geminiResp.Candidates {
+		for _, part := range candidate.Content.Parts {
+			if part.InlineData.MimeType != "" && part.InlineData.Data != "" {
+				return &ImageResponse{
+					ImageBase64: part.InlineData.Data,
+					MimeType:    part.InlineData.MimeType,
+				}, nil
+			}
+		}
+	}
+
+	return nil, NewProviderError(ProviderGemini, "NO_IMAGE", "未能生成图像")
+}
+
 // ================== 绘本故事生成（高级功能） ==================
 
 // GenerateStory 生成完整的绘本故事
