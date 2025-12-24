@@ -61,6 +61,8 @@ help: ## 显示帮助信息
 	@echo "  front            - 构建 book 前端"
 	@echo "  admin-dev        - 启动 admin 前端开发服务器"
 	@echo "  admin            - 构建 admin 前端"
+	@echo "  h5-dev           - 启动 H5 前端开发服务器"
+	@echo "  h5               - 构建 H5 前端"
 	@echo ""
 	@echo "后端相关:"
 	@echo "  go-dev           - 运行 Go 后端（开发模式）"
@@ -134,6 +136,18 @@ admin:
 	@echo "==> 构建 admin 前端..."
 	yarn workspace admin build
 	@echo "==> admin 前端构建产物已输出到 admin/dist/"
+
+# ========= 前端 h5 相关 =========
+.PHONY: h5-dev
+h5-dev:
+	@echo "==> 启动 H5 前端开发服务器..."
+	cd h5 && yarn dev
+
+.PHONY: h5
+h5:
+	@echo "==> 构建 H5 前端..."
+	yarn workspace h5 build
+	@echo "==> H5 前端构建产物已输出到 h5/dist/"
 
 # ========= Go 后端相关 =========
 .PHONY: go

@@ -24,7 +24,7 @@ echo "📍 本机局域网 IP: $LOCAL_IP"
 echo ""
 echo "准备启动以下服务："
 echo "  - Go 后端: http://$LOCAL_IP:13000"
-echo "  - Book 前端: http://$LOCAL_IP:13001"
+echo "  - H5 前端: http://$LOCAL_IP:13001"
 echo "  - Admin 后台: http://$LOCAL_IP:13002"
 echo ""
 echo "=========================================="
@@ -79,12 +79,12 @@ cd ..
 # 等待后端启动
 sleep 3
 
-# 启动 Book 前端（后台运行）
-echo "启动 Book 前端..."
-cd book
-yarn dev > ../debug/log/book-frontend.log 2>&1 &
-BOOK_PID=$!
-echo "✅ Book 前端已启动 (PID: $BOOK_PID)"
+# 启动 H5 前端（后台运行）
+echo "启动 H5 前端..."
+cd h5
+yarn dev > ../debug/log/h5-frontend.log 2>&1 &
+H5_PID=$!
+echo "✅ H5 前端已启动 (PID: $H5_PID)"
 cd ..
 
 # 启动 Admin 后台（后台运行）
@@ -98,7 +98,7 @@ cd ..
 # 保存 PID 到文件
 mkdir -p debug/log
 echo "$GO_PID" > debug/log/go-backend.pid
-echo "$BOOK_PID" > debug/log/book-frontend.pid
+echo "$H5_PID" > debug/log/h5-frontend.pid
 echo "$ADMIN_PID" > debug/log/admin-frontend.pid
 
 echo ""
@@ -108,17 +108,17 @@ echo "=========================================="
 echo ""
 echo "🌐 本机访问："
 echo "  - Go 后端:     http://localhost:13000"
-echo "  - Book 前端:   http://localhost:13001"
+echo "  - H5 前端:     http://localhost:13001"
 echo "  - Admin 后台:  http://localhost:13002"
 echo ""
 echo "📱 局域网访问（手机/其他设备）："
 echo "  - Go 后端:     http://$LOCAL_IP:13000"
-echo "  - Book 前端:   http://$LOCAL_IP:13001"
+echo "  - H5 前端:     http://$LOCAL_IP:13001"
 echo "  - Admin 后台:  http://$LOCAL_IP:13002"
 echo ""
 echo "📋 日志文件："
 echo "  - Go 后端:     debug/log/go-backend.log"
-echo "  - Book 前端:   debug/log/book-frontend.log"
+echo "  - H5 前端:     debug/log/h5-frontend.log"
 echo "  - Admin 后台:  debug/log/admin-frontend.log"
 echo ""
 echo "🛑 停止服务: ./scripts/stop-all.sh"

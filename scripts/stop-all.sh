@@ -17,13 +17,13 @@ if [ -f debug/log/go-backend.pid ]; then
   rm debug/log/go-backend.pid
 fi
 
-if [ -f debug/log/book-frontend.pid ]; then
-  BOOK_PID=$(cat debug/log/book-frontend.pid)
-  if ps -p "$BOOK_PID" > /dev/null 2>&1; then
-    echo "停止 Book 前端 (PID: $BOOK_PID)..."
-    kill "$BOOK_PID" 2>/dev/null || true
+if [ -f debug/log/h5-frontend.pid ]; then
+  H5_PID=$(cat debug/log/h5-frontend.pid)
+  if ps -p "$H5_PID" > /dev/null 2>&1; then
+    echo "停止 H5 前端 (PID: $H5_PID)..."
+    kill "$H5_PID" 2>/dev/null || true
   fi
-  rm debug/log/book-frontend.pid
+  rm debug/log/h5-frontend.pid
 fi
 
 if [ -f debug/log/admin-frontend.pid ]; then

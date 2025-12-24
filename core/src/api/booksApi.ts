@@ -40,3 +40,29 @@ export async function regeneratePageContent(
   );
 }
 
+/**
+ * 检查修复绘本响应
+ */
+export interface CheckAndFixBookResponse {
+  book_id: number;
+  fixed_items: string[];
+  errors: string[];
+  success: boolean;
+}
+
+/**
+ * 检查并修复绘本缺失的组件
+ * - 检查并生成梗概（description）
+ * - 检查并生成封面（cover_url）
+ * - 检查并修复每一页的图片和音频
+ */
+export async function checkAndFixBook(
+  client: ApiClient,
+  bookId: number
+): Promise<CheckAndFixBookResponse> {
+  return client.post<CheckAndFixBookResponse>(
+    `/api/admin/books/${bookId}/check-fix`,
+    {}
+  );
+}
+

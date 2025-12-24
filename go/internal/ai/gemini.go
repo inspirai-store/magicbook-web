@@ -436,7 +436,9 @@ func (p *GeminiProvider) GenerateStory(ctx context.Context, req *StoryRequest) (
 	jsonSchema := map[string]any{
 		"type": "object",
 		"properties": map[string]any{
-			"title": map[string]any{"type": "string"},
+			"title":       map[string]any{"type": "string"},
+			"summary":     map[string]any{"type": "string"},
+			"coverPrompt": map[string]any{"type": "string"},
 			"pages": map[string]any{
 				"type": "array",
 				"items": map[string]any{
@@ -450,7 +452,7 @@ func (p *GeminiProvider) GenerateStory(ctx context.Context, req *StoryRequest) (
 				},
 			},
 		},
-		"required": []string{"title", "pages"},
+		"required": []string{"title", "summary", "coverPrompt", "pages"},
 	}
 
 	// 调用文本生成
@@ -796,10 +798,13 @@ func buildStoryPrompt(req *StoryRequest) string {
 5. 角色形象鲜明可爱，场景描写生动
 
 【输出要求】
-为每一页提供：
-1. textCn: 中文故事内容（2-3 句）
-2. textEn: 对应的英文翻译（简单易懂）
-3. imagePrompt: 该页插图的详细英文描述（用于 AI 绘画，包含角色动作、表情、场景细节）
+1. title: 故事标题（简短有趣）
+2. summary: 故事梗概（2-3 句话，适合 H5 展示和搜索）
+3. coverPrompt: 封面图生成提示词（英文，详细描述封面场景、主角形象、画风）
+4. pages: 为每一页提供：
+   - textCn: 中文故事内容（2-3 句）
+   - textEn: 对应的英文翻译（简单易懂）
+   - imagePrompt: 该页插图的详细英文描述（用于 AI 绘画，包含角色动作、表情、场景细节）
 
 请按指定的 JSON 格式输出。`
 

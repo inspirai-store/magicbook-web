@@ -175,8 +175,10 @@ type StoryPage struct {
 
 // StoryResponse 故事生成响应
 type StoryResponse struct {
-	Title string      `json:"title"` // 故事标题
-	Pages []StoryPage `json:"pages"` // 故事页面列表
+	Title       string      `json:"title"`        // 故事标题
+	Summary     string      `json:"summary"`      // 故事梗概（简短描述）
+	CoverPrompt string      `json:"coverPrompt"`  // 封面图生成提示词
+	Pages       []StoryPage `json:"pages"`        // 故事页面列表
 }
 
 // ================== 错误类型 ==================

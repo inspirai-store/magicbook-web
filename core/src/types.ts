@@ -104,6 +104,7 @@ export interface Book {
   page_count?: number;      // 页数
   // 生成配置（可选，用于记录生成时的设置）
   age?: string;
+  rating?: number;          // 评分（0-5 星）
 }
 
 /**
@@ -323,5 +324,38 @@ export interface SuggestedCharacter {
  */
 export interface SuggestCharactersResponse {
   characters: SuggestedCharacter[];
+}
+
+// ================== 反馈系统相关类型 ==================
+
+/**
+ * FeedbackRecord 反馈记录
+ */
+export interface FeedbackRecord {
+  id: number;
+  book_id: number;
+  user_id: number;
+  is_liked: boolean;
+  tags: string[];           // 反馈标签（如：["有趣", "图很美"]）
+  created_at: string;
+}
+
+/**
+ * 提交反馈请求参数
+ */
+export interface FeedbackParams {
+  book_id: number;
+  is_liked: boolean;
+  tags: string[];
+}
+
+/**
+ * 反馈历史响应
+ */
+export interface FeedbackListResponse {
+  feedbacks: FeedbackRecord[];
+  total: number;
+  page?: number;
+  page_size?: number;
 }
 

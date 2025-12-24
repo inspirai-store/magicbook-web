@@ -5,12 +5,15 @@
   "workspaces": [
     "book",
     "admin",
-    "core"
+    "core",
+    "h5"
   ],
   "scripts": {
     "dev:book": "yarn workspace book dev",
     "dev:admin": "yarn workspace admin dev",
+    "dev:h5": "yarn workspace h5 dev",
     "build:book": "yarn workspace book build",
-    "build:admin": "yarn workspace admin build"
+    "build:admin": "yarn workspace admin build",
+    "build:h5": "yarn workspace h5 build"
   }
 }

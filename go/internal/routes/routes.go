@@ -35,6 +35,7 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config) {
 			adminBooks.POST("/:id/objects/presign", handlers.ObjectPresign(cfg))
 			adminBooks.POST("/:id/publish", handlers.PublishBook)
 			adminBooks.POST("/:id/pages/:pageNum/regenerate", handlers.RegeneratePageContent(cfg)) // 单页重新生成
+			adminBooks.POST("/:id/check-fix", handlers.CheckAndFixBook(cfg))                       // 检查并修复缺失组件
 		}
 
 		// GenAI 代理路由（需要管理员 JWT）

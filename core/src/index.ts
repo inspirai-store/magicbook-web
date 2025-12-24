@@ -3,6 +3,7 @@ export * from "./api/client";
 export * from "./api/cAuthApi";
 export * from "./api/cBooksApi";
 export * from "./api/favoritesApi";
+export * from "./api/feedbackApi";
 export * from "./api/tasksApi";
 export * from "./api/charactersApi";
 export * from "./api/booksApi";

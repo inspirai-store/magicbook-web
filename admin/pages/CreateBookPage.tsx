@@ -14,6 +14,7 @@ import {
   fetchPagesFromSlots,
   createTask,
   CreateTaskRequest,
+  checkAndFixBook,
   StoryType, 
   EmotionTone, 
   EduTheme, 
@@ -40,7 +41,8 @@ import {
   Save,
   FileText,
   Image as ImageIcon,
-  Volume2
+  Volume2,
+  Wrench
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { clsx, type ClassValue } from 'clsx';
@@ -142,6 +144,8 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onTaskCreated
   const [mode, setMode] = useState<CreateMode>(isEditing ? 'manual' : 'genai');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [checkingFix, setCheckingFix] = useState(false);
+  const [fixResult, setFixResult] = useState<{ fixed_items: string[], errors: string[] } | null>(null);
 
   // 页面状态：editing（编辑表单）| generating_*（生成中）| previewing（预览生成结果）
   const [pageState, setPageState] = useState<PageState>('editing');
@@ -490,6 +494,48 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onTaskCreated
     }
   };
 
+  // 检查并修复绘本
+  const handleCheckAndFix = async () => {
+    if (!editingBook?.id) return;
+    
+    setCheckingFix(true);
+    setError('');
+    setFixResult(null);
+    
+    try {
+      const result = await checkAndFixBook(adminApi, editingBook.id);
+      setFixResult({
+        fixed_items: result.fixed_items,
+        errors: result.errors
+      });
+      
+      if (result.success) {
+        // 刷新页面以显示修复后的内容
+        if (editingBook?.id && editingBook?.content_key) {
+          const loadContent = async () => {
+            try {
+              const resp = await adminApi.get<{ page_count: number; pages: PageSlot[] }>(
+                `/api/admin/books/${editingBook.id}/content`
+              );
+              if (resp.pages && resp.pages.length > 0) {
+                const loadedPages = await fetchPagesFromSlots(resp.pages);
+                setPages(loadedPages);
+              }
+            } catch (err) {
+              console.error('重新加载内容失败:', err);
+            }
+          };
+          await loadContent();
+        }
+      }
+    } catch (err: any) {
+      console.error('检查修复失败:', err);
+      setError(err.message || '检查修复失败');
+    } finally {
+      setCheckingFix(false);
+    }
+  };
+
   return (
     <div className="space-y-3 md:space-y-4 flex flex-col min-h-0 pb-4">
       {/* 顶部标题栏 */}
@@ -769,23 +815,47 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onTaskCreated
               
               {/* 手动模式按钮 */}
               {mode === 'manual' && pageState === 'editing' && (
-                <button
-                  onClick={handleSave}
-                  disabled={loading}
-                  className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-black text-white bg-primary border border-primary/10 active:scale-95 disabled:opacity-50 text-[11px] uppercase tracking-wider transition-all"
-                >
-                  {loading ? (
-                    <div className="flex items-center gap-1.5">
-                      <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      <span>处理中</span>
-                    </div>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>{isEditing ? '保存修改' : '创建绘本'}</span>
-                    </>
+                <>
+                  <button
+                    onClick={handleSave}
+                    disabled={loading}
+                    className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-black text-white bg-primary border border-primary/10 active:scale-95 disabled:opacity-50 text-[11px] uppercase tracking-wider transition-all"
+                  >
+                    {loading ? (
+                      <div className="flex items-center gap-1.5">
+                        <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        <span>处理中</span>
+                      </div>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>{isEditing ? '保存修改' : '创建绘本'}</span>
+                      </>
+                    )}
+                  </button>
+                  
+                  {/* 检查修复按钮（仅编辑模式显示） */}
+                  {isEditing && (
+                    <button
+                      onClick={handleCheckAndFix}
+                      disabled={checkingFix || loading}
+                      className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-black text-slate-700 bg-amber-50 border border-amber-200 hover:bg-amber-100 active:scale-95 disabled:opacity-50 text-[11px] uppercase tracking-wider transition-all"
+                      title="检查并自动修复缺失的封面、梗概、图片和音频"
+                    >
+                      {checkingFix ? (
+                        <div className="flex items-center gap-1.5">
+                          <div className="w-3 h-3 border-2 border-amber-400/30 border-t-amber-600 rounded-full animate-spin" />
+                          <span>检查中</span>
+                        </div>
+                      ) : (
+                        <>
+                          <Wrench className="w-3.5 h-3.5" />
+                          <span>检查修复</span>
+                        </>
+                      )}
+                    </button>
                   )}
-                </button>
+                </>
               )}
             </div>
             
@@ -798,6 +868,42 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onTaskCreated
               >
                 或 即时生成（等待完成后预览）
               </button>
+            )}
+
+            {/* 检查修复结果提示 */}
+            {fixResult && (
+              <motion.div 
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="mt-2 p-3 rounded-lg border bg-white"
+              >
+                {fixResult.fixed_items.length > 0 && (
+                  <div className="mb-2">
+                    <div className="flex items-center gap-1.5 text-emerald-600 mb-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span className="text-[10px] font-black uppercase">已修复</span>
+                    </div>
+                    <div className="text-[10px] text-slate-600 space-y-0.5">
+                      {fixResult.fixed_items.map((item, idx) => (
+                        <div key={idx}>• {item}</div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {fixResult.errors.length > 0 && (
+                  <div>
+                    <div className="flex items-center gap-1.5 text-amber-600 mb-1">
+                      <AlertCircle className="w-3.5 h-3.5" />
+                      <span className="text-[10px] font-black uppercase">遇到问题</span>
+                    </div>
+                    <div className="text-[10px] text-slate-600 space-y-0.5">
+                      {fixResult.errors.map((err, idx) => (
+                        <div key={idx}>• {err}</div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </motion.div>
             )}
           </div>
         </div>

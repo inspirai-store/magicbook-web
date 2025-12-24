@@ -156,10 +156,12 @@ func handleBookGeneration(c *gin.Context, raw []byte) {
 	// 返回生成结果
 	c.JSON(http.StatusOK, gin.H{
 		"book": gin.H{
-			"title":     story.Title,
-			"theme":     form.Theme,
-			"art_style": form.ArtStyle,
-			"pages":     story.Pages,
+			"title":        story.Title,
+			"summary":      story.Summary,
+			"coverPrompt":  story.CoverPrompt,
+			"theme":        form.Theme,
+			"art_style":    form.ArtStyle,
+			"pages":        story.Pages,
 		},
 	})
 }

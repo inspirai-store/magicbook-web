@@ -615,3 +615,324 @@ func RegeneratePageContent(cfg *config.Config) gin.HandlerFunc {
 	}
 }
 
+// CheckAndFixBook 检查并修复绘本缺失的组件
+// POST /api/admin/books/:id/check-fix
+func CheckAndFixBook(cfg *config.Config) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		bookID := c.Param("id")
+
+		// 查询书籍记录
+		var book db.Book
+		if err := db.DB.First(&book, bookID).Error; err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "书籍不存在"})
+			return
+		}
+
+		// 检查对象存储是否初始化
+		if objectStore == nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "对象存储未初始化"})
+			return
+		}
+
+		// 获取 AI 服务
+		aiSvc := ai.GetService()
+		if aiSvc == nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "AI 服务未初始化"})
+			return
+		}
+
+		ctx := c.Request.Context()
+		fixedItems := []string{}
+		errors := []string{}
+
+		// 1. 检查并生成梗概（Description）
+		if book.Description == "" && book.PageCount > 0 && book.ContentKey != "" {
+			// 从前几页文本生成梗概
+			summary, err := generateSummaryFromPages(ctx, cfg, &book, objectStore, aiSvc)
+			if err != nil {
+				errors = append(errors, fmt.Sprintf("生成梗概失败: %v", err))
+			} else {
+				book.Description = summary
+				fixedItems = append(fixedItems, "description")
+			}
+		}
+
+		// 2. 检查并生成封面（CoverURL）
+		if book.CoverURL == "" && book.ContentKey != "" {
+			coverURL, err := generateCoverImage(ctx, cfg, &book, objectStore, aiSvc)
+			if err != nil {
+				errors = append(errors, fmt.Sprintf("生成封面失败: %v", err))
+			} else {
+				book.CoverURL = coverURL
+				fixedItems = append(fixedItems, "cover")
+			}
+		}
+
+		// 3. 检查并修复每一页的组件
+		if book.PageCount > 0 && book.ContentKey != "" {
+			pageErrors := fixPageComponents(ctx, cfg, &book, objectStore, aiSvc, &fixedItems)
+			errors = append(errors, pageErrors...)
+		}
+
+		// 4. 更新数据库
+		if len(fixedItems) > 0 {
+			updates := map[string]interface{}{}
+			if book.Description != "" {
+				updates["description"] = book.Description
+			}
+			if book.CoverURL != "" {
+				updates["cover_url"] = book.CoverURL
+			}
+			if len(updates) > 0 {
+				if err := db.DB.Model(&book).Updates(updates).Error; err != nil {
+					errors = append(errors, fmt.Sprintf("更新数据库失败: %v", err))
+				}
+			}
+		}
+
+		c.JSON(http.StatusOK, gin.H{
+			"book_id":     book.ID,
+			"fixed_items": fixedItems,
+			"errors":      errors,
+			"success":     len(errors) == 0,
+		})
+	}
+}
+
+// generateSummaryFromPages 从页面文本生成故事梗概
+func generateSummaryFromPages(ctx context.Context, cfg *config.Config, book *db.Book, store storage.ObjectStore, aiSvc *ai.Service) (string, error) {
+	// 读取前 3 页的文本
+	var pageTexts []string
+	store2, ok := store.(interface {
+		GetObject(ctx context.Context, bucket, objectKey string) ([]byte, error)
+	})
+	if !ok {
+		return "", fmt.Errorf("对象存储不支持读取操作")
+	}
+
+	maxPages := 3
+	if book.PageCount < maxPages {
+		maxPages = book.PageCount
+	}
+
+	for i := 1; i <= maxPages; i++ {
+		pageKey := fmt.Sprintf("%spage-%d.json", book.ContentKey, i)
+		pageData, err := store2.GetObject(ctx, cfg.MinIOBucket, pageKey)
+		if err != nil {
+			continue // 跳过读取失败的页面
+		}
+
+		var pageJSON map[string]interface{}
+		if err := json.Unmarshal(pageData, &pageJSON); err != nil {
+			continue
+		}
+
+		if textCn, ok := pageJSON["textCn"].(string); ok && textCn != "" {
+			pageTexts = append(pageTexts, textCn)
+		}
+	}
+
+	if len(pageTexts) == 0 {
+		return "", fmt.Errorf("无法读取页面文本")
+	}
+
+	// 使用 AI 生成梗概
+	prompt := fmt.Sprintf("请为以下儿童绘本内容生成一个 2-3 句话的简短梗概，适合在 H5 页面展示：\n\n%s", strings.Join(pageTexts, "\n\n"))
+	textResp, err := aiSvc.GenerateText(ctx, &ai.TextRequest{
+		Prompt:      prompt,
+		MaxTokens:   200,
+		Temperature: 0.7,
+	})
+	if err != nil {
+		return "", err
+	}
+
+	return strings.TrimSpace(textResp.Content), nil
+}
+
+// generateCoverImage 生成封面图
+func generateCoverImage(ctx context.Context, cfg *config.Config, book *db.Book, store storage.ObjectStore, aiSvc *ai.Service) (string, error) {
+	// 读取第一页的 imagePrompt 作为封面参考
+	store2, ok := store.(interface {
+		GetObject(ctx context.Context, bucket, objectKey string) ([]byte, error)
+	})
+	if !ok {
+		return "", fmt.Errorf("对象存储不支持读取操作")
+	}
+
+	pageKey := fmt.Sprintf("%spage-1.json", book.ContentKey)
+	pageData, err := store2.GetObject(ctx, cfg.MinIOBucket, pageKey)
+	if err != nil {
+		return "", fmt.Errorf("读取第一页失败: %w", err)
+	}
+
+	var pageJSON map[string]interface{}
+	if err := json.Unmarshal(pageData, &pageJSON); err != nil {
+		return "", fmt.Errorf("解析第一页 JSON 失败: %w", err)
+	}
+
+	// 构建封面生成提示词
+	coverPrompt := fmt.Sprintf("Book cover for children's story titled '%s'. ", book.Title)
+	if imagePrompt, ok := pageJSON["imagePrompt"].(string); ok && imagePrompt != "" {
+		coverPrompt += fmt.Sprintf("Based on: %s. ", imagePrompt)
+	}
+	coverPrompt += "Include the story title in artistic text. Colorful, attractive, and suitable for children."
+
+	// 生成封面图
+	imageResp, err := aiSvc.GenerateImage(ctx, &ai.ImageRequest{
+		Prompt: coverPrompt,
+		Style:  book.ArtStyle,
+	})
+	if err != nil {
+		return "", fmt.Errorf("生成封面图失败: %w", err)
+	}
+
+	// 保存封面图到对象存储
+	imageData, err := base64.StdEncoding.DecodeString(imageResp.ImageBase64)
+	if err != nil {
+		return "", fmt.Errorf("解码封面图失败: %w", err)
+	}
+
+	ext := getFileExtension(imageResp.MimeType)
+	coverKey := fmt.Sprintf("%scover.%s", book.ContentKey, ext)
+	if err := store.PutObject(ctx, cfg.MinIOBucket, coverKey, imageData, imageResp.MimeType); err != nil {
+		return "", fmt.Errorf("保存封面图失败: %w", err)
+	}
+
+	return store.GetPublicURL(cfg.MinIOBucket, coverKey), nil
+}
+
+// fixPageComponents 检查并修复每一页的组件
+func fixPageComponents(ctx context.Context, cfg *config.Config, book *db.Book, store storage.ObjectStore, aiSvc *ai.Service, fixedItems *[]string) []string {
+	errors := []string{}
+
+	store2, ok := store.(interface {
+		GetObject(ctx context.Context, bucket, objectKey string) ([]byte, error)
+		ObjectExists(ctx context.Context, bucket, objectKey string) (bool, error)
+	})
+	if !ok {
+		errors = append(errors, "对象存储不支持必要的操作")
+		return errors
+	}
+
+	imageExtensions := []string{"png", "jpg", "jpeg", "webp"}
+	audioExtensions := []string{"mp3", "pcm", "wav"}
+
+	for i := 1; i <= book.PageCount; i++ {
+		// 读取页面 JSON
+		pageKey := fmt.Sprintf("%spage-%d.json", book.ContentKey, i)
+		pageData, err := store2.GetObject(ctx, cfg.MinIOBucket, pageKey)
+		if err != nil {
+			errors = append(errors, fmt.Sprintf("第 %d 页：无法读取 JSON (源数据缺失)", i))
+			continue
+		}
+
+		var pageJSON map[string]interface{}
+		if err := json.Unmarshal(pageData, &pageJSON); err != nil {
+			errors = append(errors, fmt.Sprintf("第 %d 页：JSON 解析失败", i))
+			continue
+		}
+
+		// 检查图片
+		imageExists := false
+		for _, ext := range imageExtensions {
+			imageKey := fmt.Sprintf("%spage-%d-image.%s", book.ContentKey, i, ext)
+			exists, _ := store2.ObjectExists(ctx, cfg.MinIOBucket, imageKey)
+			if exists {
+				imageExists = true
+				break
+			}
+		}
+
+		if !imageExists {
+			// 生成图片
+			if imagePrompt, ok := pageJSON["imagePrompt"].(string); ok && imagePrompt != "" {
+				imageResp, err := aiSvc.GenerateImage(ctx, &ai.ImageRequest{
+					Prompt: imagePrompt,
+					Style:  book.ArtStyle,
+				})
+				if err == nil {
+					imageData, _ := base64.StdEncoding.DecodeString(imageResp.ImageBase64)
+					ext := getFileExtension(imageResp.MimeType)
+					imageKey := fmt.Sprintf("%spage-%d-image.%s", book.ContentKey, i, ext)
+					if err := store.PutObject(ctx, cfg.MinIOBucket, imageKey, imageData, imageResp.MimeType); err == nil {
+						*fixedItems = append(*fixedItems, fmt.Sprintf("page_%d_image", i))
+					} else {
+						errors = append(errors, fmt.Sprintf("第 %d 页：保存图片失败", i))
+					}
+				} else {
+					errors = append(errors, fmt.Sprintf("第 %d 页：生成图片失败", i))
+				}
+			}
+		}
+
+		// 检查中文音频
+		audioCnExists := false
+		for _, ext := range audioExtensions {
+			audioKey := fmt.Sprintf("%spage-%d-audio-cn.%s", book.ContentKey, i, ext)
+			exists, _ := store2.ObjectExists(ctx, cfg.MinIOBucket, audioKey)
+			if exists {
+				audioCnExists = true
+				break
+			}
+		}
+
+		if !audioCnExists {
+			// 生成中文音频
+			if textCn, ok := pageJSON["textCn"].(string); ok && textCn != "" {
+				audioResp, err := aiSvc.GenerateAudio(ctx, &ai.AudioRequest{
+					Text:  textCn,
+					Voice: "Kore",
+				})
+				if err == nil {
+					audioData, _ := base64.StdEncoding.DecodeString(audioResp.AudioBase64)
+					ext := getFileExtension(audioResp.MimeType)
+					audioKey := fmt.Sprintf("%spage-%d-audio-cn.%s", book.ContentKey, i, ext)
+					if err := store.PutObject(ctx, cfg.MinIOBucket, audioKey, audioData, audioResp.MimeType); err == nil {
+						*fixedItems = append(*fixedItems, fmt.Sprintf("page_%d_audio_cn", i))
+					} else {
+						errors = append(errors, fmt.Sprintf("第 %d 页：保存中文音频失败", i))
+					}
+				} else {
+					errors = append(errors, fmt.Sprintf("第 %d 页：生成中文音频失败", i))
+				}
+			}
+		}
+
+		// 检查英文音频
+		audioEnExists := false
+		for _, ext := range audioExtensions {
+			audioKey := fmt.Sprintf("%spage-%d-audio-en.%s", book.ContentKey, i, ext)
+			exists, _ := store2.ObjectExists(ctx, cfg.MinIOBucket, audioKey)
+			if exists {
+				audioEnExists = true
+				break
+			}
+		}
+
+		if !audioEnExists {
+			// 生成英文音频
+			if textEn, ok := pageJSON["textEn"].(string); ok && textEn != "" {
+				audioResp, err := aiSvc.GenerateAudio(ctx, &ai.AudioRequest{
+					Text:  textEn,
+					Voice: "Puck",
+				})
+				if err == nil {
+					audioData, _ := base64.StdEncoding.DecodeString(audioResp.AudioBase64)
+					ext := getFileExtension(audioResp.MimeType)
+					audioKey := fmt.Sprintf("%spage-%d-audio-en.%s", book.ContentKey, i, ext)
+					if err := store.PutObject(ctx, cfg.MinIOBucket, audioKey, audioData, audioResp.MimeType); err == nil {
+						*fixedItems = append(*fixedItems, fmt.Sprintf("page_%d_audio_en", i))
+					} else {
+						errors = append(errors, fmt.Sprintf("第 %d 页：保存英文音频失败", i))
+					}
+				} else {
+					errors = append(errors, fmt.Sprintf("第 %d 页：生成英文音频失败", i))
+				}
+			}
+		}
+	}
+
+	return errors
+}
+
