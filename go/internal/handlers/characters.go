@@ -18,17 +18,18 @@ import (
 
 // CharacterResponse 角色响应
 type CharacterResponse struct {
-	ID          uint   `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	ImageURL    string `json:"image_url"`
-	Traits      string `json:"traits"`
-	ArtStyle    string `json:"art_style"`
-	CreatorID   uint   `json:"creator_id"`
-	BookID      *uint  `json:"book_id,omitempty"`
-	IsPublic    bool   `json:"is_public"`
-	CreatedAt   string `json:"created_at"`
-	UpdatedAt   string `json:"updated_at"`
+	ID          uint          `json:"id"`
+	Name        string        `json:"name"`
+	Description string        `json:"description"`
+	ImageURL    string        `json:"image_url"`
+	Traits      string        `json:"traits"`
+	ArtStyle    string        `json:"art_style"`
+	Tags        []db.Tag      `json:"tags,omitempty"`
+	CreatorID   uint          `json:"creator_id"`
+	BookID      *uint         `json:"book_id,omitempty"`
+	IsPublic    bool          `json:"is_public"`
+	CreatedAt   string        `json:"created_at"`
+	UpdatedAt   string        `json:"updated_at"`
 }
 
 // CreateCharacterRequest 创建角色请求
@@ -39,6 +40,7 @@ type CreateCharacterRequest struct {
 	ImageKey    string `json:"image_key"`
 	Traits      string `json:"traits"`
 	ArtStyle    string `json:"art_style"`
+	TagIDs      []uint `json:"tag_ids"`
 	BookID      *uint  `json:"book_id"`
 	IsPublic    bool   `json:"is_public"`
 }
@@ -51,6 +53,7 @@ type UpdateCharacterRequest struct {
 	ImageKey    *string `json:"image_key"`
 	Traits      *string `json:"traits"`
 	ArtStyle    *string `json:"art_style"`
+	TagIDs      *[]uint `json:"tag_ids"`
 	IsPublic    *bool   `json:"is_public"`
 }
 
@@ -63,6 +66,7 @@ func characterToResponse(char *db.CharacterProfile) CharacterResponse {
 		ImageURL:    char.ImageURL,
 		Traits:      char.Traits,
 		ArtStyle:    char.ArtStyle,
+		Tags:        char.Tags,
 		CreatorID:   char.CreatorID,
 		BookID:      char.BookID,
 		IsPublic:    char.IsPublic,
@@ -97,12 +101,21 @@ func ListCharacters(c *gin.Context) {
 	offset := (page - 1) * pageSize
 
 	// 构建查询：当前用户创建的 + 公开的
-	query := db.DB.Model(&db.CharacterProfile{})
+	query := db.DB.Model(&db.CharacterProfile{}).Preload("Tags")
 	if includePublic {
 		query = query.Where("creator_id = ? OR is_public = ?", creatorID, true)
 	} else {
 		query = query.Where("creator_id = ?", creatorID)
 	}
+
+	// 按标签过滤（画风匹配）
+	tagIDStr := c.Query("tag_id")
+	if tagIDStr != "" {
+		tagID, _ := strconv.Atoi(tagIDStr)
+		query = query.Joins("JOIN character_tags ON character_tags.character_profile_id = character_profiles.id").
+			Where("character_tags.tag_id = ?", tagID)
+	}
+
 	if artStyle != "" {
 		query = query.Where("art_style = ?", artStyle)
 	}
@@ -161,6 +174,13 @@ func CreateCharacter(c *gin.Context) {
 		IsPublic:    req.IsPublic,
 	}
 
+	// 处理标签
+	if len(req.TagIDs) > 0 {
+		var tags []db.Tag
+		db.DB.Where("id IN ?", req.TagIDs).Find(&tags)
+		character.Tags = tags
+	}
+
 	if err := db.DB.Create(&character).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "创建角色失败"})
 		return
@@ -183,7 +203,7 @@ func GetCharacter(c *gin.Context) {
 
 	var character db.CharacterProfile
 	// 可以访问自己创建的或公开的角色
-	if err := db.DB.Where("id = ? AND (creator_id = ? OR is_public = ?)", charID, creatorID, true).First(&character).Error; err != nil {
+	if err := db.DB.Preload("Tags").Where("id = ? AND (creator_id = ? OR is_public = ?)", charID, creatorID, true).First(&character).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "角色不存在"})
 		return
 	}
@@ -211,7 +231,7 @@ func UpdateCharacter(c *gin.Context) {
 
 	// 只能更新自己创建的角色
 	var character db.CharacterProfile
-	if err := db.DB.Where("id = ? AND creator_id = ?", charID, creatorID).First(&character).Error; err != nil {
+	if err := db.DB.Preload("Tags").Where("id = ? AND creator_id = ?", charID, creatorID).First(&character).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "角色不存在或无权限修改"})
 		return
 	}
@@ -240,13 +260,20 @@ func UpdateCharacter(c *gin.Context) {
 		updates["is_public"] = *req.IsPublic
 	}
 
+	// 处理标签更新
+	if req.TagIDs != nil {
+		var tags []db.Tag
+		db.DB.Where("id IN ?", *req.TagIDs).Find(&tags)
+		db.DB.Model(&character).Association("Tags").Replace(tags)
+	}
+
 	if len(updates) > 0 {
 		if err := db.DB.Model(&character).Updates(updates).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "更新角色失败"})
 			return
 		}
 		// 重新加载最新数据
-		db.DB.First(&character, character.ID)
+		db.DB.Preload("Tags").First(&character, character.ID)
 	}
 
 	c.JSON(http.StatusOK, characterToResponse(&character))
@@ -297,6 +324,7 @@ type GenerateCharacterRequest struct {
 	Name        string `json:"name" binding:"required"`
 	Description string `json:"description" binding:"required"`
 	ArtStyle    string `json:"art_style"`
+	TagIDs      []uint `json:"tag_ids"`
 }
 
 // GenerateCharacter 生成角色参考图并保存
@@ -366,6 +394,13 @@ func GenerateCharacter(cfg *config.Config) gin.HandlerFunc {
 			ArtStyle:    req.ArtStyle,
 			CreatorID:   creatorID,
 			IsPublic:    false,
+		}
+
+		// 处理标签关联
+		if len(req.TagIDs) > 0 {
+			var tags []db.Tag
+			db.DB.Where("id IN ?", req.TagIDs).Find(&tags)
+			character.Tags = tags
 		}
 
 		if err := db.DB.Create(&character).Error; err != nil {

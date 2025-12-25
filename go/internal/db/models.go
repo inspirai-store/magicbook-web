@@ -83,6 +83,7 @@ type BookVersion struct {
 type Tag struct {
 	ID        uint           `gorm:"primarykey" json:"id"`
 	Name      string         `gorm:"uniqueIndex;not null;size:32" json:"name"` // 标签名（如：冒险、教育、睡前）
+	Category  string         `gorm:"index;not null;size:32" json:"category"`   // 标签分类: art_style, story_type, emotion_tone, edu_theme, character_type, scene_setting
 	CreatedAt time.Time      `json:"created_at"`
 	UpdatedAt time.Time      `json:"updated_at"`
 	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
@@ -103,6 +104,18 @@ type BookTag struct {
 // TableName 指定关联表名
 func (BookTag) TableName() string {
 	return "book_tags"
+}
+
+// CharacterTag 角色-标签关联表（用于画风偏好等）
+type CharacterTag struct {
+	CharacterProfileID uint      `gorm:"primaryKey" json:"character_profile_id"`
+	TagID              uint      `gorm:"primaryKey" json:"tag_id"`
+	CreatedAt          time.Time `json:"created_at"`
+}
+
+// TableName 指定角色标签关联表名
+func (CharacterTag) TableName() string {
+	return "character_tags"
 }
 
 // ================== AI 服务相关模型 ==================
@@ -229,6 +242,76 @@ const (
 	TaskStepAudio     = "audio"     // 生成音频
 )
 
+// ================== 批任务相关模型 ==================
+
+// BatchTask 批任务（用于批量生成角色形象 / 绘本）
+type BatchTask struct {
+	ID             uint      `gorm:"primarykey" json:"id"`
+	Type           string    `gorm:"not null;size:32;index" json:"type"`                  // characters, books
+	Status         string    `gorm:"not null;default:'pending';size:20;index" json:"status"` // pending, running, completed, failed, cancelled
+	CurrentIndex   int       `gorm:"default:0" json:"current_index"`                      // 当前执行到的 item index（0-based）
+	TotalItems     int       `gorm:"default:0" json:"total_items"`
+	SuccessCount   int       `gorm:"default:0" json:"success_count"`
+	FailedCount    int       `gorm:"default:0" json:"failed_count"`
+	RequestPayload string    `gorm:"type:longtext" json:"-"`                              // 批任务配置 JSON
+	ErrorMessage   string    `gorm:"type:text" json:"error_message"`                      // 批任务级别错误信息
+	CreatorID      uint      `gorm:"not null;index" json:"creator_id"`                    // 创建者 (管理员 ID)
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
+}
+
+// TableName 指定批任务表名
+func (BatchTask) TableName() string {
+	return "batch_tasks"
+}
+
+// BatchTaskItem 批任务子项
+type BatchTaskItem struct {
+	ID           uint      `gorm:"primarykey" json:"id"`
+	BatchTaskID  uint      `gorm:"not null;index" json:"batch_task_id"`
+	ItemIndex    int       `gorm:"not null;index" json:"item_index"`               // 在批任务中的序号（0-based）
+	Status       string    `gorm:"not null;default:'pending';size:20;index" json:"status"` // pending, running, completed, failed, skipped
+	InputPayload string    `gorm:"type:longtext" json:"-"`                          // 子项输入 JSON（角色信息/任务请求等）
+	ErrorMessage string    `gorm:"type:text" json:"error_message"`                  // 子项错误信息
+
+	// 结果引用（不同类型的批任务使用其中部分字段）
+	CharacterProfileID *uint `gorm:"index" json:"character_profile_id,omitempty"`
+	GenerationTaskID   *uint `gorm:"index" json:"generation_task_id,omitempty"`
+	BookID             *uint `gorm:"index" json:"book_id,omitempty"`
+
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// TableName 指定批任务子项表名
+func (BatchTaskItem) TableName() string {
+	return "batch_task_items"
+}
+
+// BatchTaskType 批任务类型常量
+const (
+	BatchTaskTypeCharacters = "characters"
+	BatchTaskTypeBooks      = "books"
+)
+
+// BatchTaskStatus 批任务状态常量
+const (
+	BatchTaskStatusPending   = "pending"
+	BatchTaskStatusRunning   = "running"
+	BatchTaskStatusCompleted = "completed"
+	BatchTaskStatusFailed    = "failed"
+	BatchTaskStatusCancelled = "cancelled"
+)
+
+// BatchTaskItemStatus 批任务子项状态常量
+const (
+	BatchTaskItemStatusPending   = "pending"
+	BatchTaskItemStatusRunning   = "running"
+	BatchTaskItemStatusCompleted = "completed"
+	BatchTaskItemStatusFailed    = "failed"
+	BatchTaskItemStatusSkipped   = "skipped"
+)
+
 // ================== 角色形象库相关模型 ==================
 
 // CharacterProfile 角色形象库
@@ -239,7 +322,8 @@ type CharacterProfile struct {
 	ImageURL    string         `gorm:"size:512" json:"image_url"`            // 参考图 URL（对象存储公开地址）
 	ImageKey    string         `gorm:"size:256" json:"image_key"`            // 对象存储 Key
 	Traits      string         `gorm:"type:text" json:"traits"`              // 特征描述 JSON
-	ArtStyle    string         `gorm:"size:64" json:"art_style"`             // 画风
+	ArtStyle    string         `gorm:"size:64" json:"art_style"`             // 画风（保留作为主画风描述）
+	Tags        []Tag          `gorm:"many2many:character_tags;" json:"tags,omitempty"` // 角色标签（如画风偏好）
 	CreatorID   uint           `gorm:"not null;index" json:"creator_id"`     // 创建者（管理员 ID）
 	BookID      *uint          `gorm:"index" json:"book_id"`                 // 来源绘本 ID（可选）
 	IsPublic    bool           `gorm:"default:false" json:"is_public"`       // 是否公开（可供其他管理员使用）

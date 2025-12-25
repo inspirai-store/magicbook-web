@@ -70,6 +70,17 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config) {
 			adminTasks.DELETE("/:id", handlers.DeleteTask)
 		}
 
+		// 批任务路由（需要管理员 JWT）
+		adminBatchTasks := api.Group("/admin/batch-tasks", middleware.Auth(cfg))
+		{
+			adminBatchTasks.GET("", handlers.ListBatchTasks)
+			adminBatchTasks.POST("", handlers.CreateBatchTask)
+			adminBatchTasks.GET("/:id", handlers.GetBatchTask)
+			adminBatchTasks.POST("/:id/resume", handlers.ResumeBatchTask)
+			adminBatchTasks.POST("/:id/cancel", handlers.CancelBatchTask)
+			adminBatchTasks.DELETE("/:id", handlers.DeleteBatchTask)
+		}
+
 		// 角色形象库路由（需要管理员 JWT）
 		adminCharacters := api.Group("/admin/characters", middleware.Auth(cfg))
 		{
@@ -80,6 +91,15 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config) {
 			adminCharacters.GET("/:id", handlers.GetCharacter)
 			adminCharacters.PUT("/:id", handlers.UpdateCharacter)
 			adminCharacters.DELETE("/:id", handlers.DeleteCharacter)
+		}
+
+		// 标签管理路由（需要管理员 JWT）
+		adminTags := api.Group("/admin/tags", middleware.Auth(cfg))
+		{
+			adminTags.GET("", handlers.ListTags)
+			adminTags.POST("", handlers.CreateTag)
+			adminTags.PUT("/:id", handlers.UpdateTag)
+			adminTags.DELETE("/:id", handlers.DeleteTag)
 		}
 
 		// ========== C 端用户路由 ==========

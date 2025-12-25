@@ -23,6 +23,7 @@ export async function listCharacters(
     page_size?: number;
     include_public?: boolean;
     art_style?: string;
+    tag_id?: number;
   }
 ): Promise<CharacterListResponse> {
   return client.get<CharacterListResponse>('/api/admin/characters', { params });

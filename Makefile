@@ -24,9 +24,9 @@ ENV ?= test
 COMPONENTS ?= api book admin
 
 # 镜像仓库与 tag
-API_IMAGE_REPO ?= alexxiong/magic-book-api
-BOOK_IMAGE_REPO ?= alexxiong/magic-book-book
-ADMIN_IMAGE_REPO ?= alexxiong/magic-book-admin
+API_IMAGE_REPO ?= yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api
+BOOK_IMAGE_REPO ?= yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-book
+ADMIN_IMAGE_REPO ?= yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-admin
 
 # 版本管理脚本
 VERSIONING ?= ./scripts/versioning.sh

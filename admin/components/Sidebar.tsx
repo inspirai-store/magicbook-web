@@ -11,7 +11,9 @@ import {
   Menu,
   X,
   ListChecks,
-  Users
+  Users,
+  Layers,
+  Tag as TagIcon
 } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -44,6 +46,8 @@ export function Sidebar({
     { id: 'create', label: '创建绘本', icon: PlusCircle },
     { id: 'characters', label: '角色库', icon: Users },
     { id: 'tasks', label: '生成任务', icon: ListChecks },
+    { id: 'batch-tasks', label: '批任务', icon: Layers },
+    { id: 'tags', label: '标签管理', icon: TagIcon },
     { id: 'ai-settings', label: 'AI 设置', icon: Settings },
   ];
 

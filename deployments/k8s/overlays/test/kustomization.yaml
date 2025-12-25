@@ -15,13 +15,13 @@ commonLabels:
 # 使用 kustomize edit set image 命令注入正式版本号
 images:
   - name: magic-book-api
-    newName: alexxiong/magic-book-api
+    newName: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api
     newTag: latest
   - name: magic-book-book
-    newName: alexxiong/magic-book-book
+    newName: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-book
     newTag: latest
   - name: magic-book-admin
-    newName: alexxiong/magic-book-admin
+    newName: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-admin
     newTag: latest
 
 replicas:

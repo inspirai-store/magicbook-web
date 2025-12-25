@@ -9,7 +9,7 @@ set -euo pipefail
 # 说明：
 # - 该脚本面向 deployments/k8s/overlays/<env> 的 kustomization
 # - 集群 context 映射：
-#   test -> k8s-inspirai-admin
+#   test -> inner
 #   uat  -> k8s-inspirai-admin
 # - dev 环境为本地开发，不使用此脚本
 
@@ -19,12 +19,21 @@ DEPLOY_DIR="$PROJECT_ROOT/deployments/k8s/overlays"
 VERSIONING="${PROJECT_ROOT}/scripts/versioning.sh"
 
 # 默认镜像仓库（与 Makefile 对齐）
-: "${API_IMAGE_REPO:=alexxiong/magic-book-api}"
-: "${BOOK_IMAGE_REPO:=alexxiong/magic-book-book}"
-: "${ADMIN_IMAGE_REPO:=alexxiong/magic-book-admin}"
+: "${API_IMAGE_REPO:=yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api}"
+: "${BOOK_IMAGE_REPO:=yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-book}"
+: "${ADMIN_IMAGE_REPO:=yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-admin}"
 
 print_info() { echo "[INFO] $1"; }
 print_error() { echo "[ERROR] $1" >&2; }
+
+to_vpc_registry_if_needed() {
+  local repo="$1"
+  # 仅 UAT 环境使用 VPC registry 域名节省流量（集群侧拉取镜像）
+  if [[ "${env:-}" == "uat" ]]; then
+    repo="${repo/yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni-registry-vpc.cn-shenzhen.cr.aliyuncs.com}"
+  fi
+  echo "$repo"
+}
 
 env="${1:-}"
 cmd="${2:-}"
@@ -47,7 +56,7 @@ esac
 
 # 集群和命名空间映射
 case "$env" in
-  test) context="k8s-inspirai-admin"; namespace="yuni-ai-test" ;;
+  test) context="inner"; namespace="yuni-ai-test" ;;
   uat)  context="k8s-inspirai-admin"; namespace="yuni-ai-uat" ;;
 esac
 
@@ -110,9 +119,9 @@ case "$cmd" in
     # 备份原始 kustomization.yaml
     cp kustomization.yaml kustomization.yaml.bak
     
-    api_repo="${API_IMAGE_REPO:-alexxiong/magic-book-api}"
-    book_repo="${BOOK_IMAGE_REPO:-alexxiong/magic-book-book}"
-    admin_repo="${ADMIN_IMAGE_REPO:-alexxiong/magic-book-admin}"
+    api_repo="$(to_vpc_registry_if_needed "${API_IMAGE_REPO:-yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api}")"
+    book_repo="$(to_vpc_registry_if_needed "${BOOK_IMAGE_REPO:-yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-book}")"
+    admin_repo="$(to_vpc_registry_if_needed "${ADMIN_IMAGE_REPO:-yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-admin}")"
     
     if [[ -n "${API_TAG:-}" ]]; then
       kustomize edit set image "magic-book-api=${api_repo}:${API_TAG}" 2>/dev/null || true
@@ -125,9 +134,65 @@ case "$cmd" in
     fi
     popd >/dev/null
 
-    print_info "kustomize build $overlay | kubectl apply -f -"
-    kustomize build "$overlay" | kubectl apply -f -
-    
+    # 先执行数据库迁移 Job，再部署其余资源（避免多副本并发迁移 / 结构不一致）
+    tmp_dir="$(mktemp -d)"
+    tmp_all="${tmp_dir}/all.yaml"
+    tmp_prereq="${tmp_dir}/prereq.yaml"
+    tmp_job="${tmp_dir}/job.yaml"
+    tmp_rest="${tmp_dir}/rest.yaml"
+    cleanup_tmp() { rm -rf "${tmp_dir}"; }
+    trap cleanup_tmp EXIT
+
+    print_info "渲染 kustomize 清单（用于拆分迁移 Job）..."
+    kustomize build "$overlay" > "$tmp_all"
+
+    job_name="${deploy_prefix}magic-book-migrate"
+
+    # 按 YAML document 拆分：先应用 ConfigMap/Secret，再跑迁移 Job，最后 apply 其它资源
+    awk -v prereq="$tmp_prereq" -v job="$tmp_job" -v rest="$tmp_rest" -v jobName="$job_name" '
+      function flush() {
+        if (doc == "") return
+        out = rest
+        if ((kind == "ConfigMap" && name == "magic-book-config") || (kind == "Secret" && name == "magic-book-secret")) out = prereq
+        if (kind == "Job" && name == jobName) out = job
+        print doc >> out
+        print "---" >> out
+        doc = ""; kind = ""; name = ""; in_metadata = 0
+      }
+      /^---[[:space:]]*$/ { flush(); next }
+      {
+        doc = doc $0 "\n"
+        if ($0 ~ /^kind:[[:space:]]*/) { kind = $2 }
+        if ($0 ~ /^metadata:[[:space:]]*$/) { in_metadata = 1 }
+        if (in_metadata && $0 ~ /^  name:[[:space:]]*/) { name = $2 }
+        if (in_metadata && $0 ~ /^[^ ]/ && $0 !~ /^metadata:/) { in_metadata = 0 }
+      }
+      END { flush() }
+    ' "$tmp_all"
+
+    if [[ -s "$tmp_prereq" ]]; then
+      print_info "apply prereq（ConfigMap/Secret）..."
+      kubectl -n "$namespace" apply -f "$tmp_prereq"
+    fi
+
+    if [[ -s "$tmp_job" ]]; then
+      print_info "run migration job: $job_name"
+      kubectl -n "$namespace" delete job "$job_name" --ignore-not-found >/dev/null 2>&1 || true
+      kubectl -n "$namespace" apply -f "$tmp_job"
+      kubectl -n "$namespace" wait --for=condition=complete "job/$job_name" --timeout=300s || {
+        print_error "迁移 Job 未在超时时间内完成：$job_name"
+        kubectl -n "$namespace" logs "job/$job_name" --tail=200 || true
+        exit 1
+      }
+      print_info "migration job completed: $job_name"
+    else
+      print_error "未找到迁移 Job 清单（kind=Job name=$job_name），已中止 apply"
+      exit 1
+    fi
+
+    print_info "apply remaining resources..."
+    kubectl apply -f "$tmp_rest"
+
     # 恢复原始 kustomization.yaml（避免 git 仓库产生未提交更改）
     mv "${overlay}/kustomization.yaml.bak" "${overlay}/kustomization.yaml"
 

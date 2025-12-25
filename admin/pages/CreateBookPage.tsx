@@ -19,7 +19,9 @@ import {
   EmotionTone, 
   EduTheme, 
   CharacterType, 
-  SceneSetting 
+  SceneSetting,
+  Tag,
+  listTags
 } from '@yuni-ai/core';
 import { CharacterPicker } from '../components/CharacterPicker';
 import { 
@@ -45,7 +47,10 @@ import {
   Wrench,
   Edit2,
   RotateCcw,
-  Type as TypeIcon
+  Type as TypeIcon,
+  Lightbulb,
+  MapPin,
+  Users
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { clsx, type ClassValue } from 'clsx';
@@ -150,6 +155,7 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onTaskCreated
   const [mode, setMode] = useState<CreateMode>(isEditing ? 'manual' : 'genai');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [availableTags, setAvailableTags] = useState<Tag[]>([]);
   // 保存成功提示（仅用于不跳转场景，比如“保存修改不退出”）
   const [successMsg, setSuccessMsg] = useState('');
   const [checkingFix, setCheckingFix] = useState(false);
@@ -179,31 +185,72 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onTaskCreated
   // 基础表单数据
   const [title, setTitle] = useState(editingBook?.title || '');
   const [theme, setTheme] = useState(editingBook?.theme || '');
-  const [artStyle, setArtStyle] = useState(editingBook?.art_style || editingBook?.artStyle || 'Watercolor');
+  const [artStyle, setArtStyle] = useState(editingBook?.art_style || editingBook?.artStyle || '');
+  const [artStyleId, setArtStyleId] = useState<number | undefined>(undefined);
   const [age, setAge] = useState(editingBook?.age?.toString() || '5');
   const [interests, setInterests] = useState('');
   
   // 增强配置选项
   const [pageCount, setPageCount] = useState<'1' | '5' | '8' | '10' | '12'>('8');
-  const [storyType, setStoryType] = useState<StoryType>('adventure');
-  const [emotionTone, setEmotionTone] = useState<EmotionTone>('warm');
-  const [eduTheme, setEduTheme] = useState<EduTheme>('kindness');
-  const [characterType, setCharacterType] = useState<CharacterType>('animal');
-  const [sceneSetting, setSceneSetting] = useState<SceneSetting>('forest');
+  const [storyType, setStoryType] = useState<string>('');
+  const [emotionTone, setEmotionTone] = useState<string>('');
+  const [eduTheme, setEduTheme] = useState<string>('');
+  const [characterType, setCharacterType] = useState<string>('');
+  const [sceneSetting, setSceneSetting] = useState<string>('');
   // 角色参考图选择
   const [selectedCharacterIds, setSelectedCharacterIds] = useState<number[]>([]);
+
+  const artStyleTags = availableTags.filter(t => t.category === 'art_style');
+  const storyTypeTags = availableTags.filter(t => t.category === 'story_type');
+  const emotionToneTags = availableTags.filter(t => t.category === 'emotion_tone');
+  const eduThemeTags = availableTags.filter(t => t.category === 'edu_theme');
+  const characterTypeTags = availableTags.filter(t => t.category === 'character_type');
+  const sceneSettingTags = availableTags.filter(t => t.category === 'scene_setting');
+
+  // 加载标签
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        const resp = await listTags(adminApi);
+        setAvailableTags(resp.tags || []);
+        
+        // 设置初始值（如果是创建模式）
+        if (!isEditing) {
+          if (resp.tags.length > 0) {
+            const firstArt = resp.tags.find(t => t.category === 'art_style');
+            if (firstArt) {
+              setArtStyle(firstArt.name);
+              setArtStyleId(firstArt.id);
+            }
+            setStoryType(resp.tags.find(t => t.category === 'story_type')?.name || '');
+            setEmotionTone(resp.tags.find(t => t.category === 'emotion_tone')?.name || '');
+            setEduTheme(resp.tags.find(t => t.category === 'edu_theme')?.name || '');
+            setCharacterType(resp.tags.find(t => t.category === 'character_type')?.name || '');
+            setSceneSetting(resp.tags.find(t => t.category === 'scene_setting')?.name || '');
+          }
+        } else {
+          // 编辑模式下，根据名称找 ID
+          const currentArt = resp.tags.find(t => t.category === 'art_style' && t.name === (editingBook?.art_style || editingBook?.artStyle));
+          if (currentArt) setArtStyleId(currentArt.id);
+        }
+      } catch (err) {
+        console.error('加载标签失败:', err);
+      }
+    };
+    loadData();
+  }, [adminApi, isEditing, editingBook]);
 
   // 预览数据
   const previewData = useMemo(() => ({
     title: title || (theme ? `${theme}的奇妙故事` : '新绘本标题'),
     theme: theme || '奇妙冒险',
-    artStyle: artStyles.find(s => s.id === artStyle)?.name || '经典风格',
+    artStyle: artStyle || '经典风格',
     age: `${age} 岁`,
     pageCount: pageCounts.find(p => p.id === pageCount)?.name || '8 页',
-    storyTypeName: storyTypes.find(s => s.id === storyType)?.name || '冒险故事',
-    emotionToneName: emotionTones.find(e => e.id === emotionTone)?.name || '温馨治愈',
-    characterTypeName: characterTypes.find(c => c.id === characterType)?.name || '可爱动物',
-    sceneSettingName: sceneSettings.find(s => s.id === sceneSetting)?.name || '神秘森林',
+    storyTypeName: storyType || '冒险故事',
+    emotionToneName: emotionTone || '温馨治愈',
+    characterTypeName: characterType || '可爱动物',
+    sceneSettingName: sceneSetting || '神秘森林',
   }), [title, theme, artStyle, age, pageCount, storyType, emotionTone, characterType, sceneSetting]);
 
   // 编辑模式：加载已保存的 pages 内容（仅在未加载时执行一次）
@@ -793,48 +840,116 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onTaskCreated
 
                 {/* AI 模式专属配置 */}
                 {mode === 'genai' && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
-                    {/* 故事类型 */}
-                    <div className="space-y-1.5">
-                      <label className="text-[11px] md:text-xs font-bold text-slate-900 flex items-center gap-1.5 uppercase tracking-wider">
-                        <BookOpen className="w-3 h-3 text-primary" /> 故事类型
-                      </label>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {storyTypes.map(s => (
-                          <button
-                            key={s.id}
-                            onClick={() => setStoryType(s.id)}
-                            className={`p-1.5 rounded-lg border transition-all flex items-center gap-1.5 ${
-                              storyType === s.id 
-                                ? 'border-primary bg-primary/5 text-primary' 
-                                : 'border-slate-100 bg-slate-50 text-slate-500 hover:border-slate-200'
-                            }`}
-                          >
-                            <span className="text-sm">{s.emoji}</span>
-                            <span className="text-[9px] md:text-[10px] font-black uppercase">{s.name}</span>
-                          </button>
-                        ))}
+                  <div className="space-y-4 md:space-y-5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
+                      {/* 故事类型 */}
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] md:text-xs font-bold text-slate-900 flex items-center gap-1.5 uppercase tracking-wider">
+                          <BookOpen className="w-3 h-3 text-primary" /> 故事类型
+                        </label>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {storyTypeTags.map(s => (
+                            <button
+                              key={s.id}
+                              onClick={() => setStoryType(s.name)}
+                              className={`p-1.5 rounded-lg border transition-all flex items-center gap-1.5 ${
+                                storyType === s.name 
+                                  ? 'border-primary bg-primary/5 text-primary' 
+                                  : 'border-slate-100 bg-slate-50 text-slate-500 hover:border-slate-200'
+                              }`}
+                            >
+                              <span className="text-[9px] md:text-[10px] font-black uppercase">{s.name}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* 情感色调 */}
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] md:text-xs font-bold text-slate-900 flex items-center gap-1.5 uppercase tracking-wider">
+                          <Heart className="w-3 h-3 text-primary" /> 情感色调
+                        </label>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {emotionToneTags.map(e => (
+                            <button
+                              key={e.id}
+                              onClick={() => setEmotionTone(e.name)}
+                              className={`p-1.5 rounded-lg border transition-all flex items-center gap-1.5 ${
+                                emotionTone === e.name 
+                                  ? 'border-primary bg-primary/5 text-primary' 
+                                  : 'border-slate-100 bg-slate-50 text-slate-500 hover:border-slate-200'
+                              }`}
+                            >
+                              <span className="text-[9px] md:text-[10px] font-black uppercase">{e.name}</span>
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     </div>
 
-                    {/* 情感色调 */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
+                      {/* 教育主题 */}
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] md:text-xs font-bold text-slate-900 flex items-center gap-1.5 uppercase tracking-wider">
+                          <Lightbulb className="w-3 h-3 text-primary" /> 教育主题
+                        </label>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {eduThemeTags.map(e => (
+                            <button
+                              key={e.id}
+                              onClick={() => setEduTheme(e.name)}
+                              className={`p-1.5 rounded-lg border transition-all flex items-center gap-1.5 ${
+                                eduTheme === e.name 
+                                  ? 'border-primary bg-primary/5 text-primary' 
+                                  : 'border-slate-100 bg-slate-50 text-slate-500 hover:border-slate-200'
+                              }`}
+                            >
+                              <span className="text-[9px] md:text-[10px] font-black uppercase">{e.name}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* 角色类型 */}
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] md:text-xs font-bold text-slate-900 flex items-center gap-1.5 uppercase tracking-wider">
+                          <Users className="w-3 h-3 text-primary" /> 角色类型
+                        </label>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {characterTypeTags.map(c => (
+                            <button
+                              key={c.id}
+                              onClick={() => setCharacterType(c.name)}
+                              className={`p-1.5 rounded-lg border transition-all flex items-center gap-1.5 ${
+                                characterType === c.name 
+                                  ? 'border-primary bg-primary/5 text-primary' 
+                                  : 'border-slate-100 bg-slate-50 text-slate-500 hover:border-slate-200'
+                              }`}
+                            >
+                              <span className="text-[9px] md:text-[10px] font-black uppercase">{c.name}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 场景设定 */}
                     <div className="space-y-1.5">
                       <label className="text-[11px] md:text-xs font-bold text-slate-900 flex items-center gap-1.5 uppercase tracking-wider">
-                        <Heart className="w-3 h-3 text-primary" /> 情感色调
+                        <MapPin className="w-3 h-3 text-primary" /> 场景设定
                       </label>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {emotionTones.map(e => (
+                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+                        {sceneSettingTags.map(s => (
                           <button
-                            key={e.id}
-                            onClick={() => setEmotionTone(e.id)}
-                            className={`p-1.5 rounded-lg border transition-all flex items-center gap-1.5 ${
-                              emotionTone === e.id 
+                            key={s.id}
+                            onClick={() => setSceneSetting(s.name)}
+                            className={`p-1.5 rounded-lg border transition-all flex flex-col items-center gap-1 ${
+                              sceneSetting === s.name 
                                 ? 'border-primary bg-primary/5 text-primary' 
                                 : 'border-slate-100 bg-slate-50 text-slate-500 hover:border-slate-200'
                             }`}
                           >
-                            <span className="text-sm">{e.emoji}</span>
-                            <span className="text-[9px] md:text-[10px] font-black uppercase">{e.name}</span>
+                            <span className="text-[9px] font-black uppercase text-center leading-tight">{s.name}</span>
                           </button>
                         ))}
                       </div>
@@ -848,17 +963,21 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onTaskCreated
                     <Palette className="w-3.5 h-3.5 text-primary" /> 画风偏好
                   </label>
                   <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
-                    {artStyles.map(s => (
+                    {artStyleTags.map(s => (
                       <button
                         key={s.id}
-                        onClick={() => setArtStyle(s.id)}
+                        onClick={() => {
+                          setArtStyle(s.name);
+                          setArtStyleId(s.id);
+                          // 切换画风时清空已选角色，确保画风匹配
+                          setSelectedCharacterIds([]);
+                        }}
                         className={`p-1.5 rounded-lg border transition-all flex flex-col items-center gap-1 ${
-                          artStyle === s.id 
+                          artStyle === s.name 
                             ? 'border-primary bg-primary/5 text-primary' 
                             : 'border-slate-100 bg-slate-50 text-slate-500 hover:border-slate-200'
                         }`}
                       >
-                        <span className="text-base">{s.emoji}</span>
                         <span className="text-[9px] font-black uppercase text-center leading-tight">{s.name}</span>
                       </button>
                     ))}
@@ -872,6 +991,7 @@ export function CreateBookPage({ adminApi, editingBook, onSuccess, onTaskCreated
                     selectedCharacterIds={selectedCharacterIds}
                     onSelectionChange={setSelectedCharacterIds}
                     artStyle={artStyle}
+                    artStyleId={artStyleId}
                     maxSelection={3}
                     theme={theme}
                     onCharacterGenerated={(char) => {

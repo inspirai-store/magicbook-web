@@ -2,7 +2,7 @@
 # 多阶段构建：builder + runtime
 #
 # 构建命令：
-#   docker build -t alexxiong/magic-book-api:latest -f go/Dockerfile .
+#   docker build -t yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api:latest -f go/Dockerfile .
 #
 # 注意：需要在项目根目录执行，因为可能需要访问 go.mod 等文件
 

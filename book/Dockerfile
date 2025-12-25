@@ -2,7 +2,7 @@
 # 多阶段构建：builder + runtime（nginx）
 #
 # 构建命令（需要在项目根目录执行）：
-#   docker build -t alexxiong/magic-book-book:latest -f book/Dockerfile .
+#   docker build -t yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-book:latest -f book/Dockerfile .
 #
 # 构建参数：
 #   --build-arg VITE_API_URL=https://api.example.com

@@ -1,0 +1,51 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: magic-book-migrate
+  labels:
+    app: magic-book-migrate
+spec:
+  ttlSecondsAfterFinished: 300
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app: magic-book-migrate
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: migrate
+        image: magic-book-api:latest
+        command: ["/app/api", "--migrate"]
+        env:
+        - name: ENV
+          value: "production"
+        # MySQL
+        - name: MYSQL_DSN
+          valueFrom:
+            secretKeyRef:
+              name: magic-book-secret
+              key: mysql-dsn
+        # Redis（迁移模式下也会初始化 Redis，保持与 API 一致）
+        - name: REDIS_ADDR
+          valueFrom:
+            configMapKeyRef:
+              name: magic-book-config
+              key: redis-addr
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: magic-book-secret
+              key: redis-password
+        - name: REDIS_DB
+          valueFrom:
+            configMapKeyRef:
+              name: magic-book-config
+              key: redis-db
+        # JWT（ENV=production 时必须设置，避免 config.Load 校验失败）
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: magic-book-secret
+              key: jwt-secret
+

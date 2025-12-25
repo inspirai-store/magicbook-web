@@ -12,7 +12,9 @@ import {
   deleteCharacter,
   generateCharacter,
   suggestCharacters,
-  SuggestedCharacter
+  SuggestedCharacter,
+  Tag,
+  listTags
 } from '@yuni-ai/core';
 import {
   RefreshCw,
@@ -25,7 +27,8 @@ import {
   Wand2,
   X,
   Check,
-  AlertCircle
+  AlertCircle,
+  Tag as TagIcon
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -54,13 +57,15 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
   const [characters, setCharacters] = useState<CharacterProfile[]>([]);
   const [loading, setLoading] = useState(false);
   const [total, setTotal] = useState(0);
+  const [availableTags, setAvailableTags] = useState<Tag[]>([]);
 
   // 创建角色表单状态
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [createForm, setCreateForm] = useState({
     name: '',
     description: '',
-    art_style: 'watercolor'
+    art_style: '',
+    tag_ids: [] as number[]
   });
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
@@ -70,13 +75,32 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
   const [suggestForm, setSuggestForm] = useState({
     theme: '',
     character_type: '',
-    art_style: 'watercolor',
+    art_style: '',
     count: 3
   });
   const [suggesting, setSuggesting] = useState(false);
   const [suggestedList, setSuggestedList] = useState<SuggestedCharacter[]>([]);
   const [selectedSuggestion, setSelectedSuggestion] = useState<SuggestedCharacter | null>(null);
   const [generatingFromSuggestion, setGeneratingFromSuggestion] = useState(false);
+
+  const artStyleTags = availableTags.filter(t => t.category === 'art_style');
+  const characterTypeTags = availableTags.filter(t => t.category === 'character_type');
+
+  // 加载标签
+  const loadTags = useCallback(async () => {
+    try {
+      const resp = await listTags(adminApi);
+      setAvailableTags(resp.tags || []);
+      // 设置默认画风
+      const defaultArtStyle = resp.tags.find(t => t.category === 'art_style');
+      if (defaultArtStyle) {
+        setCreateForm(prev => ({ ...prev, art_style: defaultArtStyle.name, tag_ids: [defaultArtStyle.id] }));
+        setSuggestForm(prev => ({ ...prev, art_style: defaultArtStyle.name }));
+      }
+    } catch (err) {
+      console.error('加载标签失败:', err);
+    }
+  }, [adminApi]);
 
   // 加载角色列表
   const loadCharacters = useCallback(async () => {
@@ -94,8 +118,9 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
 
   // 初始加载
   useEffect(() => {
+    loadTags();
     loadCharacters();
-  }, [loadCharacters]);
+  }, [loadTags, loadCharacters]);
 
   // 生成角色参考图
   const handleGenerateCharacter = async () => {
@@ -110,10 +135,17 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
       await generateCharacter(adminApi, {
         name: createForm.name.trim(),
         description: createForm.description.trim(),
-        art_style: createForm.art_style
+        art_style: createForm.art_style,
+        tag_ids: createForm.tag_ids
       });
       setShowCreateModal(false);
-      setCreateForm({ name: '', description: '', art_style: 'watercolor' });
+      const defaultArtStyle = artStyleTags[0];
+      setCreateForm({ 
+        name: '', 
+        description: '', 
+        art_style: defaultArtStyle?.name || '',
+        tag_ids: defaultArtStyle ? [defaultArtStyle.id] : []
+      });
       await loadCharacters();
     } catch (err: any) {
       console.error('生成角色失败:', err);
@@ -151,10 +183,14 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
     setSelectedSuggestion(suggestion);
     setGeneratingFromSuggestion(true);
     try {
+      // 查找当前选中的画风标签 ID
+      const selectedStyleTag = artStyleTags.find(t => t.name === suggestForm.art_style);
+      
       await generateCharacter(adminApi, {
         name: suggestion.name,
         description: suggestion.description,
-        art_style: suggestForm.art_style
+        art_style: suggestForm.art_style,
+        tag_ids: selectedStyleTag ? [selectedStyleTag.id] : []
       });
       // 从列表中移除已生成的
       setSuggestedList(prev => prev.filter(s => s.name !== suggestion.name));
@@ -213,7 +249,6 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
         </div>
       </div>
 
-      {/* 角色统计 */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-3">
         <div className="p-3 bg-white rounded-xl border border-slate-200">
           <div className="flex items-center gap-2">
@@ -222,15 +257,19 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
           </div>
           <p className="text-[10px] font-bold text-slate-500 mt-1">全部角色</p>
         </div>
-        {artStyleOptions.slice(0, 3).map(style => {
-          const count = characters.filter(c => c.art_style === style.value).length;
+        {artStyleTags.slice(0, 3).map(style => {
+          // 统计逻辑：优先匹配 tags 关系，如果没有 tags 则匹配 art_style 字符串（兼容旧数据）
+          const count = characters.filter(c => 
+            c.tags?.some(t => t.id === style.id) || 
+            (!c.tags?.length && c.art_style === style.name)
+          ).length;
           return (
-            <div key={style.value} className="p-3 bg-white rounded-xl border border-slate-200">
+            <div key={style.id} className="p-3 bg-white rounded-xl border border-slate-200">
               <div className="flex items-center gap-2">
                 <Palette className="w-4 h-4 text-slate-400" />
                 <span className="text-xl font-black text-slate-900">{count}</span>
               </div>
-              <p className="text-[10px] font-bold text-slate-500 mt-1">{style.label}</p>
+              <p className="text-[10px] font-bold text-slate-500 mt-1">{style.name}</p>
             </div>
           );
         })}
@@ -301,11 +340,18 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
                   <p className="text-[10px] text-slate-500 line-clamp-2 mt-1 leading-relaxed">
                     {char.description || '暂无描述'}
                   </p>
-                  {char.art_style && (
-                    <span className="inline-block mt-2 px-1.5 py-0.5 bg-primary/5 text-primary text-[9px] font-bold rounded border border-primary/10">
-                      {artStyleOptions.find(s => s.value === char.art_style)?.label || char.art_style}
-                    </span>
-                  )}
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    {char.tags?.map(tag => (
+                      <span key={tag.id} className="inline-block px-1.5 py-0.5 bg-primary/5 text-primary text-[9px] font-bold rounded border border-primary/10">
+                        {tag.name}
+                      </span>
+                    ))}
+                    {!char.tags && char.art_style && (
+                      <span className="inline-block px-1.5 py-0.5 bg-primary/5 text-primary text-[9px] font-bold rounded border border-primary/10">
+                        {char.art_style}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </motion.div>
             ))}
@@ -370,21 +416,29 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
 
                 {/* 画风选择 */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">画风</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">画风标签</label>
                   <div className="grid grid-cols-3 gap-2">
-                    {artStyleOptions.map((style) => (
+                    {artStyleTags.map((tag) => (
                       <button
-                        key={style.value}
+                        key={tag.id}
                         type="button"
-                        onClick={() => setCreateForm(prev => ({ ...prev, art_style: style.value }))}
+                        onClick={() => {
+                          setCreateForm(prev => {
+                            const isSelected = prev.tag_ids.includes(tag.id);
+                            const newTagIds = isSelected 
+                              ? prev.tag_ids.filter(id => id !== tag.id)
+                              : [...prev.tag_ids, tag.id];
+                            return { ...prev, tag_ids: newTagIds, art_style: tag.name };
+                          });
+                        }}
                         disabled={creating}
                         className={`px-2 py-1.5 text-xs font-medium rounded-lg border transition-all ${
-                          createForm.art_style === style.value
+                          createForm.tag_ids.includes(tag.id)
                             ? 'border-primary bg-primary/5 text-primary'
                             : 'border-slate-200 text-slate-600 hover:border-slate-300'
                         }`}
                       >
-                        {style.label}
+                        {tag.name}
                       </button>
                     ))}
                   </div>
@@ -498,8 +552,9 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
                       className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                       disabled={suggesting}
                     >
-                      {artStyleOptions.map((opt) => (
-                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      <option value="">不限</option>
+                      {artStyleTags.map((tag) => (
+                        <option key={tag.id} value={tag.name}>{tag.name}</option>
                       ))}
                     </select>
                   </div>

@@ -28,7 +28,8 @@ interface CharacterPickerProps {
   adminApi: ApiClient;
   selectedCharacterIds: number[];
   onSelectionChange: (ids: number[]) => void;
-  artStyle?: string; // 可选：按画风筛选
+  artStyle?: string; // 画风名称（用于 AI 生成提示词）
+  artStyleId?: number; // 按画风标签 ID 筛选
   maxSelection?: number; // 最多选择数量
   theme?: string; // 故事主题（用于 AI 推荐）
   onCharacterGenerated?: (character: CharacterProfile) => void; // 新角色生成后回调
@@ -39,6 +40,7 @@ export function CharacterPicker({
   selectedCharacterIds,
   onSelectionChange,
   artStyle,
+  artStyleId,
   maxSelection = 5,
   theme,
   onCharacterGenerated
@@ -67,7 +69,7 @@ export function CharacterPicker({
     try {
       const response = await listCharacters(adminApi, {
         include_public: true,
-        art_style: artStyle,
+        tag_id: artStyleId,
         page_size: 50
       });
       setCharacters(response.characters || []);
@@ -77,7 +79,7 @@ export function CharacterPicker({
     } finally {
       setLoading(false);
     }
-  }, [adminApi, artStyle]);
+  }, [adminApi, artStyleId]);
 
   useEffect(() => {
     loadCharacters();
@@ -114,7 +116,8 @@ export function CharacterPicker({
       const newChar = await generateCharacter(adminApi, {
         name: createForm.name.trim(),
         description: createForm.description.trim(),
-        art_style: artStyle
+        art_style: artStyle,
+        tag_ids: artStyleId ? [artStyleId] : []
       });
       setCreateForm({ name: '', description: '' });
       setShowCreatePanel(false);
@@ -140,7 +143,8 @@ export function CharacterPicker({
       const newChar = await generateCharacter(adminApi, {
         name: suggestion.name,
         description: suggestion.description,
-        art_style: artStyle
+        art_style: artStyle,
+        tag_ids: artStyleId ? [artStyleId] : []
       });
       // 从推荐列表移除
       setSuggestedList(prev => prev.filter(s => s.name !== suggestion.name));
@@ -439,16 +443,23 @@ export function CharacterPicker({
                     )}
 
                     {/* 角色名称 */}
-                    <span className="text-[9px] font-medium text-slate-600 text-center line-clamp-1">
+                    <span className="text-[9px] font-bold text-slate-900 text-center line-clamp-1">
                       {char.name}
                     </span>
 
-                    {/* 画风标签 */}
-                    {char.art_style && (
-                      <span className="text-[7px] text-slate-400">
-                        {char.art_style}
-                      </span>
-                    )}
+                    {/* 标签 */}
+                    <div className="flex flex-wrap gap-0.5 justify-center">
+                      {char.tags?.map(tag => (
+                        <span key={tag.id} className="text-[7px] bg-primary/5 text-primary px-1 rounded">
+                          {tag.name}
+                        </span>
+                      ))}
+                      {!char.tags && char.art_style && (
+                        <span className="text-[7px] text-slate-400">
+                          {char.art_style}
+                        </span>
+                      )}
+                    </div>
                   </button>
                 );
               })}

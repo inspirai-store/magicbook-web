@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"log"
 	"net/http"
@@ -21,6 +22,11 @@ import (
 )
 
 func main() {
+	// 命令行参数：仅执行数据库迁移（用于发布时的 K8s Job）
+	var migrateOnly bool
+	flag.BoolVar(&migrateOnly, "migrate", false, "只执行数据库迁移，不启动服务")
+	flag.Parse()
+
 	// 加载配置
 	cfg, err := config.Load()
 	if err != nil {
@@ -39,19 +45,14 @@ func main() {
 	}
 	log.Printf("✅ Redis 连接成功 (db=%d)", cfg.RedisDB)
 
-	// 自动迁移数据库（开发模式）
-	if os.Getenv("ENV") != "production" {
+	// 仅执行迁移：用于发布流程，避免多副本并发迁移
+	if migrateOnly {
 		if err := db.AutoMigrate(); err != nil {
 			log.Fatalf("数据库迁移失败: %v", err)
 		}
 		log.Println("✅ 数据库迁移完成")
 
-		// 初始化默认管理员账户
-		if err := db.SeedAdmin(); err != nil {
-			log.Printf("⚠️  默认管理员创建失败: %v", err)
-		}
-
-		// 初始化 AI 提供商和场景配置默认数据
+		// 初始化 AI 提供商和场景配置默认数据（幂等，发布环境也可安全执行）
 		if err := db.SeedAIProviders(); err != nil {
 			log.Printf("⚠️  AI 提供商初始化失败: %v", err)
 		}
@@ -59,7 +60,20 @@ func main() {
 			log.Printf("⚠️  AI 场景配置初始化失败: %v", err)
 		}
 		log.Println("✅ AI 配置初始化完成")
+
+		// 保持原行为：仅在非 production 环境创建默认管理员（避免线上出现 admin/admin）
+		if cfg.Env != "production" {
+			// 初始化默认管理员账户
+			if err := db.SeedAdmin(); err != nil {
+				log.Printf("⚠️  默认管理员创建失败: %v", err)
+			}
+		}
+
+		log.Println("✅ 迁移模式执行完成，进程退出")
+		return
 	}
+
+	// 注意：不再在服务启动时自动迁移（避免多副本竞态），迁移由发布 Job 执行
 
 	// 初始化对象存储（MinIO）
 	if err := handlers.InitObjectStore(cfg); err != nil {
@@ -77,12 +91,18 @@ func main() {
 
 	// 启动任务 Worker
 	var taskWorker *worker.TaskWorker
+	var batchWorker *worker.BatchWorker
 	if store := handlers.GetObjectStore(); store != nil {
 		taskWorker = worker.NewTaskWorker(cfg, store)
 		taskWorker.Start()
 		log.Println("✅ Task Worker 已启动")
+
+		// 启动批任务 Worker（依赖对象存储）
+		batchWorker = worker.NewBatchWorker(cfg, store)
+		batchWorker.Start()
+		log.Println("✅ Batch Worker 已启动")
 	} else {
-		log.Printf("⚠️  Task Worker 未启动（对象存储未初始化）")
+		log.Printf("⚠️  Worker 未启动（对象存储未初始化）")
 	}
 
 	// 创建 Gin 引擎
@@ -122,6 +142,11 @@ func main() {
 	if taskWorker != nil {
 		taskWorker.Stop()
 		log.Println("✅ Task Worker 已停止")
+	}
+	// 再停止 Batch Worker
+	if batchWorker != nil {
+		batchWorker.Stop()
+		log.Println("✅ Batch Worker 已停止")
 	}
 
 	// 给 HTTP 服务器 5 秒时间优雅关闭

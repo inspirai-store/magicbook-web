@@ -13,3 +13,18 @@ spec:
         - name: ENV
           value: "test"
 
+---
+# Test 环境 Migration Job Patch：使迁移 Job 也使用 ENV=test（用于创建默认管理员等种子数据）
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: magic-book-migrate
+spec:
+  template:
+    spec:
+      containers:
+      - name: migrate
+        env:
+        - name: ENV
+          value: "test"
+

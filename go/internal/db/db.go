@@ -62,10 +62,13 @@ func AutoMigrate() error {
 		&Favorite{},
 		&Tag{},
 		&BookTag{},
+		&CharacterTag{},
 		&AIProvider{},
 		&AISceneConfig{},
 		&AIModel{},
 		&GenerationTask{},
+		&BatchTask{},
+		&BatchTaskItem{},
 		&CharacterProfile{},
 	)
 }

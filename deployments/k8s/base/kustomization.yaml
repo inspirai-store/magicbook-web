@@ -10,6 +10,7 @@ resources:
   - ingress.yaml
   - configmap.yaml
   - secret.yaml
+  - migration-job.yaml
 
 commonLabels:
   project: magic-book

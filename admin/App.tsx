@@ -11,6 +11,8 @@ import { CreateBookPage } from './pages/CreateBookPage';
 import { AISettingsPage } from './pages/AISettingsPage';
 import { TasksPage } from './pages/TasksPage';
 import { CharactersPage } from './pages/CharactersPage';
+import { BatchTasksPage } from './pages/BatchTasksPage';
+import { TagsPage } from './pages/TagsPage';
 import { Layout } from './components/Layout';
 
 // 管理端 API 客户端（使用动态 API 地址）
@@ -19,7 +21,7 @@ const adminApi = new ApiClient({
   getAccessToken: () => localStorage.getItem('admin_token'),
 });
 
-export type AdminPage = 'books' | 'create' | 'edit' | 'characters' | 'tasks' | 'ai-settings';
+export type AdminPage = 'books' | 'create' | 'edit' | 'characters' | 'tasks' | 'batch-tasks' | 'ai-settings' | 'tags';
 
 export default function App() {
   const [token, setToken] = useState<string | null>(localStorage.getItem('admin_token'));
@@ -164,8 +166,14 @@ export default function App() {
           }}
         />
       )}
+      {currentPage === 'batch-tasks' && (
+        <BatchTasksPage adminApi={adminApi} />
+      )}
       {currentPage === 'ai-settings' && (
         <AISettingsPage adminApi={adminApi} />
+      )}
+      {currentPage === 'tags' && (
+        <TagsPage adminApi={adminApi} />
       )}
     </Layout>
   );

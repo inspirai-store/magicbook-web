@@ -73,6 +73,7 @@ export interface Page {
 export interface Tag {
   id: number;
   name: string;
+  category: string; // art_style, story_type, emotion_tone, edu_theme, character_type, scene_setting
   created_at?: string;
   updated_at?: string;
 }
@@ -235,6 +236,76 @@ export interface TaskListResponse {
   page_size: number;
 }
 
+// ================== 批任务相关类型 ==================
+
+/** 批任务类型 */
+export type BatchTaskType = 'characters' | 'books';
+
+/** 批任务状态 */
+export type BatchTaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
+
+/** 批任务子项状态 */
+export type BatchTaskItemStatus = 'pending' | 'running' | 'completed' | 'failed' | 'skipped';
+
+/**
+ * BatchTask 批任务
+ */
+export interface BatchTask {
+  id: number;
+  type: BatchTaskType;
+  status: BatchTaskStatus;
+  current_index: number;
+  total_items: number;
+  success_count: number;
+  failed_count: number;
+  error_message?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * BatchTaskItem 批任务子项
+ */
+export interface BatchTaskItem {
+  id: number;
+  batch_task_id: number;
+  item_index: number;
+  status: BatchTaskItemStatus;
+  error_message?: string;
+  character_profile_id?: number;
+  generation_task_id?: number;
+  book_id?: number;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * 创建批任务请求
+ * - config 为不同批任务类型的配置 JSON
+ */
+export interface CreateBatchTaskRequest {
+  type: BatchTaskType;
+  config: any;
+}
+
+/**
+ * 批任务列表响应
+ */
+export interface BatchTaskListResponse {
+  tasks: BatchTask[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+/**
+ * 批任务详情响应
+ */
+export interface BatchTaskDetailResponse {
+  task: BatchTask;
+  items: BatchTaskItem[];
+}
+
 // ================== 角色形象库相关类型 ==================
 
 /**
@@ -248,6 +319,7 @@ export interface CharacterProfile {
   image_key?: string;
   traits?: string;           // JSON 字符串，包含角色特征
   art_style?: string;
+  tags?: Tag[];              // 角色标签（画风偏好等）
   creator_id: number;
   book_id?: number;
   is_public: boolean;
@@ -265,6 +337,7 @@ export interface CreateCharacterRequest {
   image_key?: string;
   traits?: string;
   art_style?: string;
+  tag_ids?: number[];        // 标签 ID 列表
   book_id?: number;
   is_public?: boolean;
 }
@@ -279,6 +352,7 @@ export interface UpdateCharacterRequest {
   image_key?: string;
   traits?: string;
   art_style?: string;
+  tag_ids?: number[];        // 标签 ID 列表
   is_public?: boolean;
 }
 
@@ -299,6 +373,7 @@ export interface GenerateCharacterRequest {
   name: string;
   description: string;
   art_style?: string;
+  tag_ids?: number[];        // 标签 ID 列表
 }
 
 /**
