@@ -3,9 +3,9 @@
   "components": {
     "api": {
       "test": {
-        "ver": 8,
-        "fingerprint": "8cc55b889db3122b982b5b03ce2bf6456a1bc689562c150f201eb0f26a3bc146",
-        "prev_fingerprint": "607a194a6db2b39d6a02d9c151711ade7e87371a6610be882cd2fd5751b4ee35"
+        "ver": 9,
+        "fingerprint": "73b41126f964dd43c5980ef09f5e7c672c8c299b833fc2d444a223b41fb8bd47",
+        "prev_fingerprint": "8cc55b889db3122b982b5b03ce2bf6456a1bc689562c150f201eb0f26a3bc146"
       },
       "uat": {
         "ver": 0,
@@ -15,9 +15,9 @@
     },
     "book": {
       "test": {
-        "ver": 1,
-        "fingerprint": "98cd99e16f5a12b8cbe8d733a88d6168287f5dc715c796b10a92b0dc02d48a2a",
-        "prev_fingerprint": ""
+        "ver": 2,
+        "fingerprint": "faf1e323d550e5e811a6bc05052aa34d8fbb17c2158ca452b09e3f1048194ec8",
+        "prev_fingerprint": "98cd99e16f5a12b8cbe8d733a88d6168287f5dc715c796b10a92b0dc02d48a2a"
       },
       "uat": {
         "ver": 0,
@@ -27,9 +27,9 @@
     },
     "admin": {
       "test": {
-        "ver": 2,
-        "fingerprint": "d0c6de9e3d80205fb72cbb5b08de0e770469343afe99e23b4f8b63d6d459ee18",
-        "prev_fingerprint": "c86c6f45b3c57f01dfb74b59f718e747813bbddfbc5f8ba546250292a688bc2b"
+        "ver": 3,
+        "fingerprint": "579bc58a788aae2923315c77e28da8f7ae7cb53adc92c8d12c73a09567e47cf1",
+        "prev_fingerprint": "d0c6de9e3d80205fb72cbb5b08de0e770469343afe99e23b4f8b63d6d459ee18"
       },
       "uat": {
         "ver": 0,
