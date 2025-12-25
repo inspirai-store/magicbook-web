@@ -104,32 +104,33 @@ func main() {
 		Handler: r,
 	}
 
-	// 优雅关闭
+	// 启动服务器 (在协程中运行，以便主协程处理信号)
 	go func() {
-		sigCh := make(chan os.Signal, 1)
-		signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
-		<-sigCh
-		log.Println("收到关闭信号，正在停止服务...")
-
-		// 先停止 Task Worker
-		if taskWorker != nil {
-			taskWorker.Stop()
-			log.Println("✅ Task Worker 已停止")
-		}
-
-		// 给 HTTP 服务器 5 秒时间优雅关闭
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if err := srv.Shutdown(ctx); err != nil {
-			log.Printf("⚠️  服务器关闭超时: %v", err)
-		} else {
-			log.Println("✅ HTTP 服务器已关闭")
+		log.Printf("🚀 服务器启动在 %s", addr)
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("服务器启动失败: %v", err)
 		}
 	}()
 
-	log.Printf("🚀 服务器启动在 %s", addr)
-	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-		log.Fatalf("服务器启动失败: %v", err)
+	// 优雅关闭
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
+	<-sigCh
+	log.Println("收到关闭信号，正在停止服务...")
+
+	// 先停止 Task Worker
+	if taskWorker != nil {
+		taskWorker.Stop()
+		log.Println("✅ Task Worker 已停止")
+	}
+
+	// 给 HTTP 服务器 5 秒时间优雅关闭
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(ctx); err != nil {
+		log.Printf("⚠️  服务器关闭超时: %v", err)
+	} else {
+		log.Println("✅ HTTP 服务器已关闭")
 	}
 }
 

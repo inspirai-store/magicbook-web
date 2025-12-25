@@ -127,17 +127,18 @@ async function blobToBase64(blob: Blob): Promise<string> {
 /**
  * 批量获取多页内容（并发）
  * @param slots 插槽数组
- * @param indices 要获取的页码索引数组（0-based）
+ * @param indices 要获取的页码索引数组（0-based），如果不提供则获取所有页
  * @returns 页面内容映射（索引 -> Page）
  */
 export async function fetchPagesFromSlots(
   slots: PageSlot[], 
-  indices: number[]
+  indices?: number[]
 ): Promise<Map<number, Page>> {
   const results = new Map<number, Page>();
+  const targetIndices = indices || slots.map((_, i) => i);
   
   // 并发获取
-  const promises = indices.map(async (index) => {
+  const promises = targetIndices.map(async (index) => {
     if (index < 0 || index >= slots.length) return;
     try {
       const page = await fetchPageFromSlot(slots[index]);

@@ -615,6 +615,20 @@ func RegeneratePageContent(cfg *config.Config) gin.HandlerFunc {
 	}
 }
 
+// extractKeyFromURL 从公开 URL 中提取对象 Key
+func extractKeyFromURL(url, bucket string) string {
+	if url == "" || bucket == "" {
+		return ""
+	}
+	// 格式通常是 http://endpoint/bucket/path/to/object
+	searchStr := "/" + bucket + "/"
+	idx := strings.Index(url, searchStr)
+	if idx == -1 {
+		return ""
+	}
+	return url[idx+len(searchStr):]
+}
+
 // CheckAndFixBook 检查并修复绘本缺失的组件
 // POST /api/admin/books/:id/check-fix
 func CheckAndFixBook(cfg *config.Config) gin.HandlerFunc {
@@ -646,7 +660,9 @@ func CheckAndFixBook(cfg *config.Config) gin.HandlerFunc {
 		errors := []string{}
 
 		// 1. 检查并生成梗概（Description）
-		if book.Description == "" && book.PageCount > 0 && book.ContentKey != "" {
+		// 逻辑：如果为空、太短（少于 10 个字符）或包含 AI 废话，则重新生成
+		descMissing := book.Description == "" || len([]rune(book.Description)) < 10 || strings.Contains(book.Description, "为您提供") || strings.Contains(book.Description, "好的")
+		if descMissing && book.PageCount > 0 && book.ContentKey != "" {
 			// 从前几页文本生成梗概
 			summary, err := generateSummaryFromPages(ctx, cfg, &book, objectStore, aiSvc)
 			if err != nil {
@@ -658,7 +674,21 @@ func CheckAndFixBook(cfg *config.Config) gin.HandlerFunc {
 		}
 
 		// 2. 检查并生成封面（CoverURL）
-		if book.CoverURL == "" && book.ContentKey != "" {
+		// 逻辑：如果为空或存储中的文件不存在，则重新生成
+		coverMissing := book.CoverURL == ""
+		if !coverMissing {
+			key := extractKeyFromURL(book.CoverURL, cfg.MinIOBucket)
+			if key != "" {
+				exists, _ := objectStore.ObjectExists(ctx, cfg.MinIOBucket, key)
+				if !exists {
+					coverMissing = true
+				}
+			} else {
+				coverMissing = true
+			}
+		}
+
+		if coverMissing && book.ContentKey != "" {
 			coverURL, err := generateCoverImage(ctx, cfg, &book, objectStore, aiSvc)
 			if err != nil {
 				errors = append(errors, fmt.Sprintf("生成封面失败: %v", err))
@@ -677,11 +707,13 @@ func CheckAndFixBook(cfg *config.Config) gin.HandlerFunc {
 		// 4. 更新数据库
 		if len(fixedItems) > 0 {
 			updates := map[string]interface{}{}
-			if book.Description != "" {
-				updates["description"] = book.Description
-			}
-			if book.CoverURL != "" {
-				updates["cover_url"] = book.CoverURL
+			for _, item := range fixedItems {
+				if item == "description" {
+					updates["description"] = book.Description
+				}
+				if item == "cover" {
+					updates["cover_url"] = book.CoverURL
+				}
 			}
 			if len(updates) > 0 {
 				if err := db.DB.Model(&book).Updates(updates).Error; err != nil {
@@ -737,7 +769,7 @@ func generateSummaryFromPages(ctx context.Context, cfg *config.Config, book *db.
 	}
 
 	// 使用 AI 生成梗概
-	prompt := fmt.Sprintf("请为以下儿童绘本内容生成一个 2-3 句话的简短梗概，适合在 H5 页面展示：\n\n%s", strings.Join(pageTexts, "\n\n"))
+	prompt := fmt.Sprintf("你是一个专业的儿童绘本编辑。请为以下绘本内容生成一个简短的故事梗概（2-3句话）。要求：直接给出内容，不要包含任何前导词（如'好的'、'为您提供'等），适合在 H5 页面展示。\n\n内容如下：\n%s", strings.Join(pageTexts, "\n\n"))
 	textResp, err := aiSvc.GenerateText(ctx, &ai.TextRequest{
 		Prompt:      prompt,
 		MaxTokens:   200,

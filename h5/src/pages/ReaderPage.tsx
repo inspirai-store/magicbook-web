@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, ChevronLeft, ChevronRight, Play, Pause, Heart, HeartCrack } from 'lucide-react';
-import { getPublishedBook, getPublishedBookContent, fetchPageFromSlot, Book, Page } from '@yuni-ai/core';
+import { getPublishedBook, getPublishedBookContent, fetchPagesFromSlots, Book, Page } from '@yuni-ai/core';
 import GlassCard from '@/components/GlassCard';
 import TagPickerModal from '@/components/TagPickerModal';
 import { createAudio } from '@/utils/audioUtils';
@@ -46,11 +46,18 @@ export default function ReaderPage() {
       // 2. 获取书籍内容（插槽）
       const content = await getPublishedBookContent(bookId);
       
+      if (!content || !content.pages) {
+        throw new Error('绘本内容为空');
+      }
+
       // 3. 并发加载所有页面内容
+      const pagesMap = await fetchPagesFromSlots(content.pages);
       const pages: Page[] = [];
-      for (const slot of content.slots) {
-        const page = await fetchPageFromSlot(slot);
-        pages.push(page);
+      for (let i = 0; i < content.pages.length; i++) {
+        const page = pagesMap.get(i);
+        if (page) {
+          pages.push(page);
+        }
       }
       
       // 4. 组合完整的书籍数据

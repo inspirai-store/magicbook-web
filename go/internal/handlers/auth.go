@@ -45,11 +45,11 @@ func Login(cfg *config.Config) gin.HandlerFunc {
 			return
 		}
 
-		// 生成 JWT
+		// 生成 JWT（1 个月有效期）
 		token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 			"user_id":  user.ID,
 			"username": user.Username,
-			"exp":      time.Now().Add(24 * time.Hour).Unix(),
+			"exp":      time.Now().Add(30 * 24 * time.Hour).Unix(),
 		})
 
 		tokenString, err := token.SignedString([]byte(cfg.JWTSecret))

@@ -20,7 +20,6 @@ import {
   Trash2,
   Users,
   Sparkles,
-  Loader2,
   User,
   Palette,
   Wand2,
@@ -415,7 +414,7 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
                 >
                   {creating ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <Sparkles className="w-4 h-4 animate-pulse" />
                       生成中...
                     </>
                   ) : (
@@ -514,7 +513,7 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
                 >
                   {suggesting ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <Sparkles className="w-4 h-4 animate-pulse" />
                       AI 思考中...
                     </>
                   ) : (
@@ -552,7 +551,7 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
                             className="shrink-0 p-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50"
                           >
                             {selectedSuggestion?.name === suggestion.name && generatingFromSuggestion ? (
-                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <Sparkles className="w-4 h-4 animate-pulse" />
                             ) : (
                               <Sparkles className="w-4 h-4" />
                             )}

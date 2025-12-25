@@ -341,9 +341,8 @@ func (w *TaskWorker) doGeneration(ctx context.Context, task *db.GenerationTask, 
 		textEn := page["textEn"].(string)
 
 		// 生成中文配音
-		audioCnPrompt := fmt.Sprintf("温柔朗读：%s", textCn)
 		audioCnReq := &ai.AudioRequest{
-			Text:  audioCnPrompt,
+			Text:  textCn,
 			Voice: "Kore",
 		}
 		audioCnResp, err := w.aiService.GenerateAudio(ctx, audioCnReq)
@@ -356,14 +355,13 @@ func (w *TaskWorker) doGeneration(ctx context.Context, task *db.GenerationTask, 
 		page["audioDataCn"] = fmt.Sprintf("data:%s;base64,%s", audioCnResp.MimeType, audioCnResp.AudioBase64)
 		
 		// 记录中文配音元数据
-		w.recordPageMetadata(page, "audio_cn", "gemini-2.5-flash-preview-tts", audioCnPrompt, nil, map[string]interface{}{
+		w.recordPageMetadata(page, "audio_cn", "gemini-2.5-flash-preview-tts", textCn, nil, map[string]interface{}{
 			"voice_cn": "Kore",
 		})
 
 		// 生成英文配音
-		audioEnPrompt := fmt.Sprintf("Friendly reading: %s", textEn)
 		audioEnReq := &ai.AudioRequest{
-			Text:  audioEnPrompt,
+			Text:  textEn,
 			Voice: "Puck",
 		}
 		audioEnResp, err := w.aiService.GenerateAudio(ctx, audioEnReq)
@@ -376,7 +374,7 @@ func (w *TaskWorker) doGeneration(ctx context.Context, task *db.GenerationTask, 
 		page["audioDataEn"] = fmt.Sprintf("data:%s;base64,%s", audioEnResp.MimeType, audioEnResp.AudioBase64)
 		
 		// 记录英文配音元数据
-		w.recordPageMetadata(page, "audio_en", "gemini-2.5-flash-preview-tts", audioEnPrompt, nil, map[string]interface{}{
+		w.recordPageMetadata(page, "audio_en", "gemini-2.5-flash-preview-tts", textEn, nil, map[string]interface{}{
 			"voice_en": "Puck",
 		})
 

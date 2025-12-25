@@ -18,7 +18,8 @@ import {
   favoriteService,
   syncFavorites,
   setAccessToken,
-  getAccessToken
+  getAccessToken,
+  apiClient
 } from '@yuni-ai/core';
 
 // 应用状态
@@ -50,6 +51,16 @@ const App: React.FC = () => {
     loadBooks();
     loadLocalFavorites();
     checkLoginState();
+  }, []);
+
+  // 注册认证失败处理器
+  useEffect(() => {
+    apiClient.setUnauthorizedHandler(() => {
+      // 清除用户信息和 token
+      setAccessToken(null);
+      setUser(null);
+      alert('登录已过期，请重新登录后继续');
+    });
   }, []);
 
   // 筛选条件变化时重新加载

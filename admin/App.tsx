@@ -30,17 +30,30 @@ export default function App() {
 
   // 加载绘本列表
   const loadBooks = async () => {
-    if (!token) return;
+    if (!token) return [];
     setLoading(true);
     try {
       const data = await adminApi.get<Book[]>('/api/admin/books');
       setBooks(data);
+      return data;
     } catch (error) {
       console.error('加载绘本失败:', error);
+      return [];
     } finally {
       setLoading(false);
     }
   };
+
+  // 注册认证失败处理器
+  useEffect(() => {
+    adminApi.setUnauthorizedHandler(() => {
+      // 清除 token 并重置状态，自动跳转到登录页
+      localStorage.removeItem('admin_token');
+      setToken(null);
+      setBooks([]);
+      alert('登录已过期，请重新登录');
+    });
+  }, []);
 
   useEffect(() => {
     if (token) {
@@ -140,14 +153,9 @@ export default function App() {
             // 可以跳转到编辑页面查看书籍
             let book = books.find(b => b.id === bookId);
             if (!book) {
-              // 刷新列表后再尝试，使用返回值而不是闭包中的 books
-              try {
-                const updatedBooks = await adminApi.get<Book[]>('/api/admin/books');
-                setBooks(updatedBooks);
-                book = updatedBooks.find(b => b.id === bookId);
-              } catch (error) {
-                console.error('加载绘本失败:', error);
-              }
+              // 刷新列表后再尝试，使用 loadBooks 的返回值避免闭包中的 stale books
+              const updatedBooks = await loadBooks();
+              book = updatedBooks.find(b => b.id === bookId);
             }
             if (book) {
               setEditingBook(book);

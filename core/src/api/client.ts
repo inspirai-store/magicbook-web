@@ -18,10 +18,24 @@ export type ApiClientOptions = {
   baseUrl: string;
   /** 获取 JWT（建议存内存或安全存储；本项目先留钩子） */
   getAccessToken?: () => string | null;
+  /** 认证失败时的回调（401/403） */
+  onUnauthorized?: () => void;
 };
 
 export class ApiClient {
-  constructor(private readonly opts: ApiClientOptions) {}
+  private unauthorizedHandler?: () => void;
+
+  constructor(private readonly opts: ApiClientOptions) {
+    this.unauthorizedHandler = opts.onUnauthorized;
+  }
+
+  /**
+   * 设置认证失败回调
+   * @param handler 认证失败时执行的回调函数
+   */
+  setUnauthorizedHandler(handler: () => void) {
+    this.unauthorizedHandler = handler;
+  }
 
   private async request<T>(path: string, init?: RequestInit): Promise<T> {
     const headers = new Headers(init?.headers || {});
@@ -32,6 +46,12 @@ export class ApiClient {
 
     const resp = await fetch(`${this.opts.baseUrl}${path}`, { ...init, headers });
     if (!resp.ok) {
+      // 检测认证失败（401 Unauthorized 或 403 Forbidden）
+      if ((resp.status === 401 || resp.status === 403) && this.unauthorizedHandler) {
+        // 触发认证失败回调
+        this.unauthorizedHandler();
+      }
+
       let msg = resp.statusText;
       try {
         const j = await resp.json();
@@ -147,8 +167,10 @@ export async function generateAudio(text: string, voice: string = 'Kore', client
     text, 
     voice 
   });
-  // 返回 Data URL 格式，与 generateImage 保持一致，便于后端正确解析 MIME 类型
-  return `data:${resp.mime_type || 'audio/mpeg'};base64,${resp.audio_base64}`;
+  // 默认返回 Data URL 格式
+  // 注意：Gemini TTS 返回的是 PCM 格式，如果没有 MIME 类型，我们在此补充 pcm 以便于前端识别
+  const mimeType = resp.mime_type || 'audio/pcm';
+  return `data:${mimeType};base64,${resp.audio_base64}`;
 }
 
 

@@ -29,7 +29,9 @@ export async function decodeAudioData(
   sampleRate: number,
   numChannels: number,
 ): Promise<AudioBuffer> {
-  const dataInt16 = new Int16Array(data.buffer);
+  // 确保数据长度是 2 的倍数（Int16Array 每个元素占 2 字节）
+  const alignedLength = Math.floor(data.byteLength / 2) * 2;
+  const dataInt16 = new Int16Array(data.buffer, data.byteOffset, alignedLength / 2);
   const frameCount = dataInt16.length / numChannels;
   const buffer = ctx.createBuffer(numChannels, frameCount, sampleRate);
 

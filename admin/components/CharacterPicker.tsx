@@ -18,7 +18,6 @@ import {
   X, 
   Check, 
   ChevronDown, 
-  Loader2,
   Sparkles,
   Wand2,
   RefreshCw
@@ -220,7 +219,7 @@ export function CharacterPicker({
           className="flex-1 flex items-center justify-center gap-1.5 py-1.5 border border-dashed border-slate-300 rounded-lg text-slate-500 hover:border-primary hover:text-primary transition-colors"
         >
           {loading ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
           ) : (
             <>
               <Plus className="w-3.5 h-3.5" />
@@ -294,7 +293,7 @@ export function CharacterPicker({
                       >
                         {suggesting ? (
                           <>
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <Sparkles className="w-3.5 h-3.5 animate-pulse" />
                             AI 思考中...
                           </>
                         ) : (
@@ -325,7 +324,7 @@ export function CharacterPicker({
                                   className="shrink-0 p-1.5 bg-primary text-white rounded-md hover:bg-primary/90 transition-colors disabled:opacity-50"
                                 >
                                   {generatingCharId === `${suggestion.name}-${Date.now()}` ? (
-                                    <Loader2 className="w-3 h-3 animate-spin" />
+                                    <Sparkles className="w-3 h-3 animate-pulse" />
                                   ) : (
                                     <Sparkles className="w-3 h-3" />
                                   )}
@@ -373,7 +372,7 @@ export function CharacterPicker({
                   >
                     {creating ? (
                       <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <Sparkles className="w-3.5 h-3.5 animate-pulse" />
                         生成中...
                       </>
                     ) : (

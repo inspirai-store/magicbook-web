@@ -21,7 +21,7 @@ import {
   CheckCircle2,
   XCircle,
   AlertCircle,
-  Loader2,
+  Sparkles,
   ListChecks,
   BookOpen,
   Image as ImageIcon,
@@ -47,7 +47,7 @@ const statusConfigs: Record<string, { label: string; class: string; icon: any; b
     label: '生成中', 
     class: 'text-blue-600',
     bgClass: 'bg-blue-50 border-blue-200',
-    icon: Loader2 
+    icon: Sparkles 
   },
   completed: { 
     label: '已完成', 
@@ -207,7 +207,7 @@ export function TasksPage({ adminApi, onViewBook }: TasksPageProps) {
               }`}
             >
               <div className="flex items-center gap-2">
-                <Icon className={`w-4 h-4 ${config?.class || 'text-slate-400'} ${opt.value === 'running' ? 'animate-spin' : ''}`} />
+                <Icon className={`w-4 h-4 ${config?.class || 'text-slate-400'} ${opt.value === 'running' ? 'animate-pulse' : ''}`} />
                 <span className="text-xl font-black text-slate-900">{count}</span>
               </div>
               <p className="text-[10px] font-bold text-slate-500 mt-1 text-left">{opt.label}</p>
@@ -256,7 +256,7 @@ export function TasksPage({ adminApi, onViewBook }: TasksPageProps) {
                   <div className="flex items-start gap-3 md:gap-4">
                     {/* 左侧状态图标 */}
                     <div className={`w-10 h-10 md:w-12 md:h-12 rounded-xl flex items-center justify-center shrink-0 border ${status.bgClass}`}>
-                      <StatusIcon className={`w-5 h-5 md:w-6 md:h-6 ${status.class} ${task.status === 'running' ? 'animate-spin' : ''}`} />
+                      <StatusIcon className={`w-5 h-5 md:w-6 md:h-6 ${status.class} ${task.status === 'running' ? 'animate-pulse' : ''}`} />
                     </div>
 
                     {/* 中间内容 */}
