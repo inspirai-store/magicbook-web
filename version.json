@@ -3,9 +3,9 @@
   "components": {
     "api": {
       "test": {
-        "ver": 11,
-        "fingerprint": "48b6ed4b28a92871fcdf83d1af64485fed54dd58f9b462f54c9f107758c8b30b",
-        "prev_fingerprint": "9b0ef58faf1c7598ba5cda150f2af31315394803be771f1c2e3a6fc763a0844b"
+        "ver": 12,
+        "fingerprint": "50a621419f3786d804e4f91fb9995a32420d534209db94ec5a0385181172741c",
+        "prev_fingerprint": "48b6ed4b28a92871fcdf83d1af64485fed54dd58f9b462f54c9f107758c8b30b"
       },
       "uat": {
         "ver": 0,
@@ -15,9 +15,9 @@
     },
     "h5": {
       "test": {
-        "ver": 4,
-        "fingerprint": "3b5099630ec1183dd72d69d85ceeafe26c440fff3825cb9a8b52413c76f8dcc6",
-        "prev_fingerprint": "d6a1f80315d63cbbd2c241f31bee6c381f2a6968fb9581dfd82d0f5ef1ae38ed"
+        "ver": 5,
+        "fingerprint": "6ac3d2fff48023b4bd0f2261e9233644dd1699b0fb8d8679b895bb9cb98ee9a0",
+        "prev_fingerprint": "3b5099630ec1183dd72d69d85ceeafe26c440fff3825cb9a8b52413c76f8dcc6"
       },
       "uat": {
         "ver": 0,
@@ -27,9 +27,9 @@
     },
     "admin": {
       "test": {
-        "ver": 6,
-        "fingerprint": "4d6d9601ba90fa08ee556f9d1c44e733633b6b73ebc92bd867a092848cfb3b4c",
-        "prev_fingerprint": "2e0cfc08c87185e9f9295a812287322af8edda96338e8eea8562ac56e54c6b2a"
+        "ver": 7,
+        "fingerprint": "d428ee4700fd1a231e596b9ce88b5b29d6ba59c10ca94367164a9a970fd92496",
+        "prev_fingerprint": "4d6d9601ba90fa08ee556f9d1c44e733633b6b73ebc92bd867a092848cfb3b4c"
       },
       "uat": {
         "ver": 0,
