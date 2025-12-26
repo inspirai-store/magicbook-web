@@ -15,9 +15,9 @@
     },
     "h5": {
       "test": {
-        "ver": 3,
-        "fingerprint": "d6a1f80315d63cbbd2c241f31bee6c381f2a6968fb9581dfd82d0f5ef1ae38ed",
-        "prev_fingerprint": "faf1e323d550e5e811a6bc05052aa34d8fbb17c2158ca452b09e3f1048194ec8"
+        "ver": 4,
+        "fingerprint": "3b5099630ec1183dd72d69d85ceeafe26c440fff3825cb9a8b52413c76f8dcc6",
+        "prev_fingerprint": "d6a1f80315d63cbbd2c241f31bee6c381f2a6968fb9581dfd82d0f5ef1ae38ed"
       },
       "uat": {
         "ver": 0,
@@ -27,9 +27,9 @@
     },
     "admin": {
       "test": {
-        "ver": 5,
-        "fingerprint": "2e0cfc08c87185e9f9295a812287322af8edda96338e8eea8562ac56e54c6b2a",
-        "prev_fingerprint": "1b99321213afd69beaab2085aa88e3f68222dccba2972c693cc4df6fd2ab97d5"
+        "ver": 6,
+        "fingerprint": "4d6d9601ba90fa08ee556f9d1c44e733633b6b73ebc92bd867a092848cfb3b4c",
+        "prev_fingerprint": "2e0cfc08c87185e9f9295a812287322af8edda96338e8eea8562ac56e54c6b2a"
       },
       "uat": {
         "ver": 0,
