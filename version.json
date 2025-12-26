@@ -3,9 +3,9 @@
   "components": {
     "api": {
       "test": {
-        "ver": 10,
-        "fingerprint": "9b0ef58faf1c7598ba5cda150f2af31315394803be771f1c2e3a6fc763a0844b",
-        "prev_fingerprint": "73b41126f964dd43c5980ef09f5e7c672c8c299b833fc2d444a223b41fb8bd47"
+        "ver": 11,
+        "fingerprint": "48b6ed4b28a92871fcdf83d1af64485fed54dd58f9b462f54c9f107758c8b30b",
+        "prev_fingerprint": "9b0ef58faf1c7598ba5cda150f2af31315394803be771f1c2e3a6fc763a0844b"
       },
       "uat": {
         "ver": 0,
@@ -13,11 +13,11 @@
         "prev_fingerprint": ""
       }
     },
-    "book": {
+    "h5": {
       "test": {
-        "ver": 2,
-        "fingerprint": "faf1e323d550e5e811a6bc05052aa34d8fbb17c2158ca452b09e3f1048194ec8",
-        "prev_fingerprint": "98cd99e16f5a12b8cbe8d733a88d6168287f5dc715c796b10a92b0dc02d48a2a"
+        "ver": 3,
+        "fingerprint": "d6a1f80315d63cbbd2c241f31bee6c381f2a6968fb9581dfd82d0f5ef1ae38ed",
+        "prev_fingerprint": "faf1e323d550e5e811a6bc05052aa34d8fbb17c2158ca452b09e3f1048194ec8"
       },
       "uat": {
         "ver": 0,
@@ -27,9 +27,9 @@
     },
     "admin": {
       "test": {
-        "ver": 4,
-        "fingerprint": "1b99321213afd69beaab2085aa88e3f68222dccba2972c693cc4df6fd2ab97d5",
-        "prev_fingerprint": "579bc58a788aae2923315c77e28da8f7ae7cb53adc92c8d12c73a09567e47cf1"
+        "ver": 5,
+        "fingerprint": "2e0cfc08c87185e9f9295a812287322af8edda96338e8eea8562ac56e54c6b2a",
+        "prev_fingerprint": "1b99321213afd69beaab2085aa88e3f68222dccba2972c693cc4df6fd2ab97d5"
       },
       "uat": {
         "ver": 0,
