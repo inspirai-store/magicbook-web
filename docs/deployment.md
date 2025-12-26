@@ -49,8 +49,8 @@ docker push <your-registry>/magic-book-api:dev-latest
 
 #### 前端镜像（可选，静态文件可直接走 CDN/对象存储）
 \`\`\`bash
-# book 前端
-cd services/book && yarn build
+# H5 前端
+cd services/h5 && yarn build
 # 将 dist/ 上传到 CDN 或打包成 nginx 镜像
 \`\`\`
 

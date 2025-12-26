@@ -40,11 +40,11 @@ make go-dev  # 运行编译产物
 
 ### 4. 启动前端
 
-#### book 前端（用户侧）
+#### H5 前端（用户侧）
 \`\`\`bash
-make front-dev
+make h5-dev
 # 或
-cd services/book && yarn dev
+cd services/h5 && yarn dev
 \`\`\`
 访问: http://localhost:3000
 
@@ -61,7 +61,7 @@ cd services/admin && yarn dev
 ## 开发调试
 
 ### 前端热更新
-book 和 admin 都使用 Vite，代码修改后自动刷新。
+h5 和 admin 都使用 Vite，代码修改后自动刷新。
 
 ### 后端热更新
 推荐使用 \`air\` 或 \`reflex\`：
@@ -88,11 +88,10 @@ REDIS_PASSWORD=redispass
 JWT_SECRET=dev-secret-key
 \`\`\`
 
-### 前端 (book/)
-在 \`book/\` 创建 \`.env.local\`：
+### 前端 (h5/)
+在 \`services/h5/\` 创建 \`.env.local\`：
 \`\`\`env
 VITE_API_URL=http://localhost:8080
-GEMINI_API_KEY=your-gemini-key  # 后续迁移到后端后移除
 \`\`\`
 
 ## 常见问题
@@ -119,8 +118,8 @@ A: 后端已配置 CORS 中间件（\`Access-Control-Allow-Origin: *\`），生�
 | 命令 | 说明 |
 |------|------|
 | \`make help\` | 显示所有命令 |
-| \`make front-dev\` | 启动 book 前端开发服务器 |
-| \`make front\` | 构建 book 前端 |
+| \`make h5-dev\` | 启动 H5 前端开发服务器 |
+| \`make h5\` | 构建 H5 前端 |
 | \`make admin-dev\` | 启动 admin 前端开发服务器 |
 | \`make admin\` | 构建 admin 前端 |
 | \`make go\` | 编译 Go 后端 |
@@ -130,7 +129,7 @@ A: 后端已配置 CORS 中间件（\`Access-Control-Allow-Origin: *\`），生�
 
 ## 代码风格
 
-- **前端**: 使用 ESLint + Prettier（可通过 \`yarn workspace book lint\` 检查）
+- **前端**: 使用 ESLint + Prettier（可通过 \`yarn workspace h5 lint\` 检查）
 - **后端**: \`gofmt\` + \`golint\`（推荐 \`golangci-lint\`）
 
 ## 提交规范

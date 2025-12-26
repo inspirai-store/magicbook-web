@@ -1,0 +1,13 @@
+apiVersion: v2
+name: magic-book
+description: AI 绘本平台 - Magic Book Helm Chart
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - ai
+  - picture-book
+  - react
+  - go
+maintainers:
+  - name: Magic Book Team

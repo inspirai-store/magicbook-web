@@ -1,0 +1,49 @@
+Magic Book 已成功部署到 Kubernetes！
+
+{{- if .Values.ingress.enabled }}
+
+{{- range $service, $config := .Values.services }}
+{{- if $config.enabled }}
+{{- if and (index $.Values.ingress.hosts $service) (index $.Values.ingress.hosts $service) }}
+{{ $service | title }} 访问地址:
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ index $.Values.ingress.hosts $service }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{- end }}
+
+获取 Pod 状态:
+  kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }}
+
+查看服务日志:
+  kubectl logs -n {{ .Release.Namespace }} -l app.kubernetes.io/name={{ include "magic-book.name" . }}-api
+
+获取迁移 Job 日志:
+  kubectl logs -n {{ .Release.Namespace }} job/{{ include "magic-book.fullname" . }}-migrate
+
+升级部署:
+  helm upgrade {{ .Release.Name }} . -n {{ .Release.Namespace }}
+
+回滚部署:
+  helm rollback {{ .Release.Name }} -n {{ .Release.Namespace }}
+
+{{- if eq (include "magic-book.migrationEnabled" .) "true" }}
+
+迁移说明:
+  - 数据库迁移作为 Helm Hook 在安装/升级前自动执行
+  - 如果迁移失败，部署会自动中止
+  - 查看迁移日志: kubectl logs -n {{ .Release.Namespace }} job/{{ include "magic-book.fullname" . }}-migrate
+{{- end }}
+
+{{- if eq (include "magic-book.initEnabled" .) "true" }}
+
+初始化说明:
+  - Init Job 用于一次性初始化中间件（数据库、MinIO bucket）
+  - 首次部署后请将 init.enabled 设置为 false
+{{- end }}
+
+故障排查:
+  - 迁移失败: 检查数据库连接和权限，查看 Job 日志
+  - Pod 启动失败: 检查镜像拉取、环境变量、资源配置
+  - 服务无法访问: 检查 Ingress 配置和 DNS 解析

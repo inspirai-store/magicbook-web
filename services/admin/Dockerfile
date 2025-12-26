@@ -22,13 +22,14 @@ COPY package.json yarn.lock ./
 COPY core/ ./core/
 
 # 复制 admin 包
-COPY services/admin/package.json ./admin/
+RUN mkdir -p services/admin
+COPY services/admin/package.json ./services/admin/
 
 # 安装依赖（使用 workspace 模式）
 RUN yarn install --frozen-lockfile
 
 # 复制 admin 源代码
-COPY services/admin/ ./admin/
+COPY services/admin/ ./services/admin/
 
 # 设置环境变量并构建
 ENV VITE_API_URL=${VITE_API_URL}
@@ -71,7 +72,7 @@ server {
 EOF
 
 # 从 builder 阶段复制构建产物
-COPY --from=builder /build/admin/dist /usr/share/nginx/html
+COPY --from=builder /build/services/admin/dist /usr/share/nginx/html
 
 # 暴露端口
 EXPOSE 80
@@ -80,5 +81,5 @@ EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
     CMD wget --no-verbose --tries=1 --spider http://localhost/health || exit 1
 
-# 启动 nginx
-CMD ["nginx", "-g", "daemon off;"]
+# 启动 nginx（先打印环境变量）
+CMD ["sh", "-c", "echo '=== Admin Frontend Startup Config ===' && env | sort && echo '=====================================' && exec nginx -g 'daemon off;'"]

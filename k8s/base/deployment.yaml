@@ -108,28 +108,28 @@ spec:
           periodSeconds: 5
 
 ---
-# Book 用户前端 Deployment
+# H5 用户前端 Deployment
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: magic-book-book
+  name: magic-book-h5
   labels:
-    app: magic-book-book
+    app: magic-book-h5
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: magic-book-book
+      app: magic-book-h5
   template:
     metadata:
       labels:
-        app: magic-book-book
+        app: magic-book-h5
     spec:
       imagePullSecrets:
         - name: docker-registry-secret
       containers:
-      - name: book
-        image: magic-book-book:latest
+      - name: h5
+        image: magic-book-h5:latest
         ports:
         - containerPort: 80
         resources:

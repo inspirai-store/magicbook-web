@@ -1,0 +1,25 @@
+{{/*
+Service - 三服务通用模板
+*/}}
+{{- range $service, $config := .Values.services }}
+{{- if $config.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "magic-book.serviceName" (dict "name" $service "context" $) }}
+  labels:
+    app: magic-book-{{ $service }}
+    {{- include "magic-book.labels" $ | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app: magic-book-{{ $service }}
+    {{- include "magic-book.selectorLabels" $ | nindent 4 }}
+  ports:
+  - name: http
+    protocol: TCP
+    port: {{ $config.servicePort }}
+    targetPort: http
+{{- end }}
+{{- end }}

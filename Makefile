@@ -7,25 +7,26 @@
 #
 # 说明：
 # - dev 环境为本地开发，不部署到 K8s
-# - 组件：api（Go 后端）、book（用户前端）、admin（管理后台）
+# - 组件：api（Go 后端）、h5（用户前端）、admin（管理后台）
 # - 镜像构建/推送需要你已执行 docker login（目标仓库）
 
 .DEFAULT_GOAL := help
 .PHONY: help print-vars start-all stop-all show-access front-dev front admin-dev admin go go-dev up-local down-local
-.PHONY: test uat deploy build-temp retag preflight ensure-pushed
-.PHONY: image push image-api push-api image-book push-book image-admin push-admin
-.PHONY: apply status logs validate
-.PHONY: version-test version-uat version-all
+.PHONY: dev staging prod deploy build-temp retag preflight ensure-pushed
+.PHONY: image push image-api push-api image-h5 push-h5 image-admin push-admin
+.PHONY: apply status logs validate rollback history
+.PHONY: helm-lint helm-template helm-diff helm-status helm-history helm-migrate-logs helm-uninstall helm-upgrade-only
+.PHONY: version-dev version-staging version-prod version-all
 
 # ========= 可覆盖变量 =========
 ENV ?= test
 
 # 组件开关（默认全部构建）
-COMPONENTS ?= api book admin
+COMPONENTS ?= api h5 admin
 
 # 镜像仓库与 tag
 API_IMAGE_REPO ?= yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api
-BOOK_IMAGE_REPO ?= yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-book
+H5_IMAGE_REPO ?= yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-h5
 ADMIN_IMAGE_REPO ?= yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-admin
 
 # 版本管理脚本
@@ -33,7 +34,7 @@ VERSIONING ?= ./scripts/versioning.sh
 
 # 由 preflight 计算并导出；若不走 preflight，则回退为 ENV
 API_TAG ?= $(shell $(VERSIONING) tag api $(ENV) 2>/dev/null || echo $(ENV))
-BOOK_TAG ?= $(shell $(VERSIONING) tag book $(ENV) 2>/dev/null || echo $(ENV))
+H5_TAG ?= $(shell $(VERSIONING) tag h5 $(ENV) 2>/dev/null || echo $(ENV))
 ADMIN_TAG ?= $(shell $(VERSIONING) tag admin $(ENV) 2>/dev/null || echo $(ENV))
 
 # docker build/push 控制
@@ -57,8 +58,8 @@ help: ## 显示帮助信息
 	@echo "  show-access      - 显示服务访问地址（含二维码）"
 	@echo ""
 	@echo "前端相关:"
-	@echo "  front-dev        - 启动 book 前端开发服务器"
-	@echo "  front            - 构建 book 前端"
+	@echo "  front-dev        - 启动 H5 前端开发服务器"
+	@echo "  front            - 构建 H5 前端"
 	@echo "  admin-dev        - 启动 admin 前端开发服务器"
 	@echo "  admin            - 构建 admin 前端"
 	@echo "  h5-dev           - 启动 H5 前端开发服务器"
@@ -73,27 +74,41 @@ help: ## 显示帮助信息
 	@echo "  down-local       - 停止本地 Docker Compose"
 	@echo ""
 	@echo "K8s 发布（一键）:"
-	@echo "  test             - 一键发布到 test 环境（构建 + push + 部署）"
-	@echo "  uat              - 一键发布到 uat 环境（构建 + push + 部署）"
+	@echo "  dev              - 一键发布到 dev 环境（构建 + push + 部署）"
+	@echo "  staging          - 一键发布到 staging 环境（构建 + push + 部署）"
+	@echo "  prod             - 一键发布到 prod 环境（构建 + push + 部署）"
 	@echo ""
 	@echo "K8s 发布（单步）:"
 	@echo "  image            - 构建镜像"
 	@echo "  push             - 推送镜像"
-	@echo "  apply ENV=test   - 部署到 K8s"
-	@echo "  status ENV=test  - 查看 K8s 状态"
-	@echo "  logs ENV=test    - 查看 K8s 日志"
-	@echo "  validate ENV=test - 验证 K8s 配置"
+	@echo "  apply ENV=dev    - 部署到 K8s（Helm）"
+	@echo "  status ENV=dev   - 查看 K8s 状态"
+	@echo "  logs ENV=dev     - 查看 K8s 日志"
+	@echo "  validate ENV=dev - 验证 Helm Chart 配置"
+	@echo "  rollback ENV=dev - 回滚部署"
+	@echo "  history ENV=dev  - 查看部署历史"
+	@echo ""
+	@echo "Helm 调试命令:"
+	@echo "  helm-lint ENV=dev       - 运行 helm lint 检查 Chart"
+	@echo "  helm-template ENV=dev   - 渲染 Helm 模板用于调试"
+	@echo "  helm-diff ENV=dev       - 显示升级差异（需 helm diff 插件）"
+	@echo "  helm-status ENV=dev     - 查看 Helm Release 状态"
+	@echo "  helm-history ENV=dev    - 查看 Helm Release 历史"
+	@echo "  helm-migrate-logs ENV   - 查看迁移 Job 日志"
+	@echo "  helm-uninstall ENV=dev  - 卸载 Helm Release（危险）"
+	@echo "  helm-upgrade-only ENV   - 仅升级配置（不构建镜像）"
 	@echo ""
 	@echo "版本管理:"
-	@echo "  version-test     - 查看 test 环境版本"
-	@echo "  version-uat      - 查看 uat 环境版本"
-	@echo "  version-all      - 查看所有环境版本"
+	@echo "  version-dev     - 查看 dev 环境版本"
+	@echo "  version-staging - 查看 staging 环境版本"
+	@echo "  version-prod    - 查看 prod 环境版本"
+	@echo "  version-all     - 查看所有环境版本"
 
 print-vars: ## 打印当前变量（ENV/镜像/Tag/组件）
 	@echo "ENV=$(ENV)"
 	@echo "COMPONENTS=$(COMPONENTS)"
 	@echo "API_IMAGE=$(API_IMAGE_REPO):$(API_TAG)"
-	@echo "BOOK_IMAGE=$(BOOK_IMAGE_REPO):$(BOOK_TAG)"
+	@echo "H5_IMAGE=$(H5_IMAGE_REPO):$(H5_TAG)"
 	@echo "ADMIN_IMAGE=$(ADMIN_IMAGE_REPO):$(ADMIN_TAG)"
 	@echo "PUSH=$(PUSH)"
 	@echo "NOPUSH=$(NOPUSH)"
@@ -113,19 +128,11 @@ stop-all:
 show-access:
 	@scripts/show-access.sh
 
-# ========= 前端 book 相关 =========
-.PHONY: front-dev
-front-dev:
-	@echo "==> 启动 book 前端开发服务器..."
-	cd services/book && yarn dev
+# ========= 前端相关 =========
+.PHONY: front-dev front
+front-dev: h5-dev
+front: h5
 
-.PHONY: front
-front:
-	@echo "==> 构建 book 前端..."
-	yarn workspace book build
-	@echo "==> book 前端构建产物已输出到 services/book/dist/"
-
-# ========= 前端 admin 相关 =========
 .PHONY: admin-dev
 admin-dev:
 	@echo "==> 启动 admin 前端开发服务器..."
@@ -180,52 +187,52 @@ down-local:
 	@scripts/docker-down.sh
 
 # ========= 一键发布入口 =========
-test: ## 一键 test：构建并 push 镜像，然后部署
-	@$(MAKE) deploy ENV=test
+dev: ## 一键 dev：构建并 push 镜像，然后部署
+	@$(MAKE) deploy ENV=dev
 
-uat: ## 一键 uat：构建并 push 镜像，然后部署
-	@$(MAKE) deploy ENV=uat
+staging: ## 一键 staging：构建并 push 镜像，然后部署
+	@$(MAKE) deploy ENV=staging
 
-deploy: ## 一键部署：先构建 → 成功后 bump → retag → push → apply
-	# 步骤 1: 先用临时 tag 构建所有组件（失败则立即中止）
+prod: ## 一键 prod：构建并 push 镜像，然后部署
+	@$(MAKE) deploy ENV=prod
+
+deploy: ## 一键部署：构建 → bump 版本 → retag → push → Helm 部署
 	@echo "[INFO] ========== 步骤 1/5: 构建镜像（临时 tag） =========="
 	@$(MAKE) build-temp COMPONENTS="$(COMPONENTS)"
-	
-	# 步骤 2: 全部构建成功后才执行 preflight（bump version.json）
+
 	@echo "[INFO] ========== 步骤 2/5: Preflight（计算版本号） =========="
 	@push="$(PUSH)"; \
 	if [ -n "$(NOPUSH)" ]; then push=""; fi; \
 	$(MAKE) preflight ENV="$(ENV)" COMPONENTS="$(COMPONENTS)" PUSH="$$push"
-	
-	# 步骤 3: 计算正式 tag 并 retag
+
 	@echo "[INFO] ========== 步骤 3/5: Retag（临时 -> 正式版本号） =========="
-	@api_tag=""; book_tag=""; admin_tag=""; \
+	@api_tag=""; h5_tag=""; admin_tag=""; \
 	if echo " $(COMPONENTS) " | grep -q " api "; then \
 		api_tag="$$( $(VERSIONING) tag api "$(ENV)" )"; \
 		echo "[INFO] computed api_tag=$$api_tag"; \
 	fi; \
-	if echo " $(COMPONENTS) " | grep -q " book "; then \
-		book_tag="$$( $(VERSIONING) tag book "$(ENV)" )"; \
-		echo "[INFO] computed book_tag=$$book_tag"; \
+	if echo " $(COMPONENTS) " | grep -q " h5 "; then \
+		h5_tag="$$( $(VERSIONING) tag h5 "$(ENV)" )"; \
+		echo "[INFO] computed h5_tag=$$h5_tag"; \
 	fi; \
 	if echo " $(COMPONENTS) " | grep -q " admin "; then \
 		admin_tag="$$( $(VERSIONING) tag admin "$(ENV)" )"; \
 		echo "[INFO] computed admin_tag=$$admin_tag"; \
 	fi; \
-	$(MAKE) print-vars ENV="$(ENV)" COMPONENTS="$(COMPONENTS)" API_TAG="$$api_tag" BOOK_TAG="$$book_tag" ADMIN_TAG="$$admin_tag"; \
-	$(MAKE) retag COMPONENTS="$(COMPONENTS)" API_TAG="$$api_tag" BOOK_TAG="$$book_tag" ADMIN_TAG="$$admin_tag"; \
+	$(MAKE) print-vars ENV="$(ENV)" COMPONENTS="$(COMPONENTS)" API_TAG="$$api_tag" H5_TAG="$$h5_tag" ADMIN_TAG="$$admin_tag"; \
+	$(MAKE) retag COMPONENTS="$(COMPONENTS)" API_TAG="$$api_tag" H5_TAG="$$h5_tag" ADMIN_TAG="$$admin_tag"; \
 	\
 	echo "[INFO] ========== 步骤 4/5: Push（推送到远端仓库） =========="; \
 	if [ -n "$(NOPUSH)" ]; then \
 	  echo "跳过 push（NOPUSH=$(NOPUSH)）"; \
 	elif [ -n "$(PUSH)" ]; then \
-	  $(MAKE) ensure-pushed ENV="$(ENV)" COMPONENTS="$(COMPONENTS)" API_TAG="$$api_tag" BOOK_TAG="$$book_tag" ADMIN_TAG="$$admin_tag"; \
+	  $(MAKE) ensure-pushed ENV="$(ENV)" COMPONENTS="$(COMPONENTS)" API_TAG="$$api_tag" H5_TAG="$$h5_tag" ADMIN_TAG="$$admin_tag"; \
 	else \
 	  echo "跳过 push（PUSH 为空）"; \
 	fi; \
 	\
-	echo "[INFO] ========== 步骤 5/5: Apply（部署到 K8s） =========="; \
-	$(MAKE) apply ENV="$(ENV)" API_TAG="$$api_tag" BOOK_TAG="$$book_tag" ADMIN_TAG="$$admin_tag"
+	echo "[INFO] ========== 步骤 5/5: Helm 部署到 K8s =========="; \
+	$(MAKE) apply ENV="$(ENV)" API_TAG="$$api_tag" H5_TAG="$$h5_tag" ADMIN_TAG="$$admin_tag"
 
 # ========= 版本/Tag 预处理 =========
 preflight: ## 预处理：按 version.json 计算 tag；自动 bump+commit+push（必要时 rebase 重试）
@@ -242,8 +249,8 @@ preflight: ## 预处理：按 version.json 计算 tag；自动 bump+commit+push�
 	    changed="$${out##*|}"; \
 	    if [ "$$changed" = "1" ]; then changed_any=1; fi; \
 	  fi; \
-	  if echo " $(COMPONENTS) " | grep -q " book "; then \
-	    out="$$( $(VERSIONING) bump-apply book "$$env" )"; \
+	  if echo " $(COMPONENTS) " | grep -q " h5 "; then \
+	    out="$$( $(VERSIONING) bump-apply h5 "$$env" )"; \
 	    changed="$${out##*|}"; \
 	    if [ "$$changed" = "1" ]; then changed_any=1; fi; \
 	  fi; \
@@ -275,18 +282,18 @@ build-temp: ## 使用临时 tag 构建所有组件镜像（构建失败则立即
 		echo "[INFO] 构建 API..."; \
 		$(DOCKER) build -t "$(API_IMAGE_REPO):$(TEMP_TAG)" -f services/api/Dockerfile . || exit 1; \
 	fi
-	@if echo " $(COMPONENTS) " | grep -q " book "; then \
-		echo "[INFO] 构建 Book..."; \
+	@if echo " $(COMPONENTS) " | grep -q " h5 "; then \
+		echo "[INFO] 构建 H5..."; \
 		api_url=""; \
 		case "$(ENV)" in \
 			test) api_url="https://book-api.inner.inspirai.store";; \
 			uat) api_url="https://book-api.uat.inspirai.store";; \
 			*) api_url="http://localhost:8080";; \
 		esac; \
-		echo "[INFO] Book 构建参数: VITE_API_URL=$$api_url"; \
+		echo "[INFO] H5 构建参数: VITE_API_URL=$$api_url"; \
 		$(DOCKER) build \
 			--build-arg VITE_API_URL="$$api_url" \
-			-t "$(BOOK_IMAGE_REPO):$(TEMP_TAG)" -f services/book/Dockerfile . || exit 1; \
+			-t "$(H5_IMAGE_REPO):$(TEMP_TAG)" -f services/h5/Dockerfile . || exit 1; \
 	fi
 	@if echo " $(COMPONENTS) " | grep -q " admin "; then \
 		echo "[INFO] 构建 Admin..."; \
@@ -309,9 +316,9 @@ retag: ## 将临时 tag 重新标记为正式版本号
 		echo "[INFO] Retag API: $(TEMP_TAG) -> $(API_TAG)"; \
 		$(DOCKER) tag "$(API_IMAGE_REPO):$(TEMP_TAG)" "$(API_IMAGE_REPO):$(API_TAG)"; \
 	fi
-	@if echo " $(COMPONENTS) " | grep -q " book "; then \
-		echo "[INFO] Retag Book: $(TEMP_TAG) -> $(BOOK_TAG)"; \
-		$(DOCKER) tag "$(BOOK_IMAGE_REPO):$(TEMP_TAG)" "$(BOOK_IMAGE_REPO):$(BOOK_TAG)"; \
+	@if echo " $(COMPONENTS) " | grep -q " h5 "; then \
+		echo "[INFO] Retag H5: $(TEMP_TAG) -> $(H5_TAG)"; \
+		$(DOCKER) tag "$(H5_IMAGE_REPO):$(TEMP_TAG)" "$(H5_IMAGE_REPO):$(H5_TAG)"; \
 	fi
 	@if echo " $(COMPONENTS) " | grep -q " admin "; then \
 		echo "[INFO] Retag Admin: $(TEMP_TAG) -> $(ADMIN_TAG)"; \
@@ -331,18 +338,18 @@ ensure-pushed: ## 镜像推送校验：远端不存在则 push
 	  docker push "$$target"; \
 	}; \
 	if echo " $(COMPONENTS) " | grep -q " api "; then check_and_push "$(API_IMAGE_REPO)" "$(API_TAG)"; fi; \
-	if echo " $(COMPONENTS) " | grep -q " book "; then check_and_push "$(BOOK_IMAGE_REPO)" "$(BOOK_TAG)"; fi; \
+	if echo " $(COMPONENTS) " | grep -q " h5 "; then check_and_push "$(H5_IMAGE_REPO)" "$(H5_TAG)"; fi; \
 	if echo " $(COMPONENTS) " | grep -q " admin "; then check_and_push "$(ADMIN_IMAGE_REPO)" "$(ADMIN_TAG)"; fi
 
 # ========= 镜像（单组件） =========
 image: ## 构建镜像（默认构建所有组件，可用 COMPONENTS=api 指定）
 	@if echo " $(COMPONENTS) " | grep -q " api "; then $(MAKE) image-api; fi
-	@if echo " $(COMPONENTS) " | grep -q " book "; then $(MAKE) image-book; fi
+	@if echo " $(COMPONENTS) " | grep -q " h5 "; then $(MAKE) image-h5; fi
 	@if echo " $(COMPONENTS) " | grep -q " admin "; then $(MAKE) image-admin; fi
 
 push: ## 推送镜像（兼容保留）：建议改用 ensure-pushed
 	@if echo " $(COMPONENTS) " | grep -q " api "; then $(MAKE) push-api; fi
-	@if echo " $(COMPONENTS) " | grep -q " book "; then $(MAKE) push-book; fi
+	@if echo " $(COMPONENTS) " | grep -q " h5 "; then $(MAKE) push-h5; fi
 	@if echo " $(COMPONENTS) " | grep -q " admin "; then $(MAKE) push-admin; fi
 
 image-api: ## 构建 API 镜像
@@ -353,8 +360,8 @@ push-api: ## 推送 API 镜像
 	@echo "推送 API 镜像：$(API_IMAGE_REPO):$(API_TAG)"
 	@$(DOCKER) push "$(API_IMAGE_REPO):$(API_TAG)"
 
-image-book: ## 构建 Book 镜像
-	@echo "构建 Book 镜像：$(BOOK_IMAGE_REPO):$(BOOK_TAG)"
+image-h5: ## 构建 H5 镜像
+	@echo "构建 H5 镜像：$(H5_IMAGE_REPO):$(H5_TAG)"
 	@api_url=""; \
 	case "$(ENV)" in \
 		test) api_url="https://book-api.inner.inspirai.store";; \
@@ -363,11 +370,11 @@ image-book: ## 构建 Book 镜像
 	esac; \
 	$(DOCKER) build \
 		--build-arg VITE_API_URL="$$api_url" \
-		-t "$(BOOK_IMAGE_REPO):$(BOOK_TAG)" -f services/book/Dockerfile .
+		-t "$(H5_IMAGE_REPO):$(H5_TAG)" -f services/h5/Dockerfile .
 
-push-book: ## 推送 Book 镜像
-	@echo "推送 Book 镜像：$(BOOK_IMAGE_REPO):$(BOOK_TAG)"
-	@$(DOCKER) push "$(BOOK_IMAGE_REPO):$(BOOK_TAG)"
+push-h5: ## 推送 H5 镜像
+	@echo "推送 H5 镜像：$(H5_IMAGE_REPO):$(H5_TAG)"
+	@$(DOCKER) push "$(H5_IMAGE_REPO):$(H5_TAG)"
 
 image-admin: ## 构建 Admin 镜像
 	@echo "构建 Admin 镜像：$(ADMIN_IMAGE_REPO):$(ADMIN_TAG)"
@@ -386,9 +393,9 @@ push-admin: ## 推送 Admin 镜像
 	@$(DOCKER) push "$(ADMIN_IMAGE_REPO):$(ADMIN_TAG)"
 
 # ========= K8s 操作 =========
-apply: ## 部署到 K8s
+apply: ## 部署到 K8s（Helm）
 	@API_IMAGE_REPO="$(API_IMAGE_REPO)" API_TAG="$(API_TAG)" \
-	 BOOK_IMAGE_REPO="$(BOOK_IMAGE_REPO)" BOOK_TAG="$(BOOK_TAG)" \
+	 H5_IMAGE_REPO="$(H5_IMAGE_REPO)" H5_TAG="$(H5_TAG)" \
 	 ADMIN_IMAGE_REPO="$(ADMIN_IMAGE_REPO)" ADMIN_TAG="$(ADMIN_TAG)" \
 	 ./scripts/k8s-deploy.sh "$(ENV)" apply
 
@@ -398,35 +405,86 @@ status: ## 查看 K8s 状态
 logs: ## 查看 K8s 日志
 	@./scripts/k8s-deploy.sh "$(ENV)" logs
 
-validate: ## 验证 K8s 配置
+validate: ## 验证 Helm Chart 配置
 	@./scripts/k8s-deploy.sh "$(ENV)" validate
 
-# ========= 版本管理 =========
-version-test: ## 显示 test 环境的版本 tag
-	@echo "=== Test 环境版本信息 ==="
-	@echo "版本: $$($(VERSIONING) version)"
-	@echo ""
-	@echo "镜像标签:"
-	@echo "  API:   $(API_IMAGE_REPO):$$($(VERSIONING) tag api test)"
-	@echo "  Book:  $(BOOK_IMAGE_REPO):$$($(VERSIONING) tag book test)"
-	@echo "  Admin: $(ADMIN_IMAGE_REPO):$$($(VERSIONING) tag admin test)"
+rollback: ## 回滚部署
+	@./scripts/k8s-deploy.sh "$(ENV)" rollback
 
-version-uat: ## 显示 uat 环境的版本 tag
-	@echo "=== UAT 环境版本信息 ==="
+history: ## 查看部署历史
+	@./scripts/k8s-deploy.sh "$(ENV)" history
+
+# ========= Helm 调试命令 =========
+helm-lint: ## 运行 helm lint 检查 Chart
+	helm lint ./helm/magic-book -f ./config/helm/values-$(ENV).yaml
+
+helm-template: ## 渲染 Helm 模板用于调试
+	helm template test ./helm/magic-book -f ./config/helm/values-$(ENV).yaml --debug
+
+helm-diff: ## 显示 Helm 升级差异（需要 helm diff 插件）
+	@namespace=$$(case "$(ENV)" in dev) echo "yuni-ai-test" ;; staging) echo "yuni-ai-uat" ;; prod) echo "yuni-ai-prod" ;; esac); \
+	helm diff upgrade magic-book-$(ENV) ./helm/magic-book -n $$namespace -f ./config/helm/values-$(ENV).yaml
+
+helm-migrate-logs: ## 查看迁移 Job 日志
+	@./scripts/k8s-deploy.sh "$(ENV)" logs-migrate
+
+helm-status: ## 查看 Helm Release 状态
+	@./scripts/k8s-deploy.sh "$(ENV)" status
+
+helm-history: ## 查看 Helm Release 历史
+	@./scripts/k8s-deploy.sh "$(ENV)" history
+
+helm-uninstall: ## 卸载 Helm Release（危险操作！）
+	@echo "⚠️  警告：即将卸载 $(ENV) 环境的 Helm Release！"; \
+	read -p "确认卸载？(输入 yes 继续): " confirmation; \
+	if [ "$$confirmation" = "yes" ]; then \
+		namespace=$$(case "$(ENV)" in dev) echo "yuni-ai-test" ;; staging) echo "yuni-ai-uat" ;; prod) echo "yuni-ai-prod" ;; esac); \
+		helm uninstall magic-book-$(ENV) -n $$namespace; \
+	else \
+		echo "已取消卸载"; \
+	fi
+
+helm-upgrade-only: ## 仅升级部署（不构建镜像），用于快速更新配置
+	@echo "[INFO] 仅升级 $(ENV) 环境（不构建镜像）"; \
+	./scripts/k8s-deploy.sh "$(ENV)" apply
+
+# ========= 版本管理 =========
+version-dev: ## 显示 dev 环境的版本 tag
+	@echo "=== Dev 环境版本信息 ==="
 	@echo "版本: $$($(VERSIONING) version)"
 	@echo ""
 	@echo "镜像标签:"
-	@echo "  API:   $(API_IMAGE_REPO):$$($(VERSIONING) tag api uat)"
-	@echo "  Book:  $(BOOK_IMAGE_REPO):$$($(VERSIONING) tag book uat)"
-	@echo "  Admin: $(ADMIN_IMAGE_REPO):$$($(VERSIONING) tag admin uat)"
+	@echo "  API:   $(API_IMAGE_REPO):$$($(VERSIONING) tag api dev)"
+	@echo "  H5:    $(H5_IMAGE_REPO):$$($(VERSIONING) tag h5 dev)"
+	@echo "  Admin: $(ADMIN_IMAGE_REPO):$$($(VERSIONING) tag admin dev)"
+
+version-staging: ## 显示 staging 环境的版本 tag
+	@echo "=== Staging 环境版本信息 ==="
+	@echo "版本: $$($(VERSIONING) version)"
+	@echo ""
+	@echo "镜像标签:"
+	@echo "  API:   $(API_IMAGE_REPO):$$($(VERSIONING) tag api staging)"
+	@echo "  H5:    $(H5_IMAGE_REPO):$$($(VERSIONING) tag h5 staging)"
+	@echo "  Admin: $(ADMIN_IMAGE_REPO):$$($(VERSIONING) tag admin staging)"
+
+version-prod: ## 显示 prod 环境的版本 tag
+	@echo "=== Prod 环境版本信息 ==="
+	@echo "版本: $$($(VERSIONING) version)"
+	@echo ""
+	@echo "镜像标签:"
+	@echo "  API:   $(API_IMAGE_REPO):$$($(VERSIONING) tag api prod)"
+	@echo "  H5:    $(H5_IMAGE_REPO):$$($(VERSIONING) tag h5 prod)"
+	@echo "  Admin: $(ADMIN_IMAGE_REPO):$$($(VERSIONING) tag admin prod)"
 
 version-all: ## 显示所有环境的版本 tag
 	@echo "=========================================="
 	@echo "所有环境版本概览"
 	@echo "=========================================="
 	@echo ""
-	@$(MAKE) version-test
+	@$(MAKE) version-dev
 	@echo ""
-	@$(MAKE) version-uat
+	@$(MAKE) version-staging
+	@echo ""
+	@$(MAKE) version-prod
 	@echo ""
 	@echo "=========================================="

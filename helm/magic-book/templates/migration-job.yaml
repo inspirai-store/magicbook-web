@@ -1,0 +1,105 @@
+{{/*
+Migration Job - 数据库迁移和种子数据初始化
+作为 Helm Hook 在安装/升级前自动执行
+失败时会阻止部署，需要人工处理
+*/}}
+{{- if eq (include "magic-book.migrationEnabled" .) "true" }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "magic-book.fullname" . }}-migrate
+  labels:
+    app: magic-book-migrate
+    {{- include "magic-book.labels" . | nindent 4 }}
+  annotations:
+    # Helm Hook 注解：在安装和升级前执行
+    "helm.sh/hook": pre-install,pre-upgrade
+    # Hook 权重：负数确保优先级高于其他资源
+    "helm.sh/hook-weight": "-5"
+    # Hook 删除策略：成功后删除，下次部署前删除旧 Hook
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  ttlSecondsAfterFinished: {{ .Values.migration.ttlSecondsAfterFinished }}
+  backoffLimit: {{ .Values.migration.backoffLimit }}
+  template:
+    metadata:
+      labels:
+        app: magic-book-migrate
+    spec:
+      restartPolicy: Never
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: migrate
+        image: "{{ .Values.image.api.repository }}:{{ .Values.image.api.tag }}"
+        imagePullPolicy: {{ .Values.image.api.pullPolicy }}
+        command: ["/app/api", "--migrate"]
+        env:
+        - name: ENV
+          value: {{ .Values.global.env | quote }}
+        # MySQL
+        - name: MYSQL_DSN
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "magic-book.fullname" . }}
+              key: mysql-dsn
+        # Redis
+        - name: REDIS_ADDR
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "magic-book.fullname" . }}
+              key: redis-addr
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "magic-book.fullname" . }}
+              key: redis-password
+        - name: REDIS_DB
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "magic-book.fullname" . }}
+              key: redis-db
+        # JWT
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "magic-book.fullname" . }}
+              key: jwt-secret
+        # MinIO
+        - name: MINIO_ENDPOINT
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "magic-book.fullname" . }}
+              key: minio-endpoint
+        - name: MINIO_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "magic-book.fullname" . }}
+              key: minio-access-key
+        - name: MINIO_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "magic-book.fullname" . }}
+              key: minio-secret-key
+        - name: MINIO_BUCKET
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "magic-book.fullname" . }}
+              key: minio-bucket
+        - name: MINIO_USE_SSL
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "magic-book.fullname" . }}
+              key: minio-use-ssl
+        # GenAI
+        - name: GEMINI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "magic-book.fullname" . }}
+              key: gemini-api-key
+        resources:
+          {{- toYaml .Values.migration.resources | nindent 10 }}
+{{- end }}

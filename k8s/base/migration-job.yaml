@@ -48,4 +48,36 @@ spec:
             secretKeyRef:
               name: magic-book-secret
               key: jwt-secret
+        # MinIO（迁移不直接使用，但 config.Load 需要完整配置以便打印）
+        - name: MINIO_ENDPOINT
+          valueFrom:
+            configMapKeyRef:
+              name: magic-book-config
+              key: minio-endpoint
+        - name: MINIO_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: magic-book-secret
+              key: minio-access-key
+        - name: MINIO_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: magic-book-secret
+              key: minio-secret-key
+        - name: MINIO_BUCKET
+          valueFrom:
+            configMapKeyRef:
+              name: magic-book-config
+              key: minio-bucket
+        - name: MINIO_USE_SSL
+          valueFrom:
+            configMapKeyRef:
+              name: magic-book-config
+              key: minio-use-ssl
+        # GenAI
+        - name: GEMINI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: magic-book-secret
+              key: gemini-api-key
 

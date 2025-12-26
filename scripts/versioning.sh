@@ -18,7 +18,7 @@ VERSION_FILE="${PROJECT_ROOT}/version.json"
 # 组件目录映射
 declare -A COMPONENT_DIRS=(
   ["api"]="services/api"
-  ["book"]="services/book"
+  ["h5"]="services/h5"
   ["admin"]="services/admin"
 )
 

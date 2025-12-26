@@ -19,8 +19,8 @@ images:
   - name: magic-book-api
     newName: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api
     newTag: latest
-  - name: magic-book-book
-    newName: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-book
+  - name: magic-book-h5
+    newName: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-h5
     newTag: latest
   - name: magic-book-admin
     newName: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-admin
@@ -29,7 +29,7 @@ images:
 replicas:
   - name: magic-book-api
     count: 2
-  - name: magic-book-book
+  - name: magic-book-h5
     count: 2
   - name: magic-book-admin
     count: 1

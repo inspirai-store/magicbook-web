@@ -3,10 +3,10 @@ kind: Kustomization
 
 namespace: yuni-ai-test
 
-resources:
-  - ../../base
   # 敏感信息不入库：请从 k8s/secrets/secrets.example.yaml 复制生成 overlays/dev/secrets.yaml
-  - secrets.yaml
+resources:
+- ../../base
+- secrets.yaml
 
 namePrefix: dev-
 
@@ -16,39 +16,37 @@ commonLabels:
 # 镜像配置：由部署脚本动态设置 tag
 # 使用 kustomize edit set image 命令注入正式版本号
 images:
-  - name: magic-book-api
-    newName: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api
-    newTag: latest
-  - name: magic-book-book
-    newName: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-book
-    newTag: latest
-  - name: magic-book-admin
-    newName: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-admin
-    newTag: latest
+- name: magic-book-admin
+  newName: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-admin
+  newTag: 0.1.0-test-7
+- name: magic-book-api
+  newName: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api
+  newTag: 0.1.0-test-12
+- name: magic-book-h5
+  newName: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-h5
+  newTag: 0.1.0-test-5
 
 replicas:
-  - name: magic-book-api
-    count: 2
-  - name: magic-book-book
-    count: 2
-  - name: magic-book-admin
-    count: 1
+- count: 2
+  name: magic-book-api
+- count: 2
+  name: magic-book-h5
+- count: 1
+  name: magic-book-admin
 
 patchesStrategicMerge:
-  - ingress-patch.yaml
-  - deployment-patch.yaml
+- ingress-patch.yaml
+- deployment-patch.yaml
 
-# ConfigMap 生成器：覆盖 base 配置，使用公共中间件
+# ConfigMap 生成器：覆盖 base 配置，使用 .env.test 中的集群内部服务地址
+      # Redis 配置 - 使用 dev-services 命名空间的集群内部地址，db=1 用于 test 环境隔离
+      # MinIO 配置 - 使用 dev-services 命名空间的集群内部地址
 configMapGenerator:
-  - name: magic-book-config
-    behavior: replace
-    literals:
-      # Redis 配置 - 公共中间件，db=1 用于 test 环境隔离
-      - redis-addr=192.168.50.154:30379
-      - redis-db=1
-      # MinIO 配置 - 公共中间件
-      - minio-endpoint=192.168.50.154:30900
-      - minio-bucket=book-test
-      - minio-use-ssl=false
-
-## Secret 不使用 generator（避免把明文写进仓库）
+- behavior: replace
+  literals:
+  - redis-addr=redis.dev-services.svc.cluster.local:6379
+  - redis-db=1
+  - minio-endpoint=minio-api.dev-services.svc.cluster.local:9000
+  - minio-bucket=magicbook
+  - minio-use-ssl=false
+  name: magic-book-config

@@ -17,7 +17,7 @@ Magic Book 是一个 **AI 驱动的儿童绘本生成与管理平台**，采用�
 
 | 层级 | 技术 |
 |------|------|
-| 用户前端 (`book/`) | Vite + React 19 + TypeScript |
+| 用户前端 (`h5/`) | Vite + React 19 + TypeScript |
 | 管理后台 (`admin/`) | Vite + React 19 + TypeScript |
 | 共享库 (`core/`) | TypeScript（API client、types、services） |
 | 后端 (`go/`) | Go 1.23 + Gin + GORM + JWT |
@@ -28,27 +28,23 @@ Magic Book 是一个 **AI 驱动的儿童绘本生成与管理平台**，采用�
 
 ```
 magic-book/
-├── book/                   # 用户前端（端口 3000）
-│   ├── App.tsx             # 主应用
-│   ├── components/         # 组件（BookViewer, Library, Layout）
-│   ├── services/           # 服务（geminiService, storageService）
-│   └── vite.config.ts
-├── admin/                  # 管理后台（端口 3001）
-│   ├── App.tsx
-│   └── pages/              # 页面（LoginPage, BooksPage, CreateBookPage）
+├── services/
+│   ├── h5/                 # 用户前端（端口 3000）
+│   │   ├── src/App.tsx     # 主应用
+│   │   ├── src/pages/      # 页面（GalleryPage, ReaderPage, FavoritesPage）
+│   │   └── vite.config.ts
+│   ├── admin/              # 管理后台（端口 3001）
+│   │   ├── App.tsx
+│   │   └── pages/          # 页面（LoginPage, BooksPage, CreateBookPage）
+│   └── api/                # Go 后端（端口 8080）
+│       ├── cmd/api/main.go # 入口
+│       └── internal/
 ├── core/                   # 前端共享库
 │   └── src/
 │       ├── api/            # API 客户端
-│       │   ├── client.ts       # 通用 HTTP 客户端
-│       │   ├── cAuthApi.ts     # C 端认证 API
-│       │   ├── cBooksApi.ts    # C 端书籍 API
-│       │   └── favoritesApi.ts # 收藏 API
 │       ├── services/
-│       │   └── favoriteService.ts  # IndexedDB 收藏服务
 │       └── types.ts        # 共享类型定义
-├── go/                     # Go 后端（端口 8080）
-│   ├── cmd/api/main.go     # 入口
-│   └── internal/
+```
 │       ├── config/         # 配置（环境变量）
 │       ├── db/             # 数据模型（User, CUser, Book, Favorite）
 │       ├── handlers/       # HTTP 处理器
@@ -69,15 +65,15 @@ magic-book/
 
 ```bash
 # 前端开发
-make front-dev          # 启动 book 用户前端（http://localhost:3000）
+make front-dev          # 启动 H5 用户前端（http://localhost:3000）
 make admin-dev          # 启动 admin 管理后台（http://localhost:3001）
 
 # 后端开发
-make go                 # 编译 Go 后端到 debug/bin/api
+make go                 # 编译 Go 后端
 make go-dev             # 运行 Go 后端（http://localhost:8080）
 
 # 构建
-make front              # 构建 book 前端
+make front              # 构建 H5 前端
 make admin              # 构建 admin 前端
 
 # 部署
@@ -170,13 +166,13 @@ CREATE TABLE favorites (id, user_id, book_id, created_at);
 ### 前端开发
 
 - 使用 Yarn Workspaces（不是 pnpm）
-- `core/` 是共享库，被 `book/` 和 `admin/` 引用
+- `core/` 是共享库，被 `h5/` 和 `admin/` 引用
 - 前端类型定义在 `core/src/types.ts`
 - API 客户端在 `core/src/api/`
 
 ### 后端开发
 
-- 入口在 `go/cmd/api/main.go`
+- 入口在 `services/api/cmd/api/main.go`
 - 配置通过环境变量注入（`internal/config/config.go`）
 - 数据模型在 `internal/db/models.go`
 - 路由注册在 `internal/routes/routes.go`
@@ -195,7 +191,7 @@ CREATE TABLE favorites (id, user_id, book_id, created_at);
 - [x] Mock 微信授权接口
 - [x] C 端用户数据模型
 - [x] 本地收藏 + 登录同步
-- [x] book 前端只读改造
+- [x] h5 前端只读改造
 
 ### Phase 2：真实微信小程序
 

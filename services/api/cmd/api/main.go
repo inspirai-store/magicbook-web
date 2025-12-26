@@ -32,6 +32,8 @@ func main() {
 	if err != nil {
 		log.Fatalf("无法加载配置: %v", err)
 	}
+	// 启动时打印配置（敏感信息已脱敏）
+	cfg.Print()
 
 	// 初始化数据库
 	if err := db.InitMySQL(cfg.MySQLDSN); err != nil {

@@ -18,7 +18,7 @@ spec:
             name: magic-book-api
             port:
               number: 80
-  # Book 用户前端 - Test 环境
+  # H5 用户前端 - Test 环境
   - host: book.inner.inspirai.store
     http:
       paths:
@@ -26,7 +26,7 @@ spec:
         pathType: Prefix
         backend:
           service:
-            name: magic-book-book
+            name: magic-book-h5
             port:
               number: 80
   # Admin 管理后台 - Test 环境

@@ -1,0 +1,213 @@
+# 默认配置文件 - Magic Book Helm Chart
+
+global:
+  # 环境变量
+  env: production
+  # 镜像拉取密钥
+  imagePullSecrets: []
+  # 如果使用私有镜像仓库，配置：
+  # imagePullSecrets:
+  #   - name: docker-registry-secret
+
+# 覆盖 Chart 名称
+nameOverride: ""
+fullnameOverride: ""
+
+# 镜像配置
+image:
+  api:
+    repository: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api
+    tag: latest
+    pullPolicy: IfNotPresent
+  h5:
+    repository: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-h5
+    tag: latest
+    pullPolicy: IfNotPresent
+  admin:
+    repository: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-admin
+    tag: latest
+    pullPolicy: IfNotPresent
+
+# 副本数配置
+replicas:
+  api: 2
+  h5: 2
+  admin: 1
+
+# 服务配置
+services:
+  api:
+    port: 8080
+    servicePort: 80
+    enabled: true
+  h5:
+    port: 80
+    servicePort: 80
+    enabled: true
+  admin:
+    port: 80
+    servicePort: 80
+    enabled: true
+
+# Ingress 配置
+ingress:
+  enabled: true
+  className: traefik
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+  hosts:
+    api: api.magic-book.example.com
+    h5: magic-book.example.com
+    admin: admin.magic-book.example.com
+  tls: []
+  # 如需启用 TLS，配置：
+  # tls:
+  #   - hosts:
+  #       - api.magic-book.example.com
+  #       - magic-book.example.com
+  #       - admin.magic-book.example.com
+  #     secretName: magic-book-tls
+
+# ConfigMap 配置（非敏感配置）
+configMap:
+  redis:
+    addr: redis.default.svc.cluster.local:6379
+    db: "0"
+  minio:
+    endpoint: minio.default.svc.cluster.local:9000
+    bucket: magicbook
+    useSSL: "false"
+
+# Secret 配置（敏感信息）
+# 注意：生产环境建议使用预创建的 Secret 或 --set-file
+secret:
+  create: false  # 设为 true 会从 values 创建 Secret（不推荐生产）
+  mysqlDSN: root:password@tcp(mysql-service:3306)/magicbook?charset=utf8mb4&parseTime=True&loc=Local
+  redisPassword: ""
+  jwtSecret: change-me-in-production
+  minioAccessKey: minioadmin
+  minioSecretKey: minioadmin
+  geminiApiKey: ""
+
+# 数据库迁移 Job 配置
+migration:
+  enabled: true
+  ttlSecondsAfterFinished: 300
+  backoffLimit: 3
+  resources:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"
+    limits:
+      memory: "256Mi"
+      cpu: "500m"
+
+# 中间件初始化 Job 配置（一次性）
+init:
+  enabled: false  # 默认禁用，仅在首次部署时手动启用
+  ttlSecondsAfterFinished: 3600
+  backoffLimit: 1
+  image:
+    repository: minio/mc
+    tag: latest
+    pullPolicy: IfNotPresent
+
+# HPA 配置
+hpa:
+  enabled: false
+  api:
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 80
+    targetMemoryUtilizationPercentage: 80
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+      - type: Percent
+        value: 50
+        periodSeconds: 60
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+      - type: Percent
+        value: 100
+        periodSeconds: 30
+
+# 资源配置
+resources:
+  api:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"
+    limits:
+      memory: "512Mi"
+      cpu: "500m"
+  h5:
+    requests:
+      memory: "64Mi"
+      cpu: "50m"
+    limits:
+      memory: "256Mi"
+      cpu: "200m"
+  admin:
+    requests:
+      memory: "64Mi"
+      cpu: "50m"
+    limits:
+      memory: "256Mi"
+      cpu: "200m"
+
+# 健康检查配置
+livenessProbe:
+  api:
+    path: /health
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+  h5:
+    path: /health
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 3
+  admin:
+    path: /health
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+readinessProbe:
+  api:
+    path: /health
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+  h5:
+    path: /health
+    initialDelaySeconds: 3
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+  admin:
+    path: /health
+    initialDelaySeconds: 3
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+# Pod 标签和注解
+podLabels: {}
+podAnnotations: {}
+
+# 节点选择器
+nodeSelector: {}
+
+# 容忍度
+tolerations: []
+
+# 亲和性
+affinity: {}

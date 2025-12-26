@@ -1,53 +1,45 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# K8s 部署脚本（多组件聚合）
+# K8s 部署脚本（Helm 版本）
 #
 # 用法：
-#   ./scripts/k8s-deploy.sh <dev|staging|prod> <apply|status|logs|validate>
+#   ./scripts/k8s-deploy.sh <dev|staging|prod> <apply|status|logs|validate|rollback|history|logs-migrate>
 #   兼容旧命令：
-#   ./scripts/k8s-deploy.sh <test|uat> <apply|status|logs|validate>（会映射到 dev/staging）
+#   ./scripts/k8s-deploy.sh <test|uat> <apply|status|logs|validate|rollback|history|logs-migrate>
 #
 # 说明：
-# - 该脚本面向 k8s/overlays/<env> 的 kustomization
-# - 集群 context 映射：
-#   test -> inner
-#   uat  -> k8s-inspirai-admin
-# - dev 环境为本地开发，不使用此脚本
+#   - 该脚本面向 helm/magic-book Chart
+#   - 集群 context 映射：
+#     test/dev -> inner (yuni-ai-test)
+#     uat/staging -> k8s-inspirai-admin (yuni-ai-uat)
+#     prod -> K8S_CONTEXT_PROD (yuni-ai-prod)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
-DEPLOY_DIR="$PROJECT_ROOT/k8s/overlays"
 VERSIONING="${PROJECT_ROOT}/scripts/versioning.sh"
+HELM_CHART_DIR="${PROJECT_ROOT}/helm/magic-book"
 
 # 默认镜像仓库（与 Makefile 对齐）
 : "${API_IMAGE_REPO:=yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api}"
-: "${BOOK_IMAGE_REPO:=yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-book}"
+: "${H5_IMAGE_REPO:=yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-h5}"
 : "${ADMIN_IMAGE_REPO:=yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-admin}"
 
 print_info() { echo "[INFO] $1"; }
 print_error() { echo "[ERROR] $1" >&2; }
-
-to_vpc_registry_if_needed() {
-  local repo="$1"
-  # 仅 UAT 环境使用 VPC registry 域名节省流量（集群侧拉取镜像）
-  if [[ "${env:-}" == "uat" ]]; then
-    repo="${repo/yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni-registry-vpc.cn-shenzhen.cr.aliyuncs.com}"
-  fi
-  echo "$repo"
-}
+print_warn() { echo "[WARN] $1" >&2; }
 
 env="${1:-}"
 cmd="${2:-}"
 
 if [[ -z "$env" || -z "$cmd" ]]; then
   print_error "参数不足：需要 <env> <cmd>"
-  echo "用法: $0 <dev|staging|prod> <apply|status|logs|validate>"
+  echo "用法: $0 <dev|staging|prod> <apply|status|logs|validate|rollback|history|logs-migrate>"
   exit 1
 fi
 
+# 兼容旧环境名
 case "$env" in
-  # 兼容：旧环境名 -> 新环境名
   test) env="dev" ;;
   uat)  env="staging" ;;
 esac
@@ -58,36 +50,65 @@ case "$env" in
 esac
 
 case "$cmd" in
-  apply|status|logs|validate) ;;
-  *) print_error "无效 cmd：$cmd（支持 apply/status/logs/validate）"; exit 1 ;;
+  apply|status|logs|validate|rollback|history|logs-migrate) ;;
+  *) print_error "无效 cmd：$cmd（支持 apply/status/logs/validate/rollback/history/logs-migrate）"; exit 1 ;;
 esac
 
-# 集群和命名空间映射
+# 集群和命名空间映射（设置默认值）
+context=""
+namespace=""
 case "$env" in
-  # dev/staging 的命名空间沿用现有集群配置（避免破坏现有发布）
-  dev)     context="inner"; namespace="yuni-ai-test" ;;
-  staging) context="k8s-inspirai-admin"; namespace="yuni-ai-uat" ;;
-  prod)    context="${K8S_CONTEXT_PROD:-}"; namespace="${K8S_NAMESPACE_PROD:-yuni-ai-prod}" ;;
+  dev)
+    context="inner"
+    namespace="yuni-ai-test"
+    ;;
+  staging)
+    context="k8s-inspirai-admin"
+    namespace="yuni-ai-uat"
+    ;;
+  prod)
+    context="${K8S_CONTEXT_PROD:-}"
+    namespace="${K8S_NAMESPACE_PROD:-yuni-ai-prod}"
+    ;;
 esac
+
+# 验证必需变量
+if [[ -z "$namespace" ]]; then
+  print_error "namespace 变量未设置（env=$env）"
+  exit 1
+fi
 
 if [[ "$env" == "prod" && -z "${context:-}" ]]; then
   print_error "prod 未配置 K8S_CONTEXT_PROD（已中止）"
   exit 1
 fi
 
-# Deployment 名称前缀（与 kustomization 的 namePrefix 对应）
-deploy_prefix="${env}-"
+# Helm Release 名称
+release_name="magic-book-${env}"
 
-overlay="$DEPLOY_DIR/$env"
-if [[ ! -d "$overlay" ]]; then
-  print_error "环境目录不存在：$overlay"
+# Values 文件路径（使用 config/helm 目录）
+values_file="${PROJECT_ROOT}/config/helm/values-${env}.yaml"
+if [[ ! -f "$values_file" ]]; then
+  print_error "Values 文件不存在：$values_file"
   exit 1
 fi
 
-command -v kubectl >/dev/null 2>&1 || { print_error "未找到 kubectl"; exit 1; }
-command -v kustomize >/dev/null 2>&1 || { print_error "未找到 kustomize"; exit 1; }
+# 调试输出
+if [[ "${DEBUG:-}" == "1" ]]; then
+  print_info "=== 环境配置 ==="
+  print_info "env: $env"
+  print_info "cmd: $cmd"
+  print_info "context: $context"
+  print_info "namespace: $namespace"
+  print_info "release_name: $release_name"
+  print_info "values_file: $values_file"
+fi
 
-if [[ "$cmd" != "validate" ]]; then
+command -v kubectl >/dev/null 2>&1 || { print_error "未找到 kubectl"; exit 1; }
+command -v helm >/dev/null 2>&1 || { print_error "未找到 helm"; exit 1; }
+
+# 切换 kubectl context（logs 等命令需要）
+if [[ "$cmd" != "validate" && "$cmd" != "lint" ]]; then
   print_info "切换 kubectl context：$context"
   if kubectl config get-contexts "$context" &>/dev/null; then
     kubectl config use-context "$context" >/dev/null
@@ -99,27 +120,24 @@ fi
 
 case "$cmd" in
   apply)
-    # 计算默认 tag：如果用户没显式传 *_TAG，则自动用 versioning 计算"带版本号 tag"
+    # 计算默认 tag
     is_env_tag() {
       local tag="$1"
-      [[ -z "$tag" || "$tag" == "dev" || "$tag" == "staging" || "$tag" == "prod" || "$tag" == "test" || "$tag" == "uat" || "$tag" == "latest" || "$tag" == "dev-latest" || "$tag" == "staging-latest" || "$tag" == "prod-latest" ]]
+      [[ -z "$tag" || "$tag" == "dev" || "$tag" == "staging" || "$tag" == "prod" || "$tag" == "test" || "$tag" == "uat" || "$tag" == "latest" ]]
     }
-    
+
     if [[ -x "$VERSIONING" ]]; then
-      # 为每个组件计算独立的版本号 tag
       computed_api_tag="$("$VERSIONING" tag api "$env" 2>/dev/null || true)"
-      computed_book_tag="$("$VERSIONING" tag book "$env" 2>/dev/null || true)"
+      computed_h5_tag="$("$VERSIONING" tag h5 "$env" 2>/dev/null || true)"
       computed_admin_tag="$("$VERSIONING" tag admin "$env" 2>/dev/null || true)"
-      
-      # 自动补全 tag（如果未显式指定或使用了环境名作为 tag）
+
       if is_env_tag "${API_TAG:-}"; then API_TAG="$computed_api_tag"; fi
-      if is_env_tag "${BOOK_TAG:-}"; then BOOK_TAG="$computed_book_tag"; fi
+      if is_env_tag "${H5_TAG:-}"; then H5_TAG="$computed_h5_tag"; fi
       if is_env_tag "${ADMIN_TAG:-}"; then ADMIN_TAG="$computed_admin_tag"; fi
-      
-      print_info "Computed tags: API=${API_TAG} BOOK=${BOOK_TAG} ADMIN=${ADMIN_TAG}"
-      
-      # 验证所有必需的 tag 都已计算
-      if [[ -z "$API_TAG" || -z "$BOOK_TAG" || -z "$ADMIN_TAG" ]]; then
+
+      print_info "Computed tags: API=${API_TAG} H5=${H5_TAG} ADMIN=${ADMIN_TAG}"
+
+      if [[ -z "$API_TAG" || -z "$H5_TAG" || -z "$ADMIN_TAG" ]]; then
         print_error "无法计算某些组件的版本号 tag，已中止 apply：请通过 Makefile 发布流程或检查 scripts/versioning.sh"
         exit 1
       fi
@@ -128,122 +146,108 @@ case "$cmd" in
       exit 1
     fi
 
-    # 使用 kustomize edit 设置正确的镜像 tag
-    print_info "更新 kustomization.yaml 镜像 tag..."
-    pushd "$overlay" >/dev/null
-    # 备份原始 kustomization.yaml
-    cp kustomization.yaml kustomization.yaml.bak
-    
-    api_repo="$(to_vpc_registry_if_needed "${API_IMAGE_REPO:-yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api}")"
-    book_repo="$(to_vpc_registry_if_needed "${BOOK_IMAGE_REPO:-yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-book}")"
-    admin_repo="$(to_vpc_registry_if_needed "${ADMIN_IMAGE_REPO:-yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-admin}")"
-    
-    if [[ -n "${API_TAG:-}" ]]; then
-      kustomize edit set image "magic-book-api=${api_repo}:${API_TAG}" 2>/dev/null || true
-    fi
-    if [[ -n "${BOOK_TAG:-}" ]]; then
-      kustomize edit set image "magic-book-book=${book_repo}:${BOOK_TAG}" 2>/dev/null || true
-    fi
-    if [[ -n "${ADMIN_TAG:-}" ]]; then
-      kustomize edit set image "magic-book-admin=${admin_repo}:${ADMIN_TAG}" 2>/dev/null || true
-    fi
-    popd >/dev/null
+    print_info "Helm Release: $release_name"
+    print_info "镜像版本：API=$API_TAG, H5=$H5_TAG, ADMIN=$ADMIN_TAG"
+    echo ""
 
-    # 先执行数据库迁移 Job，再部署其余资源（避免多副本并发迁移 / 结构不一致）
-    tmp_dir="$(mktemp -d)"
-    tmp_all="${tmp_dir}/all.yaml"
-    tmp_prereq="${tmp_dir}/prereq.yaml"
-    tmp_job="${tmp_dir}/job.yaml"
-    tmp_rest="${tmp_dir}/rest.yaml"
-    cleanup_tmp() { rm -rf "${tmp_dir}"; }
-    trap cleanup_tmp EXIT
+    print_info "开始 Helm 部署..."
 
-    print_info "渲染 kustomize 清单（用于拆分迁移 Job）..."
-    kustomize build "$overlay" > "$tmp_all"
-
-    job_name="${deploy_prefix}magic-book-migrate"
-
-    # 按 YAML document 拆分：先应用 ConfigMap/Secret，再跑迁移 Job，最后 apply 其它资源
-    awk -v prereq="$tmp_prereq" -v job="$tmp_job" -v rest="$tmp_rest" -v jobName="$job_name" '
-      function flush() {
-        if (doc == "") return
-        out = rest
-        if ((kind == "ConfigMap" && name == "magic-book-config") || (kind == "Secret" && name == "magic-book-secret")) out = prereq
-        if (kind == "Job" && name == jobName) out = job
-        print doc >> out
-        print "---" >> out
-        doc = ""; kind = ""; name = ""; in_metadata = 0
-      }
-      /^---[[:space:]]*$/ { flush(); next }
-      {
-        doc = doc $0 "\n"
-        if ($0 ~ /^kind:[[:space:]]*/) { kind = $2 }
-        if ($0 ~ /^metadata:[[:space:]]*$/) { in_metadata = 1 }
-        if (in_metadata && $0 ~ /^  name:[[:space:]]*/) { name = $2 }
-        if (in_metadata && $0 ~ /^[^ ]/ && $0 !~ /^metadata:/) { in_metadata = 0 }
-      }
-      END { flush() }
-    ' "$tmp_all"
-
-    if [[ -s "$tmp_prereq" ]]; then
-      print_info "apply prereq（ConfigMap/Secret）..."
-      kubectl -n "$namespace" apply -f "$tmp_prereq"
-    fi
-
-    if [[ -s "$tmp_job" ]]; then
-      print_info "run migration job: $job_name"
-      kubectl -n "$namespace" delete job "$job_name" --ignore-not-found >/dev/null 2>&1 || true
-      kubectl -n "$namespace" apply -f "$tmp_job"
-      kubectl -n "$namespace" wait --for=condition=complete "job/$job_name" --timeout=300s || {
-        print_error "迁移 Job 未在超时时间内完成：$job_name"
-        kubectl -n "$namespace" logs "job/$job_name" --tail=200 || true
-        exit 1
-      }
-      print_info "migration job completed: $job_name"
+    # 使用 helm upgrade --install 部署
+    if helm upgrade --install "$release_name" "$HELM_CHART_DIR" \
+      --namespace "$namespace" \
+      --create-namespace \
+      -f "$values_file" \
+      --set image.api.tag="$API_TAG" \
+      --set image.h5.tag="$H5_TAG" \
+      --set image.admin.tag="$ADMIN_TAG" \
+      --timeout 15m \
+      --wait \
+      --wait-for-jobs; then
+      echo ""
+      print_info "✓ 部署成功"
+      echo ""
+      print_info "Helm Release 状态："
+      helm status "$release_name" -n "$namespace" || true
+      echo ""
+      print_info "Pod 状态："
+      kubectl -n "$namespace" get pods -l "app.kubernetes.io/instance=$release_name" || true
+      echo ""
+      print_info "后续操作："
+      print_info "  查看日志: make logs ENV=$env"
+      print_info "  查看状态: make status ENV=$env"
+      print_info "  查看历史: make history ENV=$env"
+      print_info "  回滚:     make rollback ENV=$env"
     else
-      print_error "未找到迁移 Job 清单（kind=Job name=$job_name），已中止 apply"
+      echo ""
+      print_error "部署失败，请检查日志"
+      print_info "查看失败原因："
+      print_info "  helm history $release_name -n $namespace"
+      print_info "  kubectl get pods -n $namespace -l app.kubernetes.io/instance=$release_name"
+      print_info "  kubectl describe pod -n $namespace -l app.kubernetes.io/instance=$release_name"
+      print_info "  kubectl logs -n $namespace -l app.kubernetes.io/instance=$release_name --tail=50"
+      exit 1
+    fi
+    ;;
+
+  status)
+    print_info "Helm Release 状态："
+    helm status "$release_name" -n "$namespace"
+    echo ""
+    print_info "Pod 状态："
+    kubectl -n "$namespace" get pods -l "app.kubernetes.io/instance=$release_name"
+    echo ""
+    print_info "Service 状态："
+    kubectl -n "$namespace" get svc -l "app.kubernetes.io/instance=$release_name"
+    echo ""
+    print_info "Ingress 状态："
+    kubectl -n "$namespace" get ingress -l "app.kubernetes.io/instance=$release_name" || true
+    ;;
+
+  logs)
+    # 默认看 API 服务日志
+    print_info "查看 API 服务日志（使用 -f 跟踪）："
+    kubectl -n "$namespace" logs -l "app.kubernetes.io/name=magic-book-api,app.kubernetes.io/instance=$release_name" --tail=200 -f "${@:-}"
+    ;;
+
+  logs-migrate)
+    # 查看迁移 Job 日志
+    print_info "查找最新的 migration Job..."
+    job_name=$(kubectl -n "$namespace" get jobs -l "app=magic-book-migrate,app.kubernetes.io/instance=$release_name" -o name 2>/dev/null | head -1 || true)
+
+    if [[ -z "$job_name" ]]; then
+      print_warn "未找到 migration Job"
+      print_info "提示：Job 可能在 helm hook 阶段已被清理"
+      print_info "使用以下命令查看历史："
+      echo "  kubectl -n $namespace get jobs -l app=magic-book-migrate"
       exit 1
     fi
 
-    print_info "apply remaining resources..."
-    kubectl apply -f "$tmp_rest"
-
-    # 恢复原始 kustomization.yaml（避免 git 仓库产生未提交更改）
-    mv "${overlay}/kustomization.yaml.bak" "${overlay}/kustomization.yaml"
-
-    # 使用 kubectl set image 覆写 Deployment 的镜像（使用带前缀的名称）
-    if [[ -n "${API_TAG:-}" ]]; then
-      print_info "set image: ${deploy_prefix}magic-book-api=${api_repo}:${API_TAG}"
-      kubectl -n "$namespace" set image deployment/${deploy_prefix}magic-book-api api="${api_repo}:${API_TAG}" || true
-    fi
-    if [[ -n "${BOOK_TAG:-}" ]]; then
-      print_info "set image: ${deploy_prefix}magic-book-book=${book_repo}:${BOOK_TAG}"
-      kubectl -n "$namespace" set image deployment/${deploy_prefix}magic-book-book book="${book_repo}:${BOOK_TAG}" || true
-    fi
-    if [[ -n "${ADMIN_TAG:-}" ]]; then
-      print_info "set image: ${deploy_prefix}magic-book-admin=${admin_repo}:${ADMIN_TAG}"
-      kubectl -n "$namespace" set image deployment/${deploy_prefix}magic-book-admin admin="${admin_repo}:${ADMIN_TAG}" || true
-    fi
-
-    print_info "等待 rollout：namespace=$namespace"
-    kubectl -n "$namespace" rollout status deployment/${deploy_prefix}magic-book-api --timeout=300s || true
-    kubectl -n "$namespace" rollout status deployment/${deploy_prefix}magic-book-book --timeout=300s || true
-    kubectl -n "$namespace" rollout status deployment/${deploy_prefix}magic-book-admin --timeout=300s || true
+    print_info "查看 $job_name 日志："
+    kubectl -n "$namespace" logs "$job_name" --tail=200
     ;;
-  status)
-    kubectl -n "$namespace" get pods -o wide
-    kubectl -n "$namespace" get svc
-    kubectl -n "$namespace" get ingress || true
-    ;;
-  logs)
-    # 默认看 api 服务日志（使用带前缀的 label）
-    kubectl -n "$namespace" logs -l app=magic-book-api --tail=200 -f
-    ;;
+
   validate)
-    print_info "kustomize build 验证"
-    kustomize build "$overlay" >/dev/null
-    print_info "kubectl client dry-run 验证"
-    kustomize build "$overlay" | kubectl apply --dry-run=client -f - >/dev/null
-    print_info "validate OK"
+    print_info "Helm lint 检查..."
+    helm lint "$HELM_CHART_DIR" -f "$values_file"
+    print_info "Helm template 渲染测试..."
+    helm template test "$HELM_CHART_DIR" -f "$values_file" --debug > /dev/null
+    print_info "✓ validate OK"
     ;;
+
+  rollback)
+    revision="${3:-}"
+    print_info "回滚 $release_name 到上一版本..."
+    if [[ -n "$revision" ]]; then
+      helm rollback "$release_name" "$revision" -n "$namespace"
+    else
+      helm rollback "$release_name" -n "$namespace"
+    fi
+    print_info "✓ 回滚成功"
+    ;;
+
+  history)
+    print_info "部署历史："
+    helm history "$release_name" -n "$namespace"
+    ;;
+
 esac

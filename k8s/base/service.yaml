@@ -13,14 +13,14 @@ spec:
   type: ClusterIP
 
 ---
-# Book 用户前端 Service
+# H5 用户前端 Service
 apiVersion: v1
 kind: Service
 metadata:
-  name: magic-book-book
+  name: magic-book-h5
 spec:
   selector:
-    app: magic-book-book
+    app: magic-book-h5
   ports:
   - protocol: TCP
     port: 80

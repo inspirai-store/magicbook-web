@@ -1,0 +1,15 @@
+{{/*
+ConfigMap - 非敏感配置
+*/}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "magic-book.fullname" . }}
+  labels:
+    {{- include "magic-book.labels" . | nindent 4 }}
+data:
+  redis-addr: {{ .Values.configMap.redis.addr | quote }}
+  redis-db: {{ .Values.configMap.redis.db | quote }}
+  minio-endpoint: {{ .Values.configMap.minio.endpoint | quote }}
+  minio-bucket: {{ .Values.configMap.minio.bucket | quote }}
+  minio-use-ssl: {{ .Values.configMap.minio.useSSL | quote }}

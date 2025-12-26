@@ -2,7 +2,9 @@ package config
 
 import (
 	"fmt"
+	"log"
 	"os"
+	"strings"
 )
 
 // Config 应用配置
@@ -48,6 +50,36 @@ func Load() (*Config, error) {
 	return cfg, nil
 }
 
+// Print 在启动时打印已加载的配置（敏感信息会脱敏）
+func (c *Config) Print() {
+	if c == nil {
+		return
+	}
+
+	log.Println("========== ✅ Magic Book API Config ==========")
+	log.Printf("ENV=%s", c.Env)
+	log.Printf("PORT=%d", c.Port)
+
+	// 注意：MySQL DSN 通常包含密码，必须脱敏
+	log.Printf("MYSQL_DSN=%s", maskDSN(c.MySQLDSN))
+
+	log.Printf("REDIS_ADDR=%s", c.RedisAddr)
+	log.Printf("REDIS_PASSWORD=%s", maskString(c.RedisPassword))
+	log.Printf("REDIS_DB=%d", c.RedisDB)
+
+	log.Printf("JWT_SECRET=%s", maskString(c.JWTSecret))
+
+	log.Printf("MINIO_ENDPOINT=%s", c.MinIOEndpoint)
+	log.Printf("MINIO_ACCESS_KEY=%s", c.MinIOAccessKey)
+	log.Printf("MINIO_SECRET_KEY=%s", maskString(c.MinIOSecretKey))
+	log.Printf("MINIO_BUCKET=%s", c.MinIOBucket)
+	log.Printf("MINIO_USE_SSL=%t", c.MinIOUseSSL)
+
+	// GEMINI_API_KEY（字段名为 GenAIKey）
+	log.Printf("GEMINI_API_KEY=%s", maskString(c.GenAIKey))
+	log.Println("=============================================")
+}
+
 func getEnv(key, defaultValue string) string {
 	if value := os.Getenv(key); value != "" {
 		return value
@@ -71,4 +103,36 @@ func getEnvBool(key string, defaultValue bool) bool {
 	}
 	return defaultValue
 }
+
+// maskString 对敏感字符串进行脱敏显示：
+// - 空字符串：返回 "(empty)"
+// - 长度较短：返回 "****"
+// - 其他：保留前2后2，中间用 * 填充
+func maskString(s string) string {
+	if s == "" {
+		return "(empty)"
+	}
+	if len(s) <= 4 {
+		return "****"
+	}
+	prefix := s[:2]
+	suffix := s[len(s)-2:]
+	return prefix + strings.Repeat("*", len(s)-4) + suffix
+}
+
+// maskDSN 对常见格式 user:pass@tcp(host)/db?... 的 DSN 进行脱敏
+func maskDSN(dsn string) string {
+	if dsn == "" {
+		return "(empty)"
+	}
+	colon := strings.Index(dsn, ":")
+	at := strings.Index(dsn, "@")
+	// 仅在同时包含 ":" 和 "@" 且 ":" 在 "@" 之前时，认为是 user:pass@... 格式
+	if colon >= 0 && at > colon {
+		return dsn[:colon+1] + "****" + dsn[at:]
+	}
+	// fallback：整体脱敏，避免泄露
+	return maskString(dsn)
+}
+
 

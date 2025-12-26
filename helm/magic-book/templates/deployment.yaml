@@ -1,0 +1,140 @@
+{{/*
+Deployment - 三服务通用模板
+*/}}
+{{- range $service, $config := .Values.services }}
+{{- if $config.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "magic-book.serviceName" (dict "name" $service "context" $) }}
+  labels:
+    app: magic-book-{{ $service }}
+    {{- include "magic-book.labels" $ | nindent 4 }}
+spec:
+  replicas: {{ index $.Values.replicas $service }}
+  selector:
+    matchLabels:
+      app: magic-book-{{ $service }}
+      {{- include "magic-book.selectorLabels" $ | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        app: magic-book-{{ $service }}
+        {{- include "magic-book.selectorLabels" $ | nindent 8 }}
+      {{- with $.Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with $.Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $.Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $.Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $.Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: {{ $service }}
+        image: "{{ (index $.Values.image $service).repository }}:{{ (index $.Values.image $service).tag }}"
+        imagePullPolicy: {{ (index $.Values.image $service).pullPolicy }}
+        ports:
+        - name: http
+          containerPort: {{ $config.port }}
+          protocol: TCP
+        {{- if eq $service "api" }}
+        env:
+        - name: ENV
+          value: {{ $.Values.global.env | quote }}
+        - name: PORT
+          value: {{ $config.port | quote }}
+        # MySQL
+        - name: MYSQL_DSN
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "magic-book.fullname" $ }}
+              key: mysql-dsn
+        # Redis
+        - name: REDIS_ADDR
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "magic-book.fullname" $ }}
+              key: redis-addr
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "magic-book.fullname" $ }}
+              key: redis-password
+        - name: REDIS_DB
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "magic-book.fullname" $ }}
+              key: redis-db
+        # JWT
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "magic-book.fullname" $ }}
+              key: jwt-secret
+        # MinIO
+        - name: MINIO_ENDPOINT
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "magic-book.fullname" $ }}
+              key: minio-endpoint
+        - name: MINIO_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "magic-book.fullname" $ }}
+              key: minio-access-key
+        - name: MINIO_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "magic-book.fullname" $ }}
+              key: minio-secret-key
+        - name: MINIO_BUCKET
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "magic-book.fullname" $ }}
+              key: minio-bucket
+        - name: MINIO_USE_SSL
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "magic-book.fullname" $ }}
+              key: minio-use-ssl
+        # GenAI
+        - name: GEMINI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "magic-book.fullname" $ }}
+              key: gemini-api-key
+        {{- end }}
+        resources:
+          {{- toYaml (index $.Values.resources $service) | nindent 10 }}
+        livenessProbe:
+          httpGet:
+            path: {{ (index $.Values.livenessProbe $service).path }}
+            port: http
+          initialDelaySeconds: {{ (index $.Values.livenessProbe $service).initialDelaySeconds }}
+          periodSeconds: {{ (index $.Values.livenessProbe $service).periodSeconds }}
+          timeoutSeconds: {{ (index $.Values.livenessProbe $service).timeoutSeconds }}
+          failureThreshold: {{ (index $.Values.livenessProbe $service).failureThreshold }}
+        readinessProbe:
+          httpGet:
+            path: {{ (index $.Values.readinessProbe $service).path }}
+            port: http
+          initialDelaySeconds: {{ (index $.Values.readinessProbe $service).initialDelaySeconds }}
+          periodSeconds: {{ (index $.Values.readinessProbe $service).periodSeconds }}
+          timeoutSeconds: {{ (index $.Values.readinessProbe $service).timeoutSeconds }}
+          failureThreshold: {{ (index $.Values.readinessProbe $service).failureThreshold }}
+{{- end }}
+{{- end }}

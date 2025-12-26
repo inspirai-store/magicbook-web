@@ -35,7 +35,7 @@ data:
     set -e
 
     echo "=== 配置 MinIO 客户端 ==="
-    mc alias set k8sminio http://192.168.50.154:30900 minioadmin 'c4vap2id5+D3iacpxXa5/2nBDK9rmVC6'
+    mc alias set k8sminio http://minio:9000 minioadmin 'c4vap2id5+D3iacpxXa5/2nBDK9rmVC6'
 
     echo "=== 创建 book-test bucket ==="
     mc mb --ignore-existing k8sminio/book-test
