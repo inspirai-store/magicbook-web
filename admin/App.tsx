@@ -122,6 +122,7 @@ export default function App() {
         <BooksPage 
           books={books} 
           loading={loading}
+          adminApi={adminApi}
           onRefresh={loadBooks}
           onPublish={handlePublish}
           onDelete={handleDelete}

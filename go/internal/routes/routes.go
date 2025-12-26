@@ -36,6 +36,9 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config) {
 			adminBooks.POST("/:id/publish", handlers.PublishBook)
 			adminBooks.POST("/:id/pages/:pageNum/regenerate", handlers.RegeneratePageContent(cfg)) // 单页重新生成
 			adminBooks.POST("/:id/check-fix", handlers.CheckAndFixBook(cfg))                       // 检查并修复缺失组件
+			adminBooks.GET("/:id/export", handlers.ExportBook(cfg))                                // 导出单个绘本
+			adminBooks.POST("/export", handlers.ExportBooks(cfg))                                 // 批量导出绘本
+			adminBooks.POST("/import", handlers.ImportBooks(cfg))                                 // 导入绘本
 		}
 
 		// GenAI 代理路由（需要管理员 JWT）
@@ -91,6 +94,9 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config) {
 			adminCharacters.GET("/:id", handlers.GetCharacter)
 			adminCharacters.PUT("/:id", handlers.UpdateCharacter)
 			adminCharacters.DELETE("/:id", handlers.DeleteCharacter)
+			adminCharacters.GET("/:id/export", handlers.ExportCharacter(cfg)) // 导出单个角色
+			adminCharacters.POST("/export", handlers.ExportCharacters(cfg))  // 批量导出角色
+			adminCharacters.POST("/import", handlers.ImportCharacters(cfg))  // 导入角色
 		}
 
 		// 标签管理路由（需要管理员 JWT）

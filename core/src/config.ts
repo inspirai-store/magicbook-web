@@ -22,7 +22,18 @@ export function getApiBaseUrl(): string {
 
   // 2. 如果是浏览器环境，检测当前访问地址
   if (typeof window !== 'undefined') {
-    const { hostname, protocol } = window.location;
+    const { hostname, protocol, port } = window.location;
+
+    // 2.1 根据前端端口推断后端端口（兼容不同本地开发模式）
+    // - start-all.sh: admin/h5 在 13002/13001，后端在 13000
+    // - docs/development: admin/book 在 3001/3000，后端在 8080
+    const inferredBackendPort =
+      port === '13001' || port === '13002' ? '13000' :
+      port === '3000' || port === '3001' ? '8080' :
+      '';
+    if (inferredBackendPort) {
+      return `${protocol}//${hostname}:${inferredBackendPort}`;
+    }
     
     // 如果是通过局域网 IP 访问的（不是 localhost），使用同 IP 的 13000 端口
     if (hostname !== 'localhost' && hostname !== '127.0.0.1') {

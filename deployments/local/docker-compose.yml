@@ -2,7 +2,7 @@ version: '3.8'
 
 services:
   mysql:
-    image: mysql:8.0
+    image: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/common/mysql:8.0
     container_name: magicbook-mysql
     environment:
       MYSQL_ROOT_PASSWORD: password
@@ -21,7 +21,7 @@ services:
       - magicbook
 
   redis:
-    image: redis:7-alpine
+    image: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/common/redis:7-alpine
     container_name: magicbook-redis
     command: redis-server --requirepass redispass
     ports:
@@ -37,7 +37,7 @@ services:
       - magicbook
 
   minio:
-    image: minio/minio:latest
+    image: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/common/minio:latest
     container_name: magicbook-minio
     environment:
       MINIO_ROOT_USER: minio
@@ -57,7 +57,7 @@ services:
       - magicbook
 
   api:
-    image: golang:1.23-alpine
+    image: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/common/golang:1.23-alpine
     container_name: magicbook-api
     working_dir: /app
     environment:

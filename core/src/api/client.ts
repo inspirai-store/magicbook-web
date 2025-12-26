@@ -39,13 +39,20 @@ export class ApiClient {
 
   private async request<T>(path: string, init?: RequestInit): Promise<T> {
     const headers = new Headers(init?.headers || {});
-    headers.set("Content-Type", "application/json");
+    
+    // 如果 body 是 FormData，不要设置 Content-Type，让浏览器自动处理 boundary
+    if (!(init?.body instanceof FormData)) {
+      if (!headers.has("Content-Type")) {
+        headers.set("Content-Type", "application/json");
+      }
+    }
 
     const token = this.opts.getAccessToken?.();
     if (token) headers.set("Authorization", `Bearer ${token}`);
 
     const resp = await fetch(`${this.opts.baseUrl}${path}`, { ...init, headers });
     if (!resp.ok) {
+      // ... (rest of the error handling)
       // 检测认证失败（401 Unauthorized 或 403 Forbidden）
       if ((resp.status === 401 || resp.status === 403) && this.unauthorizedHandler) {
         // 触发认证失败回调
@@ -63,6 +70,13 @@ export class ApiClient {
       const err: ApiError = { status: resp.status, message: msg };
       throw err;
     }
+
+    // 处理二进制响应
+    const contentType = resp.headers.get("Content-Type");
+    if (contentType?.includes("application/zip") || contentType?.includes("application/octet-stream")) {
+      return (await resp.blob()) as any;
+    }
+
     return (await resp.json()) as T;
   }
 

@@ -1,5 +1,5 @@
-import React from 'react';
-import { Book } from '@yuni-ai/core';
+import React, { useState, useRef } from 'react';
+import { Book, ApiClient, exportBooks, exportBook, importBooks } from '@yuni-ai/core';
 import { 
   RefreshCw, 
   Plus, 
@@ -10,13 +10,18 @@ import {
   MoreVertical,
   Clock,
   User as UserIcon,
-  Tag
+  Tag,
+  Download,
+  Upload,
+  CheckSquare,
+  Square
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface BooksPageProps {
   books: Book[];
   loading?: boolean;
+  adminApi: ApiClient;
   onRefresh: () => void;
   onPublish: (bookId: number) => void;
   onDelete: (bookId: number) => void;
@@ -47,27 +52,146 @@ const statusConfigs: Record<string, { label: string; class: string; icon: any }>
   },
 };
 
-export function BooksPage({ books, loading, onRefresh, onPublish, onDelete, onEdit }: BooksPageProps) {
+export function BooksPage({ books, loading, adminApi, onRefresh, onPublish, onDelete, onEdit }: BooksPageProps) {
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const toggleSelect = (id: number) => {
+    setSelectedIds(prev => 
+      prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.length === books.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(books.map(b => b.id));
+    }
+  };
+
+  const handleExport = async () => {
+    if (selectedIds.length === 0) return;
+    setExporting(true);
+    try {
+      let blob: Blob;
+      let filename = 'magic_books_export.zip';
+      
+      if (selectedIds.length === 1) {
+        const book = books.find(b => b.id === selectedIds[0]);
+        blob = await exportBook(adminApi, selectedIds[0]);
+        filename = `book_${book?.title || selectedIds[0]}.zip`;
+      } else {
+        blob = await exportBooks(adminApi, selectedIds);
+      }
+
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (error) {
+      console.error('导出失败:', error);
+      alert('导出失败');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setImporting(true);
+    try {
+      const resp = await importBooks(adminApi, file);
+      alert(resp.message);
+      onRefresh();
+    } catch (error) {
+      console.error('导入失败:', error);
+      alert('导入失败');
+    } finally {
+      setImporting(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
   return (
     <div className="space-y-2">
       {/* 顶部标题栏 */}
-      <div className="flex justify-between items-center bg-white p-2 md:px-3 md:py-2 rounded-lg border border-slate-200 shadow-sm">
-        <div>
-          <h2 className="text-base font-black text-slate-900 tracking-tight">绘本管理</h2>
-          <p className="hidden md:block text-[10px] text-slate-500 font-medium">管理和创作属于孩子们的魔法绘本</p>
+      <div className="flex flex-wrap gap-2 justify-between items-center bg-white p-2 md:px-3 md:py-2 rounded-lg border border-slate-200 shadow-sm">
+        <div className="flex items-center gap-3">
+          <div>
+            <h2 className="text-base font-black text-slate-900 tracking-tight">绘本管理</h2>
+            <p className="hidden md:block text-[10px] text-slate-500 font-medium">管理和创作属于孩子们的魔法绘本</p>
+          </div>
+          
+          {books.length > 0 && (
+            <button
+              onClick={toggleSelectAll}
+              className="flex items-center gap-1 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50 rounded transition-colors border border-slate-100"
+            >
+              {selectedIds.length === books.length ? (
+                <CheckSquare className="w-3 h-3 text-primary" />
+              ) : (
+                <Square className="w-3 h-3" />
+              )}
+              {selectedIds.length === books.length ? '取消全选' : '全选'}
+            </button>
+          )}
         </div>
-        <button
-          onClick={onRefresh}
-          disabled={loading}
-          className="btn-ghost flex items-center gap-1 px-2 py-1 text-[10px]"
-        >
-          <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
-          刷新
-        </button>
+
+        <div className="flex items-center gap-1.5 ml-auto">
+          {selectedIds.length > 0 && (
+            <button
+              onClick={handleExport}
+              disabled={exporting}
+              className="btn-ghost flex items-center gap-1 px-2 py-1 text-[10px] text-primary bg-primary/5 border-primary/10"
+            >
+              <Download className={`w-3 h-3 ${exporting ? 'animate-pulse' : ''}`} />
+              导出 ({selectedIds.length})
+            </button>
+          )}
+
+          <button
+            onClick={handleImportClick}
+            disabled={importing}
+            className="btn-ghost flex items-center gap-1 px-2 py-1 text-[10px] text-slate-600 border-slate-200"
+          >
+            <Upload className={`w-3 h-3 ${importing ? 'animate-pulse' : ''}`} />
+            导入
+          </button>
+          <input 
+            type="file" 
+            ref={fileInputRef} 
+            onChange={handleFileChange} 
+            accept=".zip" 
+            className="hidden" 
+          />
+
+          <button
+            onClick={onRefresh}
+            disabled={loading}
+            className="btn-ghost flex items-center gap-1 px-2 py-1 text-[10px]"
+          >
+            <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
+            刷新
+          </button>
+        </div>
       </div>
 
       {/* 数据展示区 */}
       {loading && books.length === 0 ? (
+// ... (rest remains mostly same, but I need to add checkbox to cards)
         <div className="flex flex-col items-center justify-center py-10 md:py-12 space-y-2">
           <div className="w-8 h-8 md:w-10 md:h-10 bg-primary/5 rounded-lg flex items-center justify-center animate-pulse border border-primary/10">
             <BookOpen className="text-primary w-4 h-4 md:w-5 h-5" />
@@ -96,6 +220,7 @@ export function BooksPage({ books, loading, onRefresh, onPublish, onDelete, onEd
             {books.map((book, index) => {
               const status = statusConfigs[book.status || 'draft'];
               const StatusIcon = status.icon;
+              const isSelected = selectedIds.includes(book.id);
               
               return (
                 <motion.div
@@ -103,9 +228,21 @@ export function BooksPage({ books, loading, onRefresh, onPublish, onDelete, onEd
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.02 }}
-                  className="group magic-card p-2 flex flex-col h-full"
+                  className={`group magic-card p-2 flex flex-col h-full relative transition-all ${isSelected ? 'ring-2 ring-primary ring-inset bg-primary/5 border-primary/20' : ''}`}
                 >
-                  <div className="flex items-center gap-2.5 mb-2">
+                  {/* 多选框 */}
+                  <div 
+                    onClick={() => toggleSelect(book.id)}
+                    className="absolute top-1 left-1 z-10 p-1 cursor-pointer"
+                  >
+                    {isSelected ? (
+                      <CheckSquare className="w-4 h-4 text-primary bg-white rounded shadow-sm" />
+                    ) : (
+                      <Square className="w-4 h-4 text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity" />
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2.5 mb-2 pl-4">
                     {/* 封面图 */}
                     <div className="relative w-10 h-10 flex-shrink-0 overflow-hidden rounded-md bg-slate-100 border border-slate-200">
                       {book.cover_url || book.coverImageUrl ? (

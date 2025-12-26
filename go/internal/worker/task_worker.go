@@ -174,9 +174,12 @@ type CharacterInfo struct {
 
 // PartialResult 部分结果（用于断点续传）
 type PartialResult struct {
-	Title      string                   `json:"title"`
-	Pages      []map[string]interface{} `json:"pages"`
-	Characters []CharacterInfo          `json:"characters"` // 角色信息
+	Title       string                   `json:"title"`
+	Summary     string                   `json:"summary"`     // 故事梗概
+	CoverPrompt string                   `json:"coverPrompt"` // 封面提示词
+	CoverUrl    string                   `json:"coverUrl"`    // 封面图 Data URL
+	Pages       []map[string]interface{} `json:"pages"`
+	Characters  []CharacterInfo          `json:"characters"` // 角色信息
 }
 
 // doGeneration 执行生成逻辑
@@ -217,6 +220,8 @@ func (w *TaskWorker) doGeneration(ctx context.Context, task *db.GenerationTask, 
 
 		// 初始化部分结果（包含元数据）
 		partial.Title = story.Title
+		partial.Summary = story.Summary         // 故事梗概
+		partial.CoverPrompt = story.CoverPrompt // 封面提示词
 		partial.Pages = make([]map[string]interface{}, len(story.Pages))
 		for i, page := range story.Pages {
 			partial.Pages[i] = map[string]interface{}{
@@ -233,6 +238,23 @@ func (w *TaskWorker) doGeneration(ctx context.Context, task *db.GenerationTask, 
 		// 更新总页数和保存部分结果
 		task.TotalPages = len(story.Pages)
 		w.savePartialResult(task, partial)
+	}
+
+	// ========== 步骤 1.5: 生成封面图片 ==========
+	if partial.CoverUrl == "" && partial.CoverPrompt != "" {
+		log.Printf("🎨 正在生成绘本封面: %s", partial.CoverPrompt)
+		coverReq := &ai.ImageRequest{
+			Prompt: partial.CoverPrompt,
+			Style:  req.ArtStyle,
+		}
+		coverResp, err := w.aiService.GenerateImage(ctx, coverReq)
+		if err != nil {
+			log.Printf("警告: 生成封面失败: %v", err)
+		} else {
+			partial.CoverUrl = fmt.Sprintf("data:%s;base64,%s", coverResp.MimeType, coverResp.ImageBase64)
+			w.savePartialResult(task, partial)
+			log.Printf("✅ 封面已生成")
+		}
 	}
 
 	totalPages := len(partial.Pages)
@@ -388,20 +410,22 @@ func (w *TaskWorker) doGeneration(ctx context.Context, task *db.GenerationTask, 
 	}
 
 	// 上传内容到 MinIO
-	contentKey, err := w.uploadContent(ctx, partial)
+	contentKey, coverURL, err := w.uploadContent(ctx, partial)
 	if err != nil {
 		return fmt.Errorf("上传内容失败: %w", err)
 	}
 
 	// 创建书籍记录
 	book := db.Book{
-		Title:      partial.Title,
-		Theme:      req.Theme,
-		ArtStyle:   req.ArtStyle,
-		PageCount:  len(partial.Pages),
-		ContentKey: contentKey,
-		Status:     "draft",
-		CreatorID:  task.CreatorID,
+		Title:       partial.Title,
+		Description: partial.Summary,
+		CoverURL:    coverURL,
+		Theme:       req.Theme,
+		ArtStyle:    req.ArtStyle,
+		PageCount:   len(partial.Pages),
+		ContentKey:  contentKey,
+		Status:      "draft",
+		CreatorID:   task.CreatorID,
 	}
 	if err := w.database.Create(&book).Error; err != nil {
 		return fmt.Errorf("创建书籍记录失败: %w", err)
@@ -421,9 +445,9 @@ func (w *TaskWorker) doGeneration(ctx context.Context, task *db.GenerationTask, 
 }
 
 // uploadContent 上传内容到对象存储
-func (w *TaskWorker) uploadContent(ctx context.Context, partial *PartialResult) (string, error) {
+func (w *TaskWorker) uploadContent(ctx context.Context, partial *PartialResult) (string, string, error) {
 	if w.store == nil {
-		return "", fmt.Errorf("对象存储未初始化")
+		return "", "", fmt.Errorf("对象存储未初始化")
 	}
 
 	// 生成内容目录
@@ -431,6 +455,22 @@ func (w *TaskWorker) uploadContent(ctx context.Context, partial *PartialResult) 
 	contentKeyPrefix := fmt.Sprintf("books/temp-%s/", tempID)
 
 	var uploads []storage.ObjectUpload
+	var coverURL string
+
+	// 1. 上传封面图（如果存在）
+	if partial.CoverUrl != "" && strings.HasPrefix(partial.CoverUrl, "data:") {
+		coverData, mimeType, err := decodeBase64Data(partial.CoverUrl)
+		if err == nil {
+			ext := getFileExtension(mimeType)
+			coverKey := fmt.Sprintf("%scover.%s", contentKeyPrefix, ext)
+			uploads = append(uploads, storage.ObjectUpload{
+				Key:         coverKey,
+				Data:        coverData,
+				ContentType: mimeType,
+			})
+			coverURL = w.store.GetPublicURL(w.cfg.MinIOBucket, coverKey)
+		}
+	}
 
 	for i, page := range partial.Pages {
 		pageNum := i + 1
@@ -447,7 +487,7 @@ func (w *TaskWorker) uploadContent(ctx context.Context, partial *PartialResult) 
 		}
 		pageJSON, err := json.Marshal(pageData)
 		if err != nil {
-			return "", fmt.Errorf("序列化第 %d 页失败: %w", pageNum, err)
+			return "", "", fmt.Errorf("序列化第 %d 页失败: %w", pageNum, err)
 		}
 		uploads = append(uploads, storage.ObjectUpload{
 			Key:         fmt.Sprintf("%spage-%d.json", contentKeyPrefix, pageNum),
@@ -497,10 +537,10 @@ func (w *TaskWorker) uploadContent(ctx context.Context, partial *PartialResult) 
 
 	// 批量上传
 	if err := w.store.PutObjectBatch(ctx, w.cfg.MinIOBucket, uploads); err != nil {
-		return "", fmt.Errorf("批量上传失败: %w", err)
+		return "", "", fmt.Errorf("批量上传失败: %w", err)
 	}
 
-	return contentKeyPrefix, nil
+	return contentKeyPrefix, coverURL, nil
 }
 
 // savePartialResult 保存部分结果

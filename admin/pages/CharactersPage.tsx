@@ -3,7 +3,7 @@
  * 展示角色列表、创建新角色、生成角色参考图
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   CharacterProfile,
   ApiClient,
@@ -14,7 +14,10 @@ import {
   suggestCharacters,
   SuggestedCharacter,
   Tag,
-  listTags
+  listTags,
+  exportCharacter,
+  exportCharacters,
+  importCharacters
 } from '@yuni-ai/core';
 import {
   RefreshCw,
@@ -28,7 +31,11 @@ import {
   X,
   Check,
   AlertCircle,
-  Tag as TagIcon
+  Tag as TagIcon,
+  Download,
+  Upload,
+  CheckSquare,
+  Square
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -36,20 +43,10 @@ interface CharactersPageProps {
   adminApi: ApiClient;
 }
 
-// 画风选项
-const artStyleOptions = [
-  { value: 'watercolor', label: '水彩风' },
-  { value: 'cartoon', label: '卡通风' },
-  { value: 'japanese', label: '日系动漫' },
-  { value: 'flat', label: '扁平插画' },
-  { value: 'realistic', label: '写实风' },
-];
-
-// 角色类型选项
-const characterTypeOptions = [
-  { value: 'animal', label: '可爱动物' },
+const characterTypeOptions: { value: string; label: string }[] = [
+  { value: 'animal', label: '动物' },
   { value: 'human', label: '小朋友' },
-  { value: 'fantasy', label: '奇幻生物' },
+  { value: 'fantasy', label: '奇幻' },
   { value: 'robot', label: '机器人' },
 ];
 
@@ -58,30 +55,112 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
   const [loading, setLoading] = useState(false);
   const [total, setTotal] = useState(0);
   const [availableTags, setAvailableTags] = useState<Tag[]>([]);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // 创建角色表单状态
+  // 新建角色相关状态
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [createForm, setCreateForm] = useState({
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const [createForm, setCreateForm] = useState<{
+    name: string;
+    description: string;
+    art_style: string;
+    tag_ids: number[];
+  }>({
     name: '',
     description: '',
     art_style: '',
-    tag_ids: [] as number[]
+    tag_ids: [],
   });
-  const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState('');
 
-  // 主题推测状态
+  // AI 推荐相关状态
   const [showSuggestModal, setShowSuggestModal] = useState(false);
-  const [suggestForm, setSuggestForm] = useState({
-    theme: '',
-    character_type: '',
-    art_style: '',
-    count: 3
-  });
   const [suggesting, setSuggesting] = useState(false);
   const [suggestedList, setSuggestedList] = useState<SuggestedCharacter[]>([]);
   const [selectedSuggestion, setSelectedSuggestion] = useState<SuggestedCharacter | null>(null);
   const [generatingFromSuggestion, setGeneratingFromSuggestion] = useState(false);
+  const [suggestForm, setSuggestForm] = useState<{
+    theme: string;
+    character_type: string;
+    art_style: string;
+    count: number;
+  }>({
+    theme: '',
+    character_type: '',
+    art_style: '',
+    count: 3,
+  });
+
+  const toggleSelect = (id: number) => {
+    setSelectedIds(prev => 
+      prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.length === characters.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(characters.map(c => c.id));
+    }
+  };
+
+  const handleExport = async () => {
+    if (selectedIds.length === 0) return;
+    setExporting(true);
+    try {
+      let blob: Blob;
+      let filename = 'magic_characters_export.zip';
+      
+      if (selectedIds.length === 1) {
+        const char = characters.find(c => c.id === selectedIds[0]);
+        blob = await exportCharacter(adminApi, selectedIds[0]);
+        filename = `character_${char?.name || selectedIds[0]}.zip`;
+      } else {
+        blob = await exportCharacters(adminApi, selectedIds);
+      }
+
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (error) {
+      console.error('导出失败:', error);
+      alert('导出失败');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setImporting(true);
+    try {
+      const resp = await importCharacters(adminApi, file);
+      alert(resp.message);
+      loadCharacters();
+    } catch (error) {
+      console.error('导入失败:', error);
+      alert('导入失败');
+    } finally {
+      setImporting(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+// ...
 
   const artStyleTags = availableTags.filter(t => t.category === 'art_style');
   const characterTypeTags = availableTags.filter(t => t.category === 'character_type');
@@ -218,13 +297,53 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
     <div className="space-y-3 md:space-y-4">
       {/* 顶部标题栏 */}
       <div className="flex justify-between items-center bg-white p-3 md:px-4 md:py-3 rounded-xl border border-slate-200 shadow-sm">
-        <div>
-          <h2 className="text-lg md:text-xl font-black text-slate-900 tracking-tight">角色形象库</h2>
-          <p className="hidden md:block text-xs text-slate-500 font-medium">
-            管理可复用的故事角色，保持绘本角色一致性
-          </p>
+        <div className="flex items-center gap-4">
+          <div>
+            <h2 className="text-lg md:text-xl font-black text-slate-900 tracking-tight">角色形象库</h2>
+            <p className="hidden md:block text-xs text-slate-500 font-medium">
+              管理可复用的故事角色，保持绘本角色一致性
+            </p>
+          </div>
+          {characters.length > 0 && (
+            <button
+              onClick={toggleSelectAll}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50 rounded-lg transition-colors border border-slate-100"
+            >
+              {selectedIds.length === characters.length ? (
+                <CheckSquare className="w-3.5 h-3.5 text-primary" />
+              ) : (
+                <Square className="w-3.5 h-3.5" />
+              )}
+              {selectedIds.length === characters.length ? '取消全选' : '全选'}
+            </button>
+          )}
         </div>
         <div className="flex items-center gap-2">
+          {selectedIds.length > 0 && (
+            <button
+              onClick={handleExport}
+              disabled={exporting}
+              className="btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs text-primary bg-primary/5 border-primary/10"
+            >
+              <Download className={`w-3.5 h-3.5 ${exporting ? 'animate-pulse' : ''}`} />
+              导出 ({selectedIds.length})
+            </button>
+          )}
+          <button
+            onClick={handleImportClick}
+            disabled={importing}
+            className="btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs text-slate-600 border-slate-200"
+          >
+            <Upload className={`w-3.5 h-3.5 ${importing ? 'animate-pulse' : ''}`} />
+            导入
+          </button>
+          <input 
+            type="file" 
+            ref={fileInputRef} 
+            onChange={handleFileChange} 
+            accept=".zip" 
+            className="hidden" 
+          />
           <button
             onClick={() => setShowSuggestModal(true)}
             className="btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs"
@@ -305,16 +424,30 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 md:gap-4">
           <AnimatePresence mode="popLayout">
-            {characters.map((char, index) => (
-              <motion.div
-                key={char.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.02 }}
-                className="magic-card group overflow-hidden"
-              >
-                {/* 角色图片 */}
-                <div className="aspect-square bg-gradient-to-br from-slate-50 to-slate-100 relative overflow-hidden">
+            {characters.map((char, index) => {
+              const isSelected = selectedIds.includes(char.id);
+              return (
+                <motion.div
+                  key={char.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.02 }}
+                  className={`magic-card group overflow-hidden relative transition-all ${isSelected ? 'ring-2 ring-primary ring-inset bg-primary/5 border-primary/20' : ''}`}
+                >
+                  {/* 多选框 */}
+                  <div 
+                    onClick={() => toggleSelect(char.id)}
+                    className="absolute top-2 left-2 z-10 p-1 cursor-pointer"
+                  >
+                    {isSelected ? (
+                      <CheckSquare className="w-5 h-5 text-primary bg-white rounded shadow-sm" />
+                    ) : (
+                      <Square className="w-5 h-5 text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity" />
+                    )}
+                  </div>
+
+                  {/* 角色图片 */}
+                  <div className="aspect-square bg-gradient-to-br from-slate-50 to-slate-100 relative overflow-hidden">
                   {char.image_url ? (
                     <img
                       src={char.image_url}
@@ -354,7 +487,8 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
                   </div>
                 </div>
               </motion.div>
-            ))}
+              );
+            })}
           </AnimatePresence>
         </div>
       )}

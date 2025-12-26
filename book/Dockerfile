@@ -8,7 +8,7 @@
 #   --build-arg VITE_API_URL=https://api.example.com
 
 # ========= Builder 阶段 =========
-FROM node:20-alpine AS builder
+FROM yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/common/node:20-alpine AS builder
 
 # 构建参数（可在构建时覆盖）
 ARG VITE_API_URL=http://localhost:8080
@@ -35,7 +35,7 @@ ENV VITE_API_URL=${VITE_API_URL}
 RUN yarn workspace book build
 
 # ========= Runtime 阶段 =========
-FROM nginx:alpine AS runtime
+FROM yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/common/nginx:alpine AS runtime
 
 # 复制自定义 nginx 配置
 RUN rm /etc/nginx/conf.d/default.conf

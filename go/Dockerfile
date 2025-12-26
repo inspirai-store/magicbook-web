@@ -7,7 +7,7 @@
 # 注意：需要在项目根目录执行，因为可能需要访问 go.mod 等文件
 
 # ========= Builder 阶段 =========
-FROM golang:1.23-alpine AS builder
+FROM yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/common/golang:1.23-alpine AS builder
 
 # 安装必要的构建工具
 RUN apk add --no-cache git ca-certificates tzdata
@@ -30,7 +30,7 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
     ./cmd/api
 
 # ========= Runtime 阶段 =========
-FROM alpine:3.19 AS runtime
+FROM yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/common/alpine:3.19 AS runtime
 
 # 安装运行时依赖
 RUN apk add --no-cache ca-certificates tzdata
