@@ -17,9 +17,9 @@ VERSION_FILE="${PROJECT_ROOT}/version.json"
 
 # 组件目录映射
 declare -A COMPONENT_DIRS=(
-  ["api"]="go"
-  ["book"]="book"
-  ["admin"]="admin"
+  ["api"]="services/api"
+  ["book"]="services/book"
+  ["admin"]="services/admin"
 )
 
 need_cmd() {

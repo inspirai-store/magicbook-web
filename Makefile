@@ -117,37 +117,37 @@ show-access:
 .PHONY: front-dev
 front-dev:
 	@echo "==> 启动 book 前端开发服务器..."
-	cd book && yarn dev
+	cd services/book && yarn dev
 
 .PHONY: front
 front:
 	@echo "==> 构建 book 前端..."
 	yarn workspace book build
-	@echo "==> book 前端构建产物已输出到 book/dist/"
+	@echo "==> book 前端构建产物已输出到 services/book/dist/"
 
 # ========= 前端 admin 相关 =========
 .PHONY: admin-dev
 admin-dev:
 	@echo "==> 启动 admin 前端开发服务器..."
-	cd admin && yarn dev
+	cd services/admin && yarn dev
 
 .PHONY: admin
 admin:
 	@echo "==> 构建 admin 前端..."
 	yarn workspace admin build
-	@echo "==> admin 前端构建产物已输出到 admin/dist/"
+	@echo "==> admin 前端构建产物已输出到 services/admin/dist/"
 
 # ========= 前端 h5 相关 =========
 .PHONY: h5-dev
 h5-dev:
 	@echo "==> 启动 H5 前端开发服务器..."
-	cd h5 && yarn dev
+	cd services/h5 && yarn dev
 
 .PHONY: h5
 h5:
 	@echo "==> 构建 H5 前端..."
 	yarn workspace h5 build
-	@echo "==> H5 前端构建产物已输出到 h5/dist/"
+	@echo "==> H5 前端构建产物已输出到 services/h5/dist/"
 
 # ========= Go 后端相关 =========
 .PHONY: go
@@ -158,7 +158,7 @@ go:
 .PHONY: go-dev
 go-dev:
 	@echo "==> 运行 Go 后端（开发模式）..."
-	cd go && \
+	cd services/api && \
 	MYSQL_DSN="$${MYSQL_DSN:-root:root123@tcp(127.0.0.1:3306)/magicbook?charset=utf8mb4&parseTime=True&loc=Local}" \
 	REDIS_ADDR="$${REDIS_ADDR:-localhost:6379}" \
 	REDIS_PASSWORD="$${REDIS_PASSWORD:-}" \
@@ -273,7 +273,7 @@ build-temp: ## 使用临时 tag 构建所有组件镜像（构建失败则立即
 	@echo "[INFO] 组件: $(COMPONENTS)"
 	@if echo " $(COMPONENTS) " | grep -q " api "; then \
 		echo "[INFO] 构建 API..."; \
-		$(DOCKER) build -t "$(API_IMAGE_REPO):$(TEMP_TAG)" -f go/Dockerfile . || exit 1; \
+		$(DOCKER) build -t "$(API_IMAGE_REPO):$(TEMP_TAG)" -f services/api/Dockerfile . || exit 1; \
 	fi
 	@if echo " $(COMPONENTS) " | grep -q " book "; then \
 		echo "[INFO] 构建 Book..."; \
@@ -286,7 +286,7 @@ build-temp: ## 使用临时 tag 构建所有组件镜像（构建失败则立即
 		echo "[INFO] Book 构建参数: VITE_API_URL=$$api_url"; \
 		$(DOCKER) build \
 			--build-arg VITE_API_URL="$$api_url" \
-			-t "$(BOOK_IMAGE_REPO):$(TEMP_TAG)" -f book/Dockerfile . || exit 1; \
+			-t "$(BOOK_IMAGE_REPO):$(TEMP_TAG)" -f services/book/Dockerfile . || exit 1; \
 	fi
 	@if echo " $(COMPONENTS) " | grep -q " admin "; then \
 		echo "[INFO] 构建 Admin..."; \
@@ -299,7 +299,7 @@ build-temp: ## 使用临时 tag 构建所有组件镜像（构建失败则立即
 		echo "[INFO] Admin 构建参数: VITE_API_URL=$$api_url"; \
 		$(DOCKER) build \
 			--build-arg VITE_API_URL="$$api_url" \
-			-t "$(ADMIN_IMAGE_REPO):$(TEMP_TAG)" -f admin/Dockerfile . || exit 1; \
+			-t "$(ADMIN_IMAGE_REPO):$(TEMP_TAG)" -f services/admin/Dockerfile . || exit 1; \
 	fi
 	@echo "[INFO] ✓ 所有组件构建成功"
 
@@ -347,7 +347,7 @@ push: ## 推送镜像（兼容保留）：建议改用 ensure-pushed
 
 image-api: ## 构建 API 镜像
 	@echo "构建 API 镜像：$(API_IMAGE_REPO):$(API_TAG)"
-	@$(DOCKER) build -t "$(API_IMAGE_REPO):$(API_TAG)" -f go/Dockerfile .
+	@$(DOCKER) build -t "$(API_IMAGE_REPO):$(API_TAG)" -f services/api/Dockerfile .
 
 push-api: ## 推送 API 镜像
 	@echo "推送 API 镜像：$(API_IMAGE_REPO):$(API_TAG)"
@@ -363,7 +363,7 @@ image-book: ## 构建 Book 镜像
 	esac; \
 	$(DOCKER) build \
 		--build-arg VITE_API_URL="$$api_url" \
-		-t "$(BOOK_IMAGE_REPO):$(BOOK_TAG)" -f book/Dockerfile .
+		-t "$(BOOK_IMAGE_REPO):$(BOOK_TAG)" -f services/book/Dockerfile .
 
 push-book: ## 推送 Book 镜像
 	@echo "推送 Book 镜像：$(BOOK_IMAGE_REPO):$(BOOK_TAG)"
@@ -379,7 +379,7 @@ image-admin: ## 构建 Admin 镜像
 	esac; \
 	$(DOCKER) build \
 		--build-arg VITE_API_URL="$$api_url" \
-		-t "$(ADMIN_IMAGE_REPO):$(ADMIN_TAG)" -f admin/Dockerfile .
+		-t "$(ADMIN_IMAGE_REPO):$(ADMIN_TAG)" -f services/admin/Dockerfile .
 
 push-admin: ## 推送 Admin 镜像
 	@echo "推送 Admin 镜像：$(ADMIN_IMAGE_REPO):$(ADMIN_TAG)"

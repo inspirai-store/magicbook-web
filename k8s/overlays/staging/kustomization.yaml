@@ -1,0 +1,53 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: yuni-ai-uat
+
+resources:
+  - ../../base
+  # 敏感信息不入库：请从 k8s/secrets/secrets.example.yaml 复制生成 overlays/staging/secrets.yaml
+  - secrets.yaml
+
+namePrefix: staging-
+
+commonLabels:
+  env: staging
+
+# 镜像配置：由部署脚本动态设置 tag
+# 使用 kustomize edit set image 命令注入正式版本号
+images:
+  - name: magic-book-api
+    newName: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api
+    newTag: latest
+  - name: magic-book-book
+    newName: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-book
+    newTag: latest
+  - name: magic-book-admin
+    newName: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-admin
+    newTag: latest
+
+replicas:
+  - name: magic-book-api
+    count: 2
+  - name: magic-book-book
+    count: 2
+  - name: magic-book-admin
+    count: 1
+
+patchesStrategicMerge:
+  - ingress-patch.yaml
+
+# ConfigMap 生成器：覆盖 base 配置，使用公共中间件
+configMapGenerator:
+  - name: magic-book-config
+    behavior: replace
+    literals:
+      # Redis 配置 - 公共中间件，db=2 用于 UAT 环境隔离
+      - redis-addr=192.168.50.154:30379
+      - redis-db=2
+      # MinIO 配置 - 公共中间件
+      - minio-endpoint=192.168.50.154:30900
+      - minio-bucket=book
+      - minio-use-ssl=false
+
+## Secret 不使用 generator（避免把明文写进仓库）

@@ -4,10 +4,12 @@ set -euo pipefail
 # K8s 部署脚本（多组件聚合）
 #
 # 用法：
-#   ./scripts/k8s-deploy.sh <test|uat> <apply|status|logs|validate>
+#   ./scripts/k8s-deploy.sh <dev|staging|prod> <apply|status|logs|validate>
+#   兼容旧命令：
+#   ./scripts/k8s-deploy.sh <test|uat> <apply|status|logs|validate>（会映射到 dev/staging）
 #
 # 说明：
-# - 该脚本面向 deployments/k8s/overlays/<env> 的 kustomization
+# - 该脚本面向 k8s/overlays/<env> 的 kustomization
 # - 集群 context 映射：
 #   test -> inner
 #   uat  -> k8s-inspirai-admin
@@ -15,7 +17,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
-DEPLOY_DIR="$PROJECT_ROOT/deployments/k8s/overlays"
+DEPLOY_DIR="$PROJECT_ROOT/k8s/overlays"
 VERSIONING="${PROJECT_ROOT}/scripts/versioning.sh"
 
 # 默认镜像仓库（与 Makefile 对齐）
@@ -40,13 +42,19 @@ cmd="${2:-}"
 
 if [[ -z "$env" || -z "$cmd" ]]; then
   print_error "参数不足：需要 <env> <cmd>"
-  echo "用法: $0 <test|uat> <apply|status|logs|validate>"
+  echo "用法: $0 <dev|staging|prod> <apply|status|logs|validate>"
   exit 1
 fi
 
 case "$env" in
-  test|uat) ;;
-  *) print_error "无效 env：$env（仅支持 test/uat，dev 为本地环境）"; exit 1 ;;
+  # 兼容：旧环境名 -> 新环境名
+  test) env="dev" ;;
+  uat)  env="staging" ;;
+esac
+
+case "$env" in
+  dev|staging|prod) ;;
+  *) print_error "无效 env：$env（支持 dev/staging/prod；兼容 test/uat）"; exit 1 ;;
 esac
 
 case "$cmd" in
@@ -56,9 +64,16 @@ esac
 
 # 集群和命名空间映射
 case "$env" in
-  test) context="inner"; namespace="yuni-ai-test" ;;
-  uat)  context="k8s-inspirai-admin"; namespace="yuni-ai-uat" ;;
+  # dev/staging 的命名空间沿用现有集群配置（避免破坏现有发布）
+  dev)     context="inner"; namespace="yuni-ai-test" ;;
+  staging) context="k8s-inspirai-admin"; namespace="yuni-ai-uat" ;;
+  prod)    context="${K8S_CONTEXT_PROD:-}"; namespace="${K8S_NAMESPACE_PROD:-yuni-ai-prod}" ;;
 esac
+
+if [[ "$env" == "prod" && -z "${context:-}" ]]; then
+  print_error "prod 未配置 K8S_CONTEXT_PROD（已中止）"
+  exit 1
+fi
 
 # Deployment 名称前缀（与 kustomization 的 namePrefix 对应）
 deploy_prefix="${env}-"
@@ -87,7 +102,7 @@ case "$cmd" in
     # 计算默认 tag：如果用户没显式传 *_TAG，则自动用 versioning 计算"带版本号 tag"
     is_env_tag() {
       local tag="$1"
-      [[ -z "$tag" || "$tag" == "test" || "$tag" == "uat" || "$tag" == "latest" || "$tag" == "test-latest" || "$tag" == "uat-latest" ]]
+      [[ -z "$tag" || "$tag" == "dev" || "$tag" == "staging" || "$tag" == "prod" || "$tag" == "test" || "$tag" == "uat" || "$tag" == "latest" || "$tag" == "dev-latest" || "$tag" == "staging-latest" || "$tag" == "prod-latest" ]]
     }
     
     if [[ -x "$VERSIONING" ]]; then

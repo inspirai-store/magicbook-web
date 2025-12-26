@@ -3,10 +3,10 @@
   "private": true,
   "packageManager": "yarn@1.22.22",
   "workspaces": [
-    "book",
-    "admin",
+    "services/book",
+    "services/admin",
     "core",
-    "h5"
+    "services/h5"
   ],
   "scripts": {
     "dev:book": "yarn workspace book dev",

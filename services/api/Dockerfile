@@ -2,9 +2,9 @@
 # 多阶段构建：builder + runtime
 #
 # 构建命令：
-#   docker build -t yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api:latest -f go/Dockerfile .
+#   docker build -t yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api:latest -f services/api/Dockerfile .
 #
-# 注意：需要在项目根目录执行，因为可能需要访问 go.mod 等文件
+# 注意：需要在项目根目录执行，因为使用 monorepo 构建上下文
 
 # ========= Builder 阶段 =========
 FROM yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/common/golang:1.23-alpine AS builder
@@ -15,11 +15,11 @@ RUN apk add --no-cache git ca-certificates tzdata
 WORKDIR /build
 
 # 复制 go.mod 和 go.sum 先下载依赖（利用 Docker 缓存）
-COPY go/go.mod go/go.sum ./
+COPY services/api/go.mod services/api/go.sum ./
 RUN go mod download
 
 # 复制源代码
-COPY go/ ./
+COPY services/api/ ./
 
 # 编译二进制文件
 # CGO_ENABLED=0 用于静态链接

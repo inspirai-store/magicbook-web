@@ -218,7 +218,7 @@ yarn install
 mysql -h127.0.0.1 -uroot -proot123 -e "CREATE DATABASE IF NOT EXISTS magicbook"
 
 # 3. 启动后端（新终端）
-cd go && MYSQL_DSN="root:root123@tcp(127.0.0.1:3306)/magicbook?charset=utf8mb4&parseTime=True&loc=Local" \
+cd services/api && MYSQL_DSN="root:root123@tcp(127.0.0.1:3306)/magicbook?charset=utf8mb4&parseTime=True&loc=Local" \
 REDIS_ADDR="localhost:6379" go run cmd/api/main.go
 
 # 4. 启动前端（新终端）

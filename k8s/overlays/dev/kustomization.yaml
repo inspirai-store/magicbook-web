@@ -5,11 +5,13 @@ namespace: yuni-ai-test
 
 resources:
   - ../../base
+  # 敏感信息不入库：请从 k8s/secrets/secrets.example.yaml 复制生成 overlays/dev/secrets.yaml
+  - secrets.yaml
 
-namePrefix: test-
+namePrefix: dev-
 
 commonLabels:
-  env: test
+  env: dev
 
 # 镜像配置：由部署脚本动态设置 tag
 # 使用 kustomize edit set image 命令注入正式版本号
@@ -49,19 +51,4 @@ configMapGenerator:
       - minio-bucket=book-test
       - minio-use-ssl=false
 
-# Secret 生成器：覆盖 base 配置
-secretGenerator:
-  - name: magic-book-secret
-    behavior: replace
-    literals:
-      # MySQL - 公共中间件，独立数据库 magicbook_test
-      - mysql-dsn=magicbook_test:MagicBook_Test_2024!@tcp(192.168.50.154:30306)/magicbook_test?charset=utf8mb4&parseTime=True&loc=Local
-      # Redis 密码 - 公共中间件
-      - redis-password=HL+4E5JXv2zGQ1TivobhKcNvXtdSB189
-      # JWT 密钥
-      - jwt-secret=test-jwt-secret-replace-me-with-secure-value
-      # MinIO 凭证 - 公共中间件
-      - minio-access-key=minioadmin
-      - minio-secret-key=c4vap2id5+D3iacpxXa5/2nBDK9rmVC6
-      # GenAI API Key（需要配置）
-      - gemini-api-key=
+## Secret 不使用 generator（避免把明文写进仓库）

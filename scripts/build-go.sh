@@ -8,12 +8,12 @@ OUT_DIR="${ROOT_DIR}/debug/bin"
 
 mkdir -p "${OUT_DIR}"
 
-if [[ ! -d "${ROOT_DIR}/go" ]]; then
-  echo "[build-go] go/ 目录不存在，请先创建后端工程" >&2
+if [[ ! -d "${ROOT_DIR}/services/api" ]]; then
+  echo "[build-go] services/api/ 目录不存在，请先创建后端工程" >&2
   exit 1
 fi
 
-pushd "${ROOT_DIR}/go" >/dev/null
+pushd "${ROOT_DIR}/services/api" >/dev/null
 GOOS=${GOOS:-$(go env GOOS)}
 GOARCH=${GOARCH:-$(go env GOARCH)}
 

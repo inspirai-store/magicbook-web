@@ -58,11 +58,12 @@ echo "🚀 启动服务中..."
 echo ""
 
 # 返回项目根目录
-cd "$(dirname "$0")/.."
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT_DIR"
 
 # 启动 Go 后端（后台运行）
 echo "启动 Go 后端..."
-cd go
+cd services/api
 MYSQL_DSN="${MYSQL_DSN:-root:root123@tcp(127.0.0.1:3306)/magicbook?charset=utf8mb4&parseTime=True&loc=Local}" \
 REDIS_ADDR="${REDIS_ADDR:-localhost:6379}" \
 REDIS_PASSWORD="${REDIS_PASSWORD:-}" \
@@ -71,29 +72,29 @@ MINIO_ACCESS_KEY="${MINIO_ACCESS_KEY:-minioadmin}" \
 MINIO_SECRET_KEY="${MINIO_SECRET_KEY:-minioadmin123}" \
 MINIO_BUCKET="${MINIO_BUCKET:-magicbook}" \
 PORT=13000 \
-go run cmd/api/main.go > ../debug/log/go-backend.log 2>&1 &
+go run cmd/api/main.go > "$ROOT_DIR/debug/log/go-backend.log" 2>&1 &
 GO_PID=$!
 echo "✅ Go 后端已启动 (PID: $GO_PID)"
-cd ..
+cd "$ROOT_DIR"
 
 # 等待后端启动
 sleep 3
 
 # 启动 H5 前端（后台运行）
 echo "启动 H5 前端..."
-cd h5
-yarn dev > ../debug/log/h5-frontend.log 2>&1 &
+cd services/h5
+yarn dev > "$ROOT_DIR/debug/log/h5-frontend.log" 2>&1 &
 H5_PID=$!
 echo "✅ H5 前端已启动 (PID: $H5_PID)"
-cd ..
+cd "$ROOT_DIR"
 
 # 启动 Admin 后台（后台运行）
 echo "启动 Admin 后台..."
-cd admin
-yarn dev > ../debug/log/admin-frontend.log 2>&1 &
+cd services/admin
+yarn dev > "$ROOT_DIR/debug/log/admin-frontend.log" 2>&1 &
 ADMIN_PID=$!
 echo "✅ Admin 后台已启动 (PID: $ADMIN_PID)"
-cd ..
+cd "$ROOT_DIR"
 
 # 保存 PID 到文件
 mkdir -p debug/log

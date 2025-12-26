@@ -12,6 +12,14 @@ dist
 dist-ssr
 *.local
 
+# env（本地配置）
+.env
+.env.*
+config/env/.env*
+
+# k8s secrets（不提交）
+k8s/overlays/**/secrets.yaml
+
 # debug（本地调试产物与卷/日志）
 debug/bin
 debug/web

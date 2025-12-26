@@ -29,7 +29,7 @@ make up-local
 
 \`\`\`bash
 # 方式1: 直接运行（开发模式）
-cd go && go run cmd/api/main.go
+cd services/api && go run cmd/api/main.go
 
 # 方式2: 编译后运行
 make go      # 编译到 debug/bin/api
@@ -44,7 +44,7 @@ make go-dev  # 运行编译产物
 \`\`\`bash
 make front-dev
 # 或
-cd book && yarn dev
+cd services/book && yarn dev
 \`\`\`
 访问: http://localhost:3000
 
@@ -52,7 +52,7 @@ cd book && yarn dev
 \`\`\`bash
 make admin-dev
 # 或
-cd admin && yarn dev
+cd services/admin && yarn dev
 \`\`\`
 访问: http://localhost:3001
 
@@ -66,7 +66,7 @@ book 和 admin 都使用 Vite，代码修改后自动刷新。
 ### 后端热更新
 推荐使用 \`air\` 或 \`reflex\`：
 \`\`\`bash
-cd go
+cd services/api
 go install github.com/cosmtrek/air@latest
 air  # 监听代码变化自动重启
 \`\`\`

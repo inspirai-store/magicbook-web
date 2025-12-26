@@ -4,8 +4,8 @@
 
 本项目支持三种部署方式：
 1. **本地开发**: Docker Compose（MySQL + Redis + MinIO + Go API）
-2. **K8s dev**: 开发环境（\`yuni-ai-dev\` 命名空间）
-3. **K8s test/uat**: 测试/预发布环境
+2. **K8s dev**: 开发环境
+3. **K8s staging/prod**: 预发布/生产环境（兼容旧的 test/uat 命令）
 
 ## 本地部署（Docker Compose）
 
@@ -42,15 +42,15 @@ make up-local  # 重新启动
 
 #### Go 后端镜像
 \`\`\`bash
-# 在 go/ 目录创建 Dockerfile
-docker build -t magic-book-api:dev-latest -f go/Dockerfile .
+# 在 services/api/ 目录创建 Dockerfile
+docker build -t magic-book-api:dev-latest -f services/api/Dockerfile .
 docker push <your-registry>/magic-book-api:dev-latest
 \`\`\`
 
 #### 前端镜像（可选，静态文件可直接走 CDN/对象存储）
 \`\`\`bash
 # book 前端
-cd book && yarn build
+cd services/book && yarn build
 # 将 dist/ 上传到 CDN 或打包成 nginx 镜像
 \`\`\`
 
@@ -58,17 +58,17 @@ cd book && yarn build
 \`\`\`bash
 make k8s-dev
 # 或手动
-kubectl apply -k deployments/k8s/overlays/dev
+kubectl apply -k k8s/overlays/dev
 \`\`\`
 
-### 部署到 test 环境
+### 部署到 staging 环境
 \`\`\`bash
-make k8s-test
+make uat
 \`\`\`
 
-### 部署到 uat 环境
+### 部署到 prod 环境
 \`\`\`bash
-make k8s-uat
+make apply ENV=prod
 \`\`\`
 
 ### 查看部署状态
@@ -91,14 +91,14 @@ kubectl logs -n yuni-ai-dev -l app=magic-book-api -f
 ## 配置管理
 
 ### ConfigMap（非敏感配置）
-在 \`deployments/k8s/base/configmap.yaml\` 修改：
+在 \`k8s/base/configmap.yaml\` 修改：
 \`\`\`yaml
 data:
   redis-addr: "redis-service:6379"
 \`\`\`
 
 ### Secret（敏感信息）
-**开发环境**：在 \`deployments/k8s/overlays/dev/kustomization.yaml\` 的 \`secretGenerator\` 修改。
+**开发环境**：复制 \`k8s/secrets/secrets.example.yaml\` 到 \`k8s/overlays/dev/secrets.yaml\` 并修改（\`secrets.yaml\` 不提交）。
 
 **生产环境**：建议使用 External Secrets Operator 或 Vault：
 \`\`\`bash
@@ -126,7 +126,7 @@ kubectl port-forward -n yuni-ai-dev svc/dev-magic-book-api 8080:80
 \`\`\`
 
 ### 生产环境
-在 \`deployments/k8s/overlays/uat/ingress-patch.yaml\` 修改为真实域名：
+在 \`k8s/overlays/staging/ingress-patch.yaml\` 修改为真实域名：
 \`\`\`yaml
 spec:
   rules:
@@ -158,7 +158,7 @@ spec:
 - **Limits**: 500m CPU, 512Mi Memory
 
 ### 调整（在 overlay 中）
-创建 \`deployments/k8s/overlays/uat/resources-patch.yaml\`：
+创建 \`k8s/overlays/staging/resources-patch.yaml\`：
 \`\`\`yaml
 apiVersion: apps/v1
 kind: Deployment
@@ -225,7 +225,7 @@ jobs:
         docker push <registry>/magic-book-api:${{ github.sha }}
     - name: Deploy to K8s
       run: |
-        kubectl apply -k deployments/k8s/overlays/dev
+        kubectl apply -k k8s/overlays/dev
         kubectl set image deployment/dev-magic-book-api api=<registry>/magic-book-api:${{ github.sha }} -n yuni-ai-dev
 \`\`\`
 

@@ -4,12 +4,10 @@ kind: Kustomization
 namespace: yuni-ai
 
 resources:
-  - namespace.yaml
   - deployment.yaml
   - service.yaml
   - ingress.yaml
   - configmap.yaml
-  - secret.yaml
   - migration-job.yaml
 
 commonLabels:
