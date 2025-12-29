@@ -16,6 +16,11 @@
         "ver": 1,
         "fingerprint": "50a621419f3786d804e4f91fb9995a32420d534209db94ec5a0385181172741c",
         "prev_fingerprint": ""
+      },
+      "staging": {
+        "ver": 1,
+        "fingerprint": "50a621419f3786d804e4f91fb9995a32420d534209db94ec5a0385181172741c",
+        "prev_fingerprint": ""
       }
     },
     "h5": {
@@ -33,6 +38,11 @@
         "ver": 1,
         "fingerprint": "6ac3d2fff48023b4bd0f2261e9233644dd1699b0fb8d8679b895bb9cb98ee9a0",
         "prev_fingerprint": ""
+      },
+      "staging": {
+        "ver": 1,
+        "fingerprint": "6ac3d2fff48023b4bd0f2261e9233644dd1699b0fb8d8679b895bb9cb98ee9a0",
+        "prev_fingerprint": ""
       }
     },
     "admin": {
@@ -47,6 +57,11 @@
         "prev_fingerprint": ""
       },
       "dev": {
+        "ver": 1,
+        "fingerprint": "d428ee4700fd1a231e596b9ce88b5b29d6ba59c10ca94367164a9a970fd92496",
+        "prev_fingerprint": ""
+      },
+      "staging": {
         "ver": 1,
         "fingerprint": "d428ee4700fd1a231e596b9ce88b5b29d6ba59c10ca94367164a9a970fd92496",
         "prev_fingerprint": ""
