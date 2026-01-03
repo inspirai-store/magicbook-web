@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Sparkles, Lock, User, ArrowRight } from 'lucide-react';
-import { getApiBaseUrl } from '@yuni-ai/core';
+import { getApiBaseUrl } from '../src/core.ts';
 
 interface LoginPageProps {
   onLogin: (token: string) => void;

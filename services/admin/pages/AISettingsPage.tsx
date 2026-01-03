@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { ApiClient } from '@yuni-ai/core';
+import { ApiClient } from '../src/core.ts';
 import { 
   Settings, 
   Key, 

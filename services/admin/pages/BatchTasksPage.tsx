@@ -17,7 +17,7 @@ import {
   resumeBatchTask,
   cancelBatchTask,
   deleteBatchTask,
-} from '@yuni-ai/core';
+} from '../src/core.ts';
 import {
   RefreshCw,
   Layers,

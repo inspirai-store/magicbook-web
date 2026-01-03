@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Heart, HeartCrack, Calendar } from 'lucide-react';
-import { getFeedbackHistory, FeedbackRecord } from '@yuni-ai/core';
+import { getFeedbackHistory, FeedbackRecord } from '../core.ts';
 import GlassCard from '@/components/GlassCard';
 
 /**

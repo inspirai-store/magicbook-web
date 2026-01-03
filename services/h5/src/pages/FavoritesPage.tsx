@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, BookOpen, Trash2 } from 'lucide-react';
-import { getFavorites, removeFavorite, Book } from '@yuni-ai/core';
+import { getFavorites, removeFavorite, Book } from '../core.ts';
 import GlassCard from '@/components/GlassCard';
 
 /**

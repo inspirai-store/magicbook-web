@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { BrowserRouter, useNavigate } from 'react-router-dom';
-import { apiClient, setAccessToken } from '@yuni-ai/core';
+import { apiClient, setAccessToken } from './core.ts';
 import AppRoutes from './AppRoutes';
 
 // 内部组件，用于注册认证失败处理器

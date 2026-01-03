@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, ChevronLeft, ChevronRight, Play, Pause, Heart, HeartCrack } from 'lucide-react';
-import { getPublishedBook, getPublishedBookContent, fetchPagesFromSlots, Book, Page } from '@yuni-ai/core';
+import { getPublishedBook, getPublishedBookContent, fetchPagesFromSlots, Book, Page } from '../core.ts';
 import GlassCard from '@/components/GlassCard';
 import TagPickerModal from '@/components/TagPickerModal';
 import { createAudio } from '@/utils/audioUtils';

@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Book, ApiClient, exportBooks, exportBook, importBooks } from '@yuni-ai/core';
+import { Book, ApiClient, exportBooks, exportBook, importBooks } from '../src/core.ts';
 import { 
   RefreshCw, 
   Plus, 

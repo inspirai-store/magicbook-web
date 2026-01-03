@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Book } from '@yuni-ai/core';
+import { Book } from '../core.ts';
 
 interface H5BookCardProps {
   book: Book;
