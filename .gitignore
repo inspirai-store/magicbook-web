@@ -44,3 +44,6 @@ debug/volumes
 # Helm environment-specific values (sensitive config)
 config/helm/values-*.yaml
 !config/helm/value.example.yaml
+debug/pids/admin.pid
+debug/pids/api.pid
+debug/pids/h5.pid

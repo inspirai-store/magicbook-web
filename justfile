@@ -1380,7 +1380,8 @@ dev-stop:
 
         if [[ -n "$pid" ]]; then
             echo "🔍 发现 $service_name 端口 $port 被占用 (PID: $pid)"
-            kill -9 "$pid" 2>/dev/null || true
+            # 移除引号，使 kill 命令可以将换行符分隔的多个 PID 作为多个参数处理
+            kill -9 $pid 2>/dev/null || true
             echo "✅ 已杀死占用 $service_name 端口的进程"
             return 0
         else
