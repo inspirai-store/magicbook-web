@@ -1,8 +1,10 @@
 package middleware
 
 import (
+	"log"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
@@ -42,6 +44,9 @@ func Auth(cfg *config.Config) gin.HandlerFunc {
 			c.Set("user_id", claims["user_id"])
 			c.Set("username", claims["username"])
 		}
+
+		// 将 config 存储到 context 中供 handler 使用
+		c.Set("config", cfg)
 
 		c.Next()
 	}
@@ -88,6 +93,9 @@ func CAuth(cfg *config.Config) gin.HandlerFunc {
 			c.Set("platform", claims["platform"])
 		}
 
+		// 将 config 存储到 context 中供 handler 使用
+		c.Set("config", cfg)
+
 		c.Next()
 	}
 }
@@ -106,6 +114,40 @@ func CORS() gin.HandlerFunc {
 		}
 
 		c.Next()
+	}
+}
+
+// Logger 自定义日志中间件，跳过健康检查路径
+func Logger(skipPaths ...string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		// 跳过指定路径的日志记录
+		path := c.Request.URL.Path
+		for _, skip := range skipPaths {
+			if path == skip {
+				c.Next()
+				return
+			}
+		}
+
+		// 记录开始时间
+		start := time.Now()
+
+		// 处理请求
+		c.Next()
+
+		// 记录日志
+		latency := time.Since(start)
+		status := c.Writer.Status()
+		clientIP := c.ClientIP()
+		method := c.Request.Method
+		log.Printf("[GIN] %s | %3d | %13v | %15s | %-7s %s",
+			time.Now().Format("2006/01/02 - 15:04:05"),
+			status,
+			latency,
+			clientIP,
+			method,
+			path,
+		)
 	}
 }
 

@@ -46,13 +46,15 @@ type ObjectStoreInterface interface {
 
 // MinIOStore MinIO 实现
 type MinIOStore struct {
-	client   *minio.Client
-	endpoint string // MinIO 访问端点（用于生成公开 URL）
-	useSSL   bool   // 是否使用 HTTPS
+	client         *minio.Client
+	endpoint       string // MinIO API 端点（用于上传、管理操作）
+	publicEndpoint string // MinIO 公开访问端点（用于生成公开 URL，为空则使用 endpoint）
+	useSSL         bool   // 是否使用 HTTPS
 }
 
 // NewMinIOStore 创建 MinIO 客户端
-func NewMinIOStore(endpoint, accessKey, secretKey string, useSSL bool) (*MinIOStore, error) {
+// publicEndpoint 为公开访问端点，如果为空则使用 endpoint
+func NewMinIOStore(endpoint, publicEndpoint, accessKey, secretKey string, useSSL bool) (*MinIOStore, error) {
 	client, err := minio.New(endpoint, &minio.Options{
 		Creds:  credentials.NewStaticV4(accessKey, secretKey, ""),
 		Secure: useSSL,
@@ -60,10 +62,17 @@ func NewMinIOStore(endpoint, accessKey, secretKey string, useSSL bool) (*MinIOSt
 	if err != nil {
 		return nil, fmt.Errorf("创建 MinIO 客户端失败: %w", err)
 	}
+
+	// 如果 publicEndpoint 为空，则使用 endpoint
+	if publicEndpoint == "" {
+		publicEndpoint = endpoint
+	}
+
 	return &MinIOStore{
-		client:   client,
-		endpoint: endpoint,
-		useSSL:   useSSL,
+		client:         client,
+		endpoint:       endpoint,
+		publicEndpoint: publicEndpoint,
+		useSSL:         useSSL,
 	}, nil
 }
 
@@ -181,13 +190,14 @@ func (m *MinIOStore) EnsureBucket(ctx context.Context, bucket string) error {
 
 // GetPublicURL 获取对象的公开访问 URL
 // 前提：bucket 已设置公开读策略
+// 使用 publicEndpoint 生成 URL，如果未配置则使用 endpoint
 func (m *MinIOStore) GetPublicURL(bucket, objectKey string) string {
 	scheme := "http"
 	if m.useSSL {
 		scheme = "https"
 	}
-	// 返回标准的 S3 对象访问 URL
-	return fmt.Sprintf("%s://%s/%s/%s", scheme, m.endpoint, bucket, objectKey)
+	// 返回标准的 S3 对象访问 URL，使用公开访问端点
+	return fmt.Sprintf("%s://%s/%s/%s", scheme, m.publicEndpoint, bucket, objectKey)
 }
 
 // PutObjectBatch 批量上传对象

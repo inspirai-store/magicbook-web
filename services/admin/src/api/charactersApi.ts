@@ -15,7 +15,9 @@ import {
   UpdateCharacterRequest,
   GenerateCharacterRequest,
   SuggestCharactersRequest,
-  SuggestCharactersResponse
+  SuggestCharactersResponse,
+  OptimizeCharacterPromptRequest,
+  OptimizeCharacterPromptResponse
 } from '../types';
 
 /**
@@ -95,5 +97,15 @@ export async function suggestCharacters(
   data: SuggestCharactersRequest
 ): Promise<SuggestCharactersResponse> {
   return client.post<SuggestCharactersResponse>('/api/admin/characters/suggest', data);
+}
+
+/**
+ * AI 优化角色描述
+ */
+export async function optimizeCharacterPrompt(
+  client: ApiClient,
+  data: OptimizeCharacterPromptRequest
+): Promise<OptimizeCharacterPromptResponse> {
+  return client.post<OptimizeCharacterPromptResponse>('/api/admin/characters/optimize-prompt', data);
 }
 

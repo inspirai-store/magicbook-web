@@ -406,6 +406,21 @@ export interface SuggestCharactersResponse {
   characters: SuggestedCharacter[];
 }
 
+/**
+ * 优化角色描述请求
+ */
+export interface OptimizeCharacterPromptRequest {
+  name: string;
+  description: string;
+}
+
+/**
+ * 优化角色描述响应
+ */
+export interface OptimizeCharacterPromptResponse {
+  optimized_description: string;
+}
+
 // ================== 反馈系统相关类型 ==================
 
 /**

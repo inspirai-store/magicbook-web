@@ -12,6 +12,7 @@ import {
   deleteCharacter,
   generateCharacter,
   suggestCharacters,
+  optimizeCharacterPrompt,
   SuggestedCharacter,
   Tag,
   listTags,
@@ -35,7 +36,8 @@ import {
   Download,
   Upload,
   CheckSquare,
-  Square
+  Square,
+  Maximize2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -58,11 +60,13 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [selectedCharForView, setSelectedCharForView] = useState<CharacterProfile | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // 新建角色相关状态
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [optimizing, setOptimizing] = useState(false);
   const [createError, setCreateError] = useState('');
   const [createForm, setCreateForm] = useState<{
     name: string;
@@ -231,6 +235,32 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
       setCreateError(err.message || '生成失败，请重试');
     } finally {
       setCreating(false);
+    }
+  };
+
+  // AI 优化角色描述
+  const handleOptimizePrompt = async () => {
+    if (!createForm.name.trim()) {
+      setCreateError('请填写角色名称');
+      return;
+    }
+
+    setOptimizing(true);
+    setCreateError('');
+    try {
+      const resp = await optimizeCharacterPrompt(adminApi, {
+        name: createForm.name.trim(),
+        description: createForm.description.trim()
+      });
+      setCreateForm(prev => ({
+        ...prev,
+        description: resp.optimized_description
+      }));
+    } catch (err: any) {
+      console.error('优化描述失败:', err);
+      setCreateError(err.message || '优化失败，请重试');
+    } finally {
+      setOptimizing(false);
     }
   };
 
@@ -432,11 +462,15 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.02 }}
-                  className={`magic-card group overflow-hidden relative transition-all ${isSelected ? 'ring-2 ring-primary ring-inset bg-primary/5 border-primary/20' : ''}`}
+                  className={`magic-card group overflow-hidden relative transition-all cursor-pointer ${isSelected ? 'ring-2 ring-primary ring-inset bg-primary/5 border-primary/20' : ''}`}
+                  onClick={() => setSelectedCharForView(char)}
                 >
                   {/* 多选框 */}
                   <div 
-                    onClick={() => toggleSelect(char.id)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleSelect(char.id);
+                    }}
                     className="absolute top-2 left-2 z-10 p-1 cursor-pointer"
                   >
                     {isSelected ? (
@@ -459,9 +493,18 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
                       <User className="w-12 h-12 text-slate-300" />
                     </div>
                   )}
+                  {/* 查看详情指示 */}
+                  <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
+                    <div className="bg-white/90 backdrop-blur-sm p-2 rounded-full shadow-lg transform scale-90 group-hover:scale-100 transition-transform">
+                      <Maximize2 className="w-5 h-5 text-primary" />
+                    </div>
+                  </div>
                   {/* 删除按钮 */}
                   <button
-                    onClick={() => handleDelete(char.id)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDelete(char.id);
+                    }}
                     className="absolute top-2 right-2 p-1.5 bg-white/90 backdrop-blur-sm rounded-lg opacity-0 group-hover:opacity-100 transition-opacity hover:bg-rose-50 text-rose-500 border border-rose-100"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -537,14 +580,34 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
 
                 {/* 角色描述 */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">角色描述 *</label>
+                  <div className="flex justify-between items-center mb-1.5">
+                    <label className="block text-xs font-bold text-slate-700">角色描述 *</label>
+                    <button
+                      type="button"
+                      onClick={handleOptimizePrompt}
+                      disabled={optimizing || creating || !createForm.name.trim()}
+                      className="flex items-center gap-1 text-[10px] font-bold text-primary hover:text-primary/80 disabled:text-slate-400 transition-colors"
+                    >
+                      {optimizing ? (
+                        <>
+                          <RefreshCw className="w-2.5 h-2.5 animate-spin" />
+                          优化中...
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-2.5 h-2.5" />
+                          AI 优化描述
+                        </>
+                      )}
+                    </button>
+                  </div>
                   <textarea
                     value={createForm.description}
                     onChange={(e) => setCreateForm(prev => ({ ...prev, description: e.target.value }))}
                     placeholder="详细描述角色外貌特征、性格特点等，用于生成参考图..."
                     rows={4}
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary resize-none"
-                    disabled={creating}
+                    disabled={creating || optimizing}
                   />
                 </div>
 
@@ -760,6 +823,121 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
                 >
                   关闭
                 </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* 角色详情弹窗 */}
+      <AnimatePresence>
+        {selectedCharForView && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/60 backdrop-blur-md flex items-center justify-center z-50 p-4"
+            onClick={() => setSelectedCharForView(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0, y: 20 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.9, opacity: 0, y: 20 }}
+              className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col md:flex-row max-h-[90vh]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* 左侧/顶部：图片展示 */}
+              <div className="w-full md:w-1/2 aspect-square md:aspect-auto relative bg-slate-50">
+                {selectedCharForView.image_url ? (
+                  <img
+                    src={selectedCharForView.image_url}
+                    alt={selectedCharForView.name}
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center">
+                    <User className="w-24 h-24 text-slate-200" />
+                  </div>
+                )}
+                <button
+                  onClick={() => setSelectedCharForView(null)}
+                  className="absolute top-4 left-4 p-2 bg-white/80 backdrop-blur-sm rounded-full text-slate-600 hover:bg-white transition-colors md:hidden"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* 右侧：角色内容 */}
+              <div className="flex-1 p-6 md:p-8 overflow-y-auto flex flex-col">
+                <div className="flex items-start justify-between mb-4">
+                  <div>
+                    <h3 className="text-2xl font-black text-slate-900 leading-tight">
+                      {selectedCharForView.name}
+                    </h3>
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {selectedCharForView.tags?.map(tag => (
+                        <span key={tag.id} className="px-2 py-1 bg-primary/10 text-primary text-xs font-bold rounded-lg border border-primary/10">
+                          {tag.name}
+                        </span>
+                      ))}
+                      {!selectedCharForView.tags && selectedCharForView.art_style && (
+                        <span className="px-2 py-1 bg-primary/10 text-primary text-xs font-bold rounded-lg border border-primary/10">
+                          {selectedCharForView.art_style}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setSelectedCharForView(null)}
+                    className="hidden md:flex p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+                  >
+                    <X className="w-6 h-6" />
+                  </button>
+                </div>
+
+                <div className="space-y-6">
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">角色描述</h4>
+                    <p className="text-slate-600 text-sm leading-relaxed whitespace-pre-wrap">
+                      {selectedCharForView.description || '暂无详细描述'}
+                    </p>
+                  </div>
+
+                  {selectedCharForView.traits && (
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">角色特征</h4>
+                      <p className="text-slate-600 text-sm leading-relaxed">
+                        {selectedCharForView.traits}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="pt-4 border-t border-slate-100 mt-auto">
+                    <div className="flex items-center justify-between text-[10px] text-slate-400 font-medium">
+                      <span>创建于 {new Date(selectedCharForView.created_at).toLocaleDateString()}</span>
+                      <span>ID: {selectedCharForView.id}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-8 flex gap-3">
+                  <button
+                    onClick={() => {
+                      handleDelete(selectedCharForView.id);
+                      setSelectedCharForView(null);
+                    }}
+                    className="flex-1 py-3 px-4 border border-rose-100 text-rose-500 font-bold text-sm rounded-xl hover:bg-rose-50 transition-colors flex items-center justify-center gap-2"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    删除角色
+                  </button>
+                  <button
+                    onClick={() => setSelectedCharForView(null)}
+                    className="flex-[2] py-3 px-4 bg-slate-900 text-white font-bold text-sm rounded-xl hover:bg-slate-800 transition-colors"
+                  >
+                    返回列表
+                  </button>
+                </div>
               </div>
             </motion.div>
           </motion.div>

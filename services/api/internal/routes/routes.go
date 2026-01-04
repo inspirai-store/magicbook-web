@@ -37,8 +37,8 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config) {
 			adminBooks.POST("/:id/pages/:pageNum/regenerate", handlers.RegeneratePageContent(cfg)) // 单页重新生成
 			adminBooks.POST("/:id/check-fix", handlers.CheckAndFixBook(cfg))                       // 检查并修复缺失组件
 			adminBooks.GET("/:id/export", handlers.ExportBook(cfg))                                // 导出单个绘本
-			adminBooks.POST("/export", handlers.ExportBooks(cfg))                                 // 批量导出绘本
-			adminBooks.POST("/import", handlers.ImportBooks(cfg))                                 // 导入绘本
+			adminBooks.POST("/export", handlers.ExportBooks(cfg))                                  // 批量导出绘本
+			adminBooks.POST("/import", handlers.ImportBooks(cfg))                                  // 导入绘本
 		}
 
 		// GenAI 代理路由（需要管理员 JWT）
@@ -89,14 +89,15 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config) {
 		{
 			adminCharacters.GET("", handlers.ListCharacters)
 			adminCharacters.POST("", handlers.CreateCharacter)
-			adminCharacters.POST("/generate", handlers.GenerateCharacter(cfg)) // AI 生成角色参考图
-			adminCharacters.POST("/suggest", handlers.SuggestCharacters)       // AI 推测主题角色
+			adminCharacters.POST("/generate", handlers.GenerateCharacter(cfg))         // AI 生成角色参考图
+			adminCharacters.POST("/suggest", handlers.SuggestCharacters)               // AI 推测主题角色
+			adminCharacters.POST("/optimize-prompt", handlers.OptimizeCharacterPrompt) // AI 优化角色描述
 			adminCharacters.GET("/:id", handlers.GetCharacter)
 			adminCharacters.PUT("/:id", handlers.UpdateCharacter)
 			adminCharacters.DELETE("/:id", handlers.DeleteCharacter)
 			adminCharacters.GET("/:id/export", handlers.ExportCharacter(cfg)) // 导出单个角色
-			adminCharacters.POST("/export", handlers.ExportCharacters(cfg))  // 批量导出角色
-			adminCharacters.POST("/import", handlers.ImportCharacters(cfg))  // 导入角色
+			adminCharacters.POST("/export", handlers.ExportCharacters(cfg))   // 批量导出角色
+			adminCharacters.POST("/import", handlers.ImportCharacters(cfg))   // 导入角色
 		}
 
 		// 标签管理路由（需要管理员 JWT）
@@ -125,8 +126,8 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config) {
 		// C 端绘本路由（只读，无需登录即可浏览）
 		cBooks := api.Group("/c/books")
 		{
-			cBooks.GET("", handlers.ListPublishedBooks)
-			cBooks.GET("/:id", handlers.GetPublishedBook)
+			cBooks.GET("", handlers.ListPublishedBooks(cfg))
+			cBooks.GET("/:id", handlers.GetPublishedBook(cfg))
 			cBooks.GET("/:id/content", handlers.GetPublishedBookContent(cfg)) // 获取绘本内容（从 MinIO）
 		}
 

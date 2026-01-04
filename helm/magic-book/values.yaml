@@ -79,6 +79,7 @@ configMap:
     db: "0"
   minio:
     endpoint: minio.default.svc.cluster.local:9000
+    publicEndpoint: ""  # 公开访问端点，为空则使用 endpoint
     bucket: magicbook
     useSSL: "false"
 

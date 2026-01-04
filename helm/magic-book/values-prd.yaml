@@ -44,6 +44,7 @@ configMap:
     db: "0"
   minio:
     endpoint: minio-production.svc.cluster.local:9000
+    publicEndpoint: ""  # 生产环境按需配置
     bucket: magicbook-prod
     useSSL: "true"
 

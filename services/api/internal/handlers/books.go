@@ -17,6 +17,79 @@ import (
 	"github.com/yuni-ai/magic-book/internal/storage"
 )
 
+// BookResponse 书籍响应结构
+type BookResponse struct {
+	ID          uint           `json:"id"`
+	Title       string         `json:"title"`
+	ChildName   string         `json:"child_name"`
+	Theme       string         `json:"theme"`
+	ArtStyle    string         `json:"art_style"`
+	PageCount   int            `json:"page_count"`
+	CoverURL    string         `json:"cover_url"`
+	ContentKey  string         `json:"content_key"`
+	Description string         `json:"description"`
+	AgeRange    string         `json:"age_range"`
+	Status      string         `json:"status"`
+	CreatorID   uint           `json:"creator_id"`
+	Tags        []db.Tag       `json:"tags,omitempty"`
+	CreatedAt   string         `json:"created_at"`
+	UpdatedAt   string         `json:"updated_at"`
+	PublishedAt string         `json:"published_at,omitempty"`
+}
+
+// bookToResponse 转换书籍模型为响应，处理 URL 前缀
+func bookToResponse(book *db.Book, cfg *config.Config) BookResponse {
+	coverURL := book.CoverURL
+
+	// 处理 CoverURL：如果有值，从旧 URL 中提取 key 并使用公开访问端点重新生成
+	if coverURL != "" && objectStore != nil {
+		// 从 URL 中提取 key
+		// 例如：http://minio-api.dev-services.svc.cluster.local:9000/magicbook/covers/xxx.png
+		// 提取：covers/xxx.png
+		parts := strings.Split(coverURL, "/")
+		if len(parts) >= 2 {
+			// 查找 bucket 后面的部分
+			foundBucket := false
+			var keyParts []string
+			for _, part := range parts {
+				if foundBucket {
+					keyParts = append(keyParts, part)
+				} else if part == cfg.MinIOBucket {
+					foundBucket = true
+				}
+			}
+			if len(keyParts) > 0 {
+				imageKey := strings.Join(keyParts, "/")
+				coverURL = objectStore.GetPublicURL(cfg.MinIOBucket, imageKey)
+			}
+		}
+	}
+
+	publishedAt := ""
+	if book.PublishedAt != nil {
+		publishedAt = book.PublishedAt.Format("2006-01-02 15:04:05")
+	}
+
+	return BookResponse{
+		ID:          book.ID,
+		Title:       book.Title,
+		ChildName:   book.ChildName,
+		Theme:       book.Theme,
+		ArtStyle:    book.ArtStyle,
+		PageCount:   book.PageCount,
+		CoverURL:    coverURL,
+		ContentKey:  book.ContentKey,
+		Description: book.Description,
+		AgeRange:    book.AgeRange,
+		Status:      book.Status,
+		CreatorID:   book.CreatorID,
+		Tags:        book.Tags,
+		CreatedAt:   book.CreatedAt.Format("2006-01-02 15:04:05"),
+		UpdatedAt:   book.UpdatedAt.Format("2006-01-02 15:04:05"),
+		PublishedAt: publishedAt,
+	}
+}
+
 // HealthCheck 健康检查
 func HealthCheck(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
@@ -33,7 +106,22 @@ func ListBooks(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "查询失败"})
 		return
 	}
-	c.JSON(http.StatusOK, books)
+
+	// 获取 config
+	cfgValue, exists := c.Get("config")
+	if !exists {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "配置未找到"})
+		return
+	}
+	cfg := cfgValue.(*config.Config)
+
+	// 转换为响应格式
+	responses := make([]BookResponse, len(books))
+	for i, book := range books {
+		responses[i] = bookToResponse(&book, cfg)
+	}
+
+	c.JSON(http.StatusOK, responses)
 }
 
 // CreateBook 创建书籍
@@ -49,6 +137,14 @@ func CreateBook(c *gin.Context) {
 		book.CreatorID = uint(userID.(float64))
 	}
 
+	// 获取 config
+	cfgValue, exists := c.Get("config")
+	if !exists {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "配置未找到"})
+		return
+	}
+	cfg := cfgValue.(*config.Config)
+
 	// 创建书籍记录
 	if err := db.DB.Create(&book).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "创建失败"})
@@ -58,16 +154,15 @@ func CreateBook(c *gin.Context) {
 	// 如果有临时 content_key，重命名为正式路径
 	if book.ContentKey != "" && objectStore != nil && strings.HasPrefix(book.ContentKey, "books/temp-") {
 		ctx := context.Background()
-		cfg, _ := config.Load()
-		
+
 		oldPrefix := book.ContentKey
 		newPrefix := fmt.Sprintf("books/%d/", book.ID)
-		
+
 		store, ok := objectStore.(interface {
 			CopyObject(ctx context.Context, bucket, srcKey, dstKey string) error
 			RemoveObject(ctx context.Context, bucket, key string) error
 		})
-		
+
 		if ok {
 			// 逐个复制对象到正式路径
 			for i := 1; i <= book.PageCount; i++ {
@@ -77,7 +172,7 @@ func CreateBook(c *gin.Context) {
 				if err := store.CopyObject(ctx, cfg.MinIOBucket, oldKey, newKey); err == nil {
 					_ = store.RemoveObject(ctx, cfg.MinIOBucket, oldKey)
 				}
-				
+
 				// 复制图片（尝试多种扩展名）
 				for _, ext := range []string{"png", "jpg", "webp"} {
 					oldKey := fmt.Sprintf("%spage-%d-image.%s", oldPrefix, i, ext)
@@ -87,7 +182,7 @@ func CreateBook(c *gin.Context) {
 						break
 					}
 				}
-				
+
 				// 复制音频（尝试多种扩展名）
 				for _, ext := range []string{"pcm", "wav", "mp3"} {
 					oldKeyCn := fmt.Sprintf("%spage-%d-audio-cn.%s", oldPrefix, i, ext)
@@ -95,22 +190,22 @@ func CreateBook(c *gin.Context) {
 					if err := store.CopyObject(ctx, cfg.MinIOBucket, oldKeyCn, newKeyCn); err == nil {
 						_ = store.RemoveObject(ctx, cfg.MinIOBucket, oldKeyCn)
 					}
-					
+
 					oldKeyEn := fmt.Sprintf("%spage-%d-audio-en.%s", oldPrefix, i, ext)
 					newKeyEn := fmt.Sprintf("%spage-%d-audio-en.%s", newPrefix, i, ext)
 					if err := store.CopyObject(ctx, cfg.MinIOBucket, oldKeyEn, newKeyEn); err == nil {
 						_ = store.RemoveObject(ctx, cfg.MinIOBucket, oldKeyEn)
 					}
 				}
-				}
-				
-				// 更新数据库中的 content_key
+			}
+
+			// 更新数据库中的 content_key
 			book.ContentKey = newPrefix
 			db.DB.Model(&book).Update("content_key", newPrefix)
 		}
 	}
 
-	c.JSON(http.StatusCreated, book)
+	c.JSON(http.StatusCreated, bookToResponse(&book, cfg))
 }
 
 // GetBook 获取单个书籍
@@ -121,7 +216,16 @@ func GetBook(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "书籍不存在"})
 		return
 	}
-	c.JSON(http.StatusOK, book)
+
+	// 获取 config
+	cfgValue, exists := c.Get("config")
+	if !exists {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "配置未找到"})
+		return
+	}
+	cfg := cfgValue.(*config.Config)
+
+	c.JSON(http.StatusOK, bookToResponse(&book, cfg))
 }
 
 // UpdateBook 更新书籍
@@ -143,7 +247,15 @@ func UpdateBook(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, book)
+	// 获取 config
+	cfgValue, exists := c.Get("config")
+	if !exists {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "配置未找到"})
+		return
+	}
+	cfg := cfgValue.(*config.Config)
+
+	c.JSON(http.StatusOK, bookToResponse(&book, cfg))
 }
 
 // DeleteBook 删除书籍（软删除）

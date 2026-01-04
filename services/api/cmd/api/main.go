@@ -111,10 +111,12 @@ func main() {
 	if cfg.Env == "production" {
 		gin.SetMode(gin.ReleaseMode)
 	}
-	r := gin.Default()
+	r := gin.New() // 使用 gin.New() 而不是 gin.Default()，避免默认的 Logger 中间件
 
-	// 全局中间件
-	r.Use(middleware.CORS())
+	// 全局中间件（顺序很重要）
+	r.Use(middleware.Logger("/health")) // 自定义日志中间件，跳过健康检查
+	r.Use(gin.Recovery())               // 恢复中间件（处理 panic）
+	r.Use(middleware.CORS())            // 跨域中间件
 
 	// 注册路由
 	routes.RegisterRoutes(r, cfg)

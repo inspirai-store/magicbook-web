@@ -38,7 +38,8 @@ configMap:
     addr: 192.168.50.154:30379
     db: "2"  # db=2 用于 UAT 环境隔离
   minio:
-    endpoint: 192.168.50.154:30900
+    endpoint: 192.168.50.154:30900  # 内网 API 端点（OSS S3 兼容模式）
+    publicEndpoint: ""  # OSS 暂无独立公开地址，使用内网地址
     bucket: book
     useSSL: "false"
 

@@ -49,6 +49,7 @@ mongodb.dev-services.svc.cluster.local:27017
 ### MinIO
 **集群内部访问:**
 - **API 地址**: http://minio-api.dev-services.svc.cluster.local:9000
+- **公开读地址**: http://minio.inner.inspirai.store
 - **控制台地址**: http://minio-console.dev-services.svc.cluster.local:9001
 
 ## MinIO

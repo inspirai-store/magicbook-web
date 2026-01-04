@@ -58,12 +58,40 @@ type UpdateCharacterRequest struct {
 }
 
 // characterToResponse 转换角色模型为响应
-func characterToResponse(char *db.CharacterProfile) CharacterResponse {
+func characterToResponse(char *db.CharacterProfile, cfg *config.Config) CharacterResponse {
+	imageURL := char.ImageURL
+
+	// 如果有 ImageKey（对象存储），使用公开访问端点生成 URL
+	if char.ImageKey != "" && objectStore != nil {
+		imageURL = objectStore.GetPublicURL(cfg.MinIOBucket, char.ImageKey)
+	} else if imageURL != "" {
+		// 从旧的 URL 中提取文件名，使用公开访问端点重新拼接
+		// 例如：http://minio-api.dev-services.svc.cluster.local:9000/magicbook/characters/xxx.png
+		// 提取：characters/xxx.png
+		parts := strings.Split(imageURL, "/")
+		if len(parts) >= 2 {
+			// 查找 bucket 后面的部分
+			foundBucket := false
+			var keyParts []string
+			for _, part := range parts {
+				if foundBucket {
+					keyParts = append(keyParts, part)
+				} else if part == cfg.MinIOBucket {
+					foundBucket = true
+				}
+			}
+			if len(keyParts) > 0 {
+				imageKey := strings.Join(keyParts, "/")
+				imageURL = objectStore.GetPublicURL(cfg.MinIOBucket, imageKey)
+			}
+		}
+	}
+
 	return CharacterResponse{
 		ID:          char.ID,
 		Name:        char.Name,
 		Description: char.Description,
-		ImageURL:    char.ImageURL,
+		ImageURL:    imageURL,
 		Traits:      char.Traits,
 		ArtStyle:    char.ArtStyle,
 		Tags:        char.Tags,
@@ -84,6 +112,14 @@ func ListCharacters(c *gin.Context) {
 		return
 	}
 	creatorID := uint(userID.(float64))
+
+	// 获取 config
+	cfgValue, exists := c.Get("config")
+	if !exists {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "配置未找到"})
+		return
+	}
+	cfg := cfgValue.(*config.Config)
 
 	// 分页参数
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
@@ -134,7 +170,7 @@ func ListCharacters(c *gin.Context) {
 	// 转换为响应格式
 	responses := make([]CharacterResponse, len(characters))
 	for i, char := range characters {
-		responses[i] = characterToResponse(&char)
+		responses[i] = characterToResponse(&char, cfg)
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -161,6 +197,14 @@ func CreateCharacter(c *gin.Context) {
 	}
 	creatorID := uint(userID.(float64))
 
+	// 获取 config
+	cfgValue, exists := c.Get("config")
+	if !exists {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "配置未找到"})
+		return
+	}
+	cfg := cfgValue.(*config.Config)
+
 	// 创建角色
 	character := db.CharacterProfile{
 		Name:        req.Name,
@@ -186,7 +230,7 @@ func CreateCharacter(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusCreated, characterToResponse(&character))
+	c.JSON(http.StatusCreated, characterToResponse(&character, cfg))
 }
 
 // GetCharacter 获取角色详情
@@ -201,6 +245,14 @@ func GetCharacter(c *gin.Context) {
 	}
 	creatorID := uint(userID.(float64))
 
+	// 获取 config
+	cfgValue, exists := c.Get("config")
+	if !exists {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "配置未找到"})
+		return
+	}
+	cfg := cfgValue.(*config.Config)
+
 	var character db.CharacterProfile
 	// 可以访问自己创建的或公开的角色
 	if err := db.DB.Preload("Tags").Where("id = ? AND (creator_id = ? OR is_public = ?)", charID, creatorID, true).First(&character).Error; err != nil {
@@ -208,7 +260,7 @@ func GetCharacter(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, characterToResponse(&character))
+	c.JSON(http.StatusOK, characterToResponse(&character, cfg))
 }
 
 // UpdateCharacter 更新角色
@@ -228,6 +280,14 @@ func UpdateCharacter(c *gin.Context) {
 		return
 	}
 	creatorID := uint(userID.(float64))
+
+	// 获取 config
+	cfgValue, exists := c.Get("config")
+	if !exists {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "配置未找到"})
+		return
+	}
+	cfg := cfgValue.(*config.Config)
 
 	// 只能更新自己创建的角色
 	var character db.CharacterProfile
@@ -276,7 +336,7 @@ func UpdateCharacter(c *gin.Context) {
 		db.DB.Preload("Tags").First(&character, character.ID)
 	}
 
-	c.JSON(http.StatusOK, characterToResponse(&character))
+	c.JSON(http.StatusOK, characterToResponse(&character, cfg))
 }
 
 // DeleteCharacter 删除角色
@@ -408,7 +468,7 @@ func GenerateCharacter(cfg *config.Config) gin.HandlerFunc {
 			return
 		}
 
-		c.JSON(http.StatusCreated, characterToResponse(&character))
+		c.JSON(http.StatusCreated, characterToResponse(&character, cfg))
 	}
 }
 
@@ -429,6 +489,80 @@ type SuggestedCharacter struct {
 // SuggestCharactersResponse 推测角色响应
 type SuggestCharactersResponse struct {
 	Characters []SuggestedCharacter `json:"characters"`
+}
+
+// OptimizeCharacterPromptRequest 优化角色描述请求
+type OptimizeCharacterPromptRequest struct {
+	Name        string `json:"name" binding:"required"`
+	Description string `json:"description"`
+}
+
+// OptimizeCharacterPromptResponse 优化角色描述响应
+type OptimizeCharacterPromptResponse struct {
+	OptimizedDescription string `json:"optimized_description"`
+}
+
+// OptimizeCharacterPrompt 优化角色描述
+// POST /api/admin/characters/optimize-prompt
+func OptimizeCharacterPrompt(c *gin.Context) {
+	var req OptimizeCharacterPromptRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请求参数错误: " + err.Error()})
+		return
+	}
+
+	// 获取 AI 服务
+	aiSvc := ai.GetService()
+	if aiSvc == nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "AI 服务未初始化"})
+		return
+	}
+
+	ctx := c.Request.Context()
+
+	// 构建提示词
+	var prompt string
+	if req.Description == "" {
+		prompt = fmt.Sprintf(`你是一位专业的儿童绘本角色设计师。请根据提供的角色名称，创作一段详细的角色形象描述，用于 AI 生成参考图。
+
+角色名称：%s
+
+要求：
+1. 构思一个独特且适合儿童绘本的角色形象。
+2. 包含外貌特征（毛发颜色、眼睛形状、体型、特色服饰或配件等）。
+3. 包含性格特点如何在形象上体现。
+4. 语言描述要具体、富有画面感。
+5. 适合儿童绘本风格，友善可爱。
+6. 结果直接返回描述文本，不要有任何多余的解释。`, req.Name)
+	} else {
+		prompt = fmt.Sprintf(`你是一位专业的儿童绘本角色设计师。请根据提供的角色名称和初步描述，优化成一段详细的角色形象描述，用于 AI 生成参考图。
+
+角色名称：%s
+初步描述：%s
+
+要求：
+1. 保持原有核心特征，并丰富细节。
+2. 包含外貌特征（毛发颜色、眼睛形状、体型、特色服饰或配件等）。
+3. 包含性格特点如何在形象上体现。
+4. 语言描述要具体、富有画面感。
+5. 适合儿童绘本风格，友善可爱。
+6. 结果直接返回优化后的描述文本，不要有任何多余的解释。`, req.Name, req.Description)
+	}
+
+	textReq := &ai.TextRequest{
+		Prompt:      prompt,
+		Temperature: 0.7,
+	}
+
+	textResp, err := aiSvc.GenerateText(ctx, textReq)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "AI 优化描述失败: " + err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, OptimizeCharacterPromptResponse{
+		OptimizedDescription: strings.TrimSpace(textResp.Content),
+	})
 }
 
 // SuggestCharacters 根据主题推测角色

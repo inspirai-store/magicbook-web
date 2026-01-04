@@ -9,37 +9,39 @@ import (
 
 // Config 应用配置
 type Config struct {
-	Env            string
-	Port           int
-	MySQLDSN       string
-	RedisAddr      string
-	RedisPassword  string
-	RedisDB        int    // Redis 数据库编号（0-15）
-	JWTSecret      string
-	MinIOEndpoint  string
-	MinIOAccessKey string
-	MinIOSecretKey string
-	MinIOBucket    string
-	MinIOUseSSL    bool
-	GenAIKey       string
+	Env                string
+	Port               int
+	MySQLDSN           string
+	RedisAddr          string
+	RedisPassword      string
+	RedisDB            int    // Redis 数据库编号（0-15）
+	JWTSecret          string
+	MinIOEndpoint      string // MinIO API 端点（用于上传、管理操作）
+	MinIOPublicEndpoint string // MinIO 公开访问端点（用于生成公开 URL，可为空则使用 MinIOEndpoint）
+	MinIOAccessKey     string
+	MinIOSecretKey     string
+	MinIOBucket        string
+	MinIOUseSSL        bool
+	GenAIKey           string
 }
 
 // Load 从环境变量加载配置
 func Load() (*Config, error) {
 	cfg := &Config{
-		Env:            getEnv("ENV", "development"),
-		Port:           getEnvInt("PORT", 13000),
-		MySQLDSN:       getEnv("MYSQL_DSN", "root:password@tcp(localhost:3306)/magicbook?charset=utf8mb4&parseTime=True&loc=Local"),
-		RedisAddr:      getEnv("REDIS_ADDR", "localhost:6379"),
-		RedisPassword:  getEnv("REDIS_PASSWORD", ""),
-		RedisDB:        getEnvInt("REDIS_DB", 0), // 默认使用 db 0
-		JWTSecret:      getEnv("JWT_SECRET", "default-secret-change-in-production"),
-		MinIOEndpoint:  getEnv("MINIO_ENDPOINT", "localhost:9000"),
-		MinIOAccessKey: getEnv("MINIO_ACCESS_KEY", "minio"),
-		MinIOSecretKey: getEnv("MINIO_SECRET_KEY", "minio123"),
-		MinIOBucket:    getEnv("MINIO_BUCKET", "magicbook"),
-		MinIOUseSSL:    getEnvBool("MINIO_USE_SSL", false),
-		GenAIKey:       getEnv("GEMINI_API_KEY", ""),
+		Env:                getEnv("ENV", "development"),
+		Port:               getEnvInt("PORT", 13000),
+		MySQLDSN:           getEnv("MYSQL_DSN", "root:password@tcp(localhost:3306)/magicbook?charset=utf8mb4&parseTime=True&loc=Local"),
+		RedisAddr:          getEnv("REDIS_ADDR", "localhost:6379"),
+		RedisPassword:      getEnv("REDIS_PASSWORD", ""),
+		RedisDB:            getEnvInt("REDIS_DB", 0), // 默认使用 db 0
+		JWTSecret:          getEnv("JWT_SECRET", "default-secret-change-in-production"),
+		MinIOEndpoint:      getEnv("MINIO_ENDPOINT", "localhost:9000"),
+		MinIOPublicEndpoint: getEnv("MINIO_PUBLIC_ENDPOINT", ""), // 默认为空，则使用 MinIOEndpoint
+		MinIOAccessKey:     getEnv("MINIO_ACCESS_KEY", "minio"),
+		MinIOSecretKey:     getEnv("MINIO_SECRET_KEY", "minio123"),
+		MinIOBucket:        getEnv("MINIO_BUCKET", "magicbook"),
+		MinIOUseSSL:        getEnvBool("MINIO_USE_SSL", false),
+		GenAIKey:           getEnv("GEMINI_API_KEY", ""),
 	}
 
 	// 生产环境必须配置 JWT_SECRET
@@ -70,6 +72,9 @@ func (c *Config) Print() {
 	log.Printf("JWT_SECRET=%s", maskString(c.JWTSecret))
 
 	log.Printf("MINIO_ENDPOINT=%s", c.MinIOEndpoint)
+	if c.MinIOPublicEndpoint != "" {
+		log.Printf("MINIO_PUBLIC_ENDPOINT=%s", c.MinIOPublicEndpoint)
+	}
 	log.Printf("MINIO_ACCESS_KEY=%s", c.MinIOAccessKey)
 	log.Printf("MINIO_SECRET_KEY=%s", maskString(c.MinIOSecretKey))
 	log.Printf("MINIO_BUCKET=%s", c.MinIOBucket)

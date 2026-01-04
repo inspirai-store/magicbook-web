@@ -13,95 +13,105 @@ import (
 	"github.com/yuni-ai/magic-book/internal/db"
 )
 
-// BookListResponse 绘本列表响应
-type BookListResponse struct {
-	Books    []db.Book `json:"books"`
-	Total    int64     `json:"total"`
-	Page     int       `json:"page"`
-	PageSize int       `json:"page_size"`
+// PublishedBookListResponse 绘本列表响应（使用 BookResponse 处理 URL）
+type PublishedBookListResponse struct {
+	Books    []BookResponse `json:"books"`
+	Total    int64          `json:"total"`
+	Page     int            `json:"page"`
+	PageSize int            `json:"page_size"`
 }
 
 // ListPublishedBooks 获取已发布绘本列表（C 端用户，无需登录）
 // 支持筛选、搜索、分页
-func ListPublishedBooks(c *gin.Context) {
-	// 解析分页参数
-	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
-	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "12"))
-	if page < 1 {
-		page = 1
+func ListPublishedBooks(cfg *config.Config) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		// 解析分页参数
+		page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+		pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "12"))
+		if page < 1 {
+			page = 1
+		}
+		if pageSize < 1 || pageSize > 100 {
+			pageSize = 12
+		}
+		offset := (page - 1) * pageSize
+
+		// 解析筛选参数
+		ageRange := c.Query("age_range")
+		theme := c.Query("theme")
+		tag := c.Query("tag")
+		keyword := c.Query("keyword")
+
+		// 构建查询
+		query := db.DB.Model(&db.Book{}).Where("status = ?", "published")
+
+		// 年龄段筛选
+		if ageRange != "" {
+			query = query.Where("age_range = ?", ageRange)
+		}
+
+		// 主题筛选
+		if theme != "" {
+			query = query.Where("theme = ?", theme)
+		}
+
+		// 标签筛选（通过关联查询）
+		if tag != "" {
+			query = query.Joins("JOIN book_tags ON book_tags.book_id = books.id").
+				Joins("JOIN tags ON tags.id = book_tags.tag_id").
+				Where("tags.name = ?", tag)
+		}
+
+		// 关键词搜索（标题或简介）
+		if keyword != "" {
+			searchTerm := "%" + strings.TrimSpace(keyword) + "%"
+			query = query.Where("title LIKE ? OR description LIKE ?", searchTerm, searchTerm)
+		}
+
+		// 获取总数
+		var total int64
+		if err := query.Count(&total).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "查询失败"})
+			return
+		}
+
+		// 预加载标签关联
+		books := []db.Book{}
+		if err := query.Preload("Tags").
+			Order("published_at DESC").
+			Limit(pageSize).
+			Offset(offset).
+			Find(&books).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "查询失败"})
+			return
+		}
+
+		// 转换为响应格式
+		responses := make([]BookResponse, len(books))
+		for i, book := range books {
+			responses[i] = bookToResponse(&book, cfg)
+		}
+
+		c.JSON(http.StatusOK, PublishedBookListResponse{
+			Books:    responses,
+			Total:    total,
+			Page:     page,
+			PageSize: pageSize,
+		})
 	}
-	if pageSize < 1 || pageSize > 100 {
-		pageSize = 12
-	}
-	offset := (page - 1) * pageSize
-
-	// 解析筛选参数
-	ageRange := c.Query("age_range")
-	theme := c.Query("theme")
-	tag := c.Query("tag")
-	keyword := c.Query("keyword")
-
-	// 构建查询
-	query := db.DB.Model(&db.Book{}).Where("status = ?", "published")
-
-	// 年龄段筛选
-	if ageRange != "" {
-		query = query.Where("age_range = ?", ageRange)
-	}
-
-	// 主题筛选
-	if theme != "" {
-		query = query.Where("theme = ?", theme)
-	}
-
-	// 标签筛选（通过关联查询）
-	if tag != "" {
-		query = query.Joins("JOIN book_tags ON book_tags.book_id = books.id").
-			Joins("JOIN tags ON tags.id = book_tags.tag_id").
-			Where("tags.name = ?", tag)
-	}
-
-	// 关键词搜索（标题或简介）
-	if keyword != "" {
-		searchTerm := "%" + strings.TrimSpace(keyword) + "%"
-		query = query.Where("title LIKE ? OR description LIKE ?", searchTerm, searchTerm)
-	}
-
-	// 获取总数
-	var total int64
-	if err := query.Count(&total).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "查询失败"})
-		return
-	}
-
-	// 预加载标签关联
-	books := []db.Book{}
-	if err := query.Preload("Tags").
-		Order("published_at DESC").
-		Limit(pageSize).
-		Offset(offset).
-		Find(&books).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "查询失败"})
-		return
-	}
-
-	c.JSON(http.StatusOK, BookListResponse{
-		Books:    books,
-		Total:    total,
-		Page:     page,
-		PageSize: pageSize,
-	})
 }
 
 // GetPublishedBook 获取单个已发布绘本详情（C 端用户，无需登录）
-func GetPublishedBook(c *gin.Context) {
-	id := c.Param("id")
-	var book db.Book
-	if err := db.DB.Preload("Tags").Where("status = ?", "published").First(&book, id).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "绘本不存在或未发布"})
-		return
+func GetPublishedBook(cfg *config.Config) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		id := c.Param("id")
+		var book db.Book
+		if err := db.DB.Preload("Tags").Where("status = ?", "published").First(&book, id).Error; err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "绘本不存在或未发布"})
+			return
+		}
+		c.JSON(http.StatusOK, bookToResponse(&book, cfg))
 	}
-	c.JSON(http.StatusOK, book)
 }
 
 // GetPublishedBookContent 获取已发布绘本内容（返回插槽 URL 列表）

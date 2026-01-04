@@ -1222,6 +1222,7 @@ dev-start:
     export REDIS_ADDR="${REDIS_ADDR:-localhost:6379}"
     export REDIS_PASSWORD="${REDIS_PASSWORD:-}"
     export MINIO_ENDPOINT="${MINIO_ENDPOINT:-localhost:9000}"
+    export MINIO_PUBLIC_ENDPOINT="${MINIO_PUBLIC_ENDPOINT:-}"  # 本地开发通常不配置公开端点
     export MINIO_ACCESS_KEY="${MINIO_ACCESS_KEY:-minioadmin}"
     export MINIO_SECRET_KEY="${MINIO_SECRET_KEY:-minioadmin123}"
     export MINIO_BUCKET="${MINIO_BUCKET:-magicbook}"
@@ -1231,6 +1232,9 @@ dev-start:
     echo "   MYSQL_DSN: $MYSQL_DSN"
     echo "   REDIS_ADDR: $REDIS_ADDR"
     echo "   MINIO_ENDPOINT: $MINIO_ENDPOINT"
+    if [[ -n "$MINIO_PUBLIC_ENDPOINT" ]]; then
+        echo "   MINIO_PUBLIC_ENDPOINT: $MINIO_PUBLIC_ENDPOINT"
+    fi
     echo ""
 
     # 启动 API 服务

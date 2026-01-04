@@ -35,6 +35,7 @@ func GetObjectStore() storage.ObjectStore {
 func InitObjectStore(cfg *config.Config) error {
 	store, err := storage.NewMinIOStore(
 		cfg.MinIOEndpoint,
+		cfg.MinIOPublicEndpoint,
 		cfg.MinIOAccessKey,
 		cfg.MinIOSecretKey,
 		cfg.MinIOUseSSL,

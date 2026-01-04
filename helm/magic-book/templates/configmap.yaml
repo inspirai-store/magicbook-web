@@ -15,5 +15,6 @@ data:
   redis-addr: {{ .Values.configMap.redis.addr | quote }}
   redis-db: {{ .Values.configMap.redis.db | quote }}
   minio-endpoint: {{ .Values.configMap.minio.endpoint | quote }}
+  minio-public-endpoint: {{ .Values.configMap.minio.publicEndpoint | quote }}
   minio-bucket: {{ .Values.configMap.minio.bucket | quote }}
   minio-use-ssl: {{ .Values.configMap.minio.useSSL | quote }}
