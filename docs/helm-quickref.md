@@ -91,6 +91,61 @@ config/helm/
 └── values-prod.yaml      # Prod 环境（Git 忽略）
 ```
 
+## Secret 管理
+
+### 创建 Secret
+
+环境变量文件位于 `config/env/`：
+
+```
+config/env/
+├── .env.example    # 配置模板
+├── .env.test       # Dev 环境（Git 忽略）
+├── .env.staging    # Staging 环境（Git 忽略）
+└── .env.prod       # Prod 环境（Git 忽略）
+```
+
+从 `.env` 文件创建 Secret：
+
+```bash
+# Dev 环境（从 .env.test 创建）
+make secret-dev
+
+# Staging 环境（从 .env.staging 创建）
+make secret-staging
+
+# Prod 环境（从 .env.prod 创建）
+make secret-prod
+```
+
+**注意**：创建 Secret 后，需在 `values-*.yaml` 中设置 `secret.create: false`。
+
+### Secret 包含的变量
+
+| 变量 | 来源 | 说明 |
+|------|------|------|
+| `mysql-dsn` | 从 MYSQL_HOST/PORT/USER/PASSWORD/DATABASE 构建 | MySQL 连接字符串 |
+| `redis-password` | REDIS_PASSWORD | Redis 密码 |
+| `jwt-secret` | JWT_SECRET | JWT 签名密钥 |
+| `minio-access-key` | MINIO_ACCESS_KEY | MinIO 访问密钥 |
+| `minio-secret-key` | MINIO_SECRET_KEY | MinIO 秘密密钥 |
+| `gemini-api-key` | GEMINI_API_KEY | Gemini API 密钥 |
+| `wechat-app-id` | WECHAT_APP_ID | 微信小程序 App ID |
+| `wechat-app-secret` | WECHAT_APP_SECRET | 微信小程序 App Secret |
+
+### 更新 Secret
+
+```bash
+# 1. 编辑 .env 文件
+vim config/env/.env.test
+
+# 2. 重新创建 Secret（会提示确认覆盖）
+make secret-dev
+
+# 3. 重启 Pod 使 Secret 生效
+kubectl rollout restart deployment/magic-book-dev-api -n yuni-ai-test
+```
+
 ## 常见场景
 
 ### 快速更新配置（不构建镜像）

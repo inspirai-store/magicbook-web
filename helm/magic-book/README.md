@@ -80,7 +80,27 @@ helm install magic-book-your-env ./helm/magic-book \
 
 ### Secret 配置
 
-**生产环境**：预创建 Secret（推荐）
+**推荐方式**：使用 Makefile 从 `.env` 文件创建 Secret
+
+```bash
+# Dev 环境（从 config/env/.env.test 创建）
+make secret-dev
+
+# Staging 环境（从 config/env/.env.staging 创建）
+make secret-staging
+
+# Prod 环境（从 config/env/.env.prod 创建）
+make secret-prod
+```
+
+脚本会自动：
+- 从 `.env` 文件读取环境变量
+- 构建 `mysql-dsn`（从 MYSQL_HOST/PORT/USER/PASSWORD/DATABASE）
+- 创建 Kubernetes Secret 并推送到对应环境
+
+创建后，在 values 文件中设置 `secret.create: false`。
+
+**手动创建**（不推荐）：
 
 ```bash
 kubectl create secret generic magic-book-prod-secret \
@@ -89,10 +109,6 @@ kubectl create secret generic magic-book-prod-secret \
   --from-literal=jwt-secret='...' \
   --from-literal=gemini-api-key='...'
 ```
-
-然后在 values 文件中设置 `secret.create: false`。
-
-**开发环境**：可在 values 中配置（`secret.create: true`）
 
 ## 数据库迁移
 

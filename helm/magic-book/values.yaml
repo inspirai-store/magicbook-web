@@ -102,6 +102,23 @@ migration:
       memory: "256Mi"
       cpu: "500m"
 
+# 部署后测试 Job 配置
+test:
+  enabled: true  # 启用部署后自动测试
+  ttlSecondsAfterFinished: 3600  # 测试完成后保留 1 小时
+  backoffLimit: 1  # 失败不重试
+  image:
+    repository: curlimages/curl
+    tag: latest
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      memory: "64Mi"
+      cpu: "50m"
+    limits:
+      memory: "128Mi"
+      cpu: "100m"
+
 # 中间件初始化 Job 配置（一次性）
 init:
   enabled: false  # 默认禁用，仅在首次部署时手动启用

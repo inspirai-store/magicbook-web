@@ -3,9 +3,9 @@
   "components": {
     "api": {
       "test": {
-        "ver": 12,
-        "fingerprint": "50a621419f3786d804e4f91fb9995a32420d534209db94ec5a0385181172741c",
-        "prev_fingerprint": "48b6ed4b28a92871fcdf83d1af64485fed54dd58f9b462f54c9f107758c8b30b"
+        "ver": 13,
+        "fingerprint": "fb7605c142334270c248f49850d367e020d66b2b6cd16a23f7f103b39f2ed418",
+        "prev_fingerprint": "50a621419f3786d804e4f91fb9995a32420d534209db94ec5a0385181172741c"
       },
       "uat": {
         "ver": 0,
@@ -13,14 +13,14 @@
         "prev_fingerprint": ""
       },
       "dev": {
-        "ver": 1,
-        "fingerprint": "50a621419f3786d804e4f91fb9995a32420d534209db94ec5a0385181172741c",
-        "prev_fingerprint": ""
+        "ver": 2,
+        "fingerprint": "fb7605c142334270c248f49850d367e020d66b2b6cd16a23f7f103b39f2ed418",
+        "prev_fingerprint": "50a621419f3786d804e4f91fb9995a32420d534209db94ec5a0385181172741c"
       },
       "staging": {
-        "ver": 1,
-        "fingerprint": "50a621419f3786d804e4f91fb9995a32420d534209db94ec5a0385181172741c",
-        "prev_fingerprint": ""
+        "ver": 2,
+        "fingerprint": "fb7605c142334270c248f49850d367e020d66b2b6cd16a23f7f103b39f2ed418",
+        "prev_fingerprint": "50a621419f3786d804e4f91fb9995a32420d534209db94ec5a0385181172741c"
       }
     },
     "h5": {
