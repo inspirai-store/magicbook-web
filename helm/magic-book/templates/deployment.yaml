@@ -91,6 +91,11 @@ spec:
             configMapKeyRef:
               name: {{ include "magic-book.fullname" $ }}
               key: minio-endpoint
+        - name: MINIO_PUBLIC_ENDPOINT
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "magic-book.fullname" $ }}
+              key: minio-public-endpoint
         - name: MINIO_ACCESS_KEY
           valueFrom:
             secretKeyRef:

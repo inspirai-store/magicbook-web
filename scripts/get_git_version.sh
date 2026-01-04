@@ -2,7 +2,7 @@
 
 # get_git_version.sh
 # 从 Git tag 获取当前项目版本号
-# 如果没有 tag，返回 "0.0.0"
+# 如果没有 tag，返回 "0.0.1"
 # 去除 "v" 前缀（如果存在）
 
 set -euo pipefail

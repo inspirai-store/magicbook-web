@@ -103,11 +103,13 @@ export class ApiClient {
   }
 
   post<T>(path: string, body?: unknown): Promise<T> {
-    return this.request<T>(path, { method: "POST", body: JSON.stringify(body ?? {}) });
+    const requestBody = body instanceof FormData ? body : JSON.stringify(body ?? {});
+    return this.request<T>(path, { method: "POST", body: requestBody });
   }
 
   put<T>(path: string, body?: unknown): Promise<T> {
-    return this.request<T>(path, { method: "PUT", body: JSON.stringify(body ?? {}) });
+    const requestBody = body instanceof FormData ? body : JSON.stringify(body ?? {});
+    return this.request<T>(path, { method: "PUT", body: requestBody });
   }
 
   delete<T>(path: string): Promise<T> {

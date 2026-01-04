@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"path/filepath"
+	"path"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -48,8 +48,10 @@ func ImportBooks(cfg *config.Config) gin.HandlerFunc {
 		// 收集文件夹
 		folders := make(map[string][]*zip.File)
 		for _, zf := range zr.File {
-			dir := filepath.Dir(zf.Name)
-			if dir == "." {
+			// ZIP 内部路径应始终使用 path 处理，强制使用正斜杠
+			cleanName := path.Clean(zf.Name)
+			dir := path.Dir(cleanName)
+			if dir == "." || dir == "/" {
 				dir = ""
 			}
 			folders[dir] = append(folders[dir], zf)
@@ -59,7 +61,7 @@ func ImportBooks(cfg *config.Config) gin.HandlerFunc {
 		if _, ok := folders[""]; ok {
 			hasManifest := false
 			for _, zf := range folders[""] {
-				if zf.Name == "manifest.json" {
+				if path.Base(zf.Name) == "manifest.json" {
 					hasManifest = true
 					break
 				}
@@ -78,14 +80,14 @@ func ImportBooks(cfg *config.Config) gin.HandlerFunc {
 		successCount := 0
 		errors := []string{}
 		for dir, files := range folders {
-			if dir == "" || dir == "." {
+			if dir == "" {
 				continue
 			}
 			// 检查子文件夹下是否有 manifest.json
 			hasManifest := false
-			manifestPath := filepath.Join(dir, "manifest.json")
+			manifestPath := path.Join(dir, "manifest.json")
 			for _, zf := range files {
-				if zf.Name == manifestPath {
+				if path.Clean(zf.Name) == manifestPath {
 					hasManifest = true
 					break
 				}
@@ -151,7 +153,7 @@ func importSingleBook(ctx context.Context, cfg *config.Config, files []*zip.File
 	// 3.1 封面图
 	coverFile := ""
 	for name := range fileMap {
-		if strings.HasPrefix(name, prefix+"cover.") {
+		if path.Base(name) == "cover.png" || path.Base(name) == "cover.jpg" || path.Base(name) == "cover.jpeg" || path.Base(name) == "cover.webp" {
 			coverFile = name
 			break
 		}
@@ -272,8 +274,9 @@ func ImportCharacters(cfg *config.Config) gin.HandlerFunc {
 
 		folders := make(map[string][]*zip.File)
 		for _, zf := range zr.File {
-			dir := filepath.Dir(zf.Name)
-			if dir == "." {
+			cleanName := path.Clean(zf.Name)
+			dir := path.Dir(cleanName)
+			if dir == "." || dir == "/" {
 				dir = ""
 			}
 			folders[dir] = append(folders[dir], zf)
@@ -282,7 +285,7 @@ func ImportCharacters(cfg *config.Config) gin.HandlerFunc {
 		if _, ok := folders[""]; ok {
 			hasManifest := false
 			for _, zf := range folders[""] {
-				if zf.Name == "manifest.json" {
+				if path.Base(zf.Name) == "manifest.json" {
 					hasManifest = true
 					break
 				}
@@ -300,13 +303,13 @@ func ImportCharacters(cfg *config.Config) gin.HandlerFunc {
 		successCount := 0
 		errors := []string{}
 		for dir, files := range folders {
-			if dir == "" || dir == "." {
+			if dir == "" {
 				continue
 			}
 			hasManifest := false
-			manifestPath := filepath.Join(dir, "manifest.json")
+			manifestPath := path.Join(dir, "manifest.json")
 			for _, zf := range files {
-				if zf.Name == manifestPath {
+				if path.Clean(zf.Name) == manifestPath {
 					hasManifest = true
 					break
 				}
@@ -367,7 +370,8 @@ func importSingleCharacter(ctx context.Context, cfg *config.Config, files []*zip
 	// 查找图片
 	var imgFile *zip.File
 	for name, f := range fileMap {
-		if strings.HasPrefix(name, prefix+"image.") {
+		baseName := path.Base(name)
+		if strings.HasPrefix(baseName, "image.") {
 			imgFile = f
 			break
 		}
@@ -383,8 +387,15 @@ func importSingleCharacter(ctx context.Context, cfg *config.Config, files []*zip
 		imageURL = objectStore.GetPublicURL(cfg.MinIOBucket, imageKey)
 	}
 
+	// 限制名字长度，避免加上后缀后超过 64 字符
+	importName := manifest.Name
+	if len(importName) > 50 {
+		importName = importName[:50]
+	}
+	importName += "_imp"
+
 	char := db.CharacterProfile{
-		Name:        manifest.Name + "_imported",
+		Name:        importName,
 		Description: manifest.Description,
 		ArtStyle:    manifest.ArtStyle,
 		Traits:      manifest.Traits,

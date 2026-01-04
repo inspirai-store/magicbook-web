@@ -39,7 +39,7 @@ configMap:
     db: "1"  # db=1 用于 test 环境隔离
   minio:
     endpoint: minio-api.dev-services.svc.cluster.local:9000
-    publicEndpoint: minio.inner.inspirai.store  # 公开访问地址
+    publicEndpoint: minio.dev.inspirai.store  # 公开访问地址
     bucket: magicbook
     useSSL: "false"
 
