@@ -66,6 +66,67 @@ kubectl apply -k k8s/overlays/dev
 make uat
 \`\`\`
 
+### 部署到 test 环境
+
+#### 1. 创建 Secret
+
+测试环境使用 `dev-services` 命名空间中的共享中间件服务。首先创建 Secret：
+
+\`\`\`bash
+# 使用脚本创建
+./scripts/create-test-secret.sh yuni-ai-test
+
+# 或手动创建
+kubectl create secret generic magic-book \
+  --from-literal=mysql-dsn='devuser:kyeO0JYhhO3R4XLeQg6APRgXTi/XAimp@tcp(mysql.dev-services.svc.cluster.local:3306)/devdb?charset=utf8mb4&parseTime=True&loc=Local' \
+  --from-literal=redis-password='HL+4E5JXv2zGQ1TivobhKcNvXtdSB189' \
+  --from-literal=jwt-secret='test-jwt-secret-change-me' \
+  --from-literal=minio-access-key='minioadmin' \
+  --from-literal=minio-secret-key='c4vap2id5+D3iacpxXa5/2nBDK9rmVC6' \
+  --from-literal=gemini-api-key='' \
+  --namespace=yuni-ai-test
+\`\`\`
+
+#### 2. 构建检查服务镜像
+
+\`\`\`bash
+cd services/check
+docker build -t yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-check:latest .
+docker push yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-check:latest
+\`\`\`
+
+#### 3. 部署 Helm Chart
+
+\`\`\`bash
+helm upgrade --install magic-book ./helm/magic-book \
+  --namespace yuni-ai-test \
+  --create-namespace \
+  --values config/helm/values-test.yaml \
+  --wait \
+  --timeout 10m
+\`\`\`
+
+#### 4. 验证部署
+
+\`\`\`bash
+# 检查 Check Job 状态
+kubectl get jobs -n yuni-ai-test
+
+# 查看 Check Job 日志
+kubectl logs -n yuni-ai-test job/magic-book-check -n yuni-ai-test
+
+# 检查 Pod 状态
+kubectl get pods -n yuni-ai-test
+
+# 检查 Ingress
+kubectl get ingress -n yuni-ai-test
+
+# 测试服务访问
+curl https://book-api.inner.inspirai.store/health
+curl https://book.inner.inspirai.store/health
+curl https://book-admin.inner.inspirai.store/health
+\`\`\`
+
 ### 部署到 prod 环境
 \`\`\`bash
 make apply ENV=prod

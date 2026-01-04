@@ -1,0 +1,51 @@
+# Test 环境配置
+# 命名空间: yuni-ai-test
+# 集群: inner
+
+global:
+  env: test
+  imagePullSecrets:
+    - name: docker-registry-secret
+
+# 镜像配置 - 标签通过 --set 动态设置
+# 部署时会自动设置为: {GIT_VERSION}-test-{SERVICE_TAG}
+# 示例: v1.2.3-test-abc123
+image:
+  check:
+    tag: v2
+
+# Dev 环境副本数
+replicas:
+  api: 2
+  h5: 2
+  admin: 1
+
+# Test 环境 Ingress 配置
+ingress:
+  enabled: true
+  className: traefik
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+  hosts:
+    api: book-api.inner.inspirai.store
+    h5: book.inner.inspirai.store
+    admin: book-admin.inner.inspirai.store
+  tls: []
+
+# Dev 环境中间件配置（使用集群内部服务）
+configMap:
+  redis:
+    addr: redis.dev-services.svc.cluster.local:6379
+    db: "1"  # db=1 用于 test 环境隔离
+  minio:
+    endpoint: minio-api.dev-services.svc.cluster.local:9000
+    bucket: magicbook
+    useSSL: "false"
+
+# Dev 环境 Secret（建议使用预创建的 Secret）
+secret:
+  create: false
+
+# HPA 在 Dev 环境禁用
+hpa:
+  enabled: false

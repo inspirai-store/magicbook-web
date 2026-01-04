@@ -27,6 +27,10 @@ image:
     repository: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-admin
     tag: latest
     pullPolicy: IfNotPresent
+  check:
+    repository: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-check
+    tag: latest
+    pullPolicy: IfNotPresent
 
 # 副本数配置
 replicas:

@@ -1,0 +1,85 @@
+# Production 环境配置
+# 命名空间: yuni-ai
+# 集群: aliyun
+
+global:
+  env: prd
+  imagePullSecrets:
+    - name: docker-registry-secret
+
+# 镜像配置 - 标签通过 --set 动态设置
+# 部署时会自动设置为: {GIT_VERSION}-prod-{SERVICE_TAG}
+# 示例: v1.2.3-prod-abc123
+image:
+  check:
+    tag: v2
+
+# Production 环境副本数（更多副本保证高可用）
+replicas:
+  api: 3
+  h5: 3
+  admin: 2
+
+# Production 环境 Ingress 配置
+ingress:
+  enabled: true
+  className: traefik
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+  hosts:
+    api: book-api.inspirai.store
+    h5: book.inspirai.store
+    admin: admin.book.inspirai.store
+  tls:
+    - hosts:
+        - book-api.inspirai.store
+        - book.inspirai.store
+        - admin.book.inspirai.store
+      secretName: magic-book-prd-tls
+
+# Production 环境中间件配置
+configMap:
+  redis:
+    addr: redis-production.svc.cluster.local:6379
+    db: "0"
+  minio:
+    endpoint: minio-production.svc.cluster.local:9000
+    bucket: magicbook-prod
+    useSSL: "true"
+
+# Production 环境 Secret（必须使用预创建的 Secret）
+secret:
+  create: false
+
+# HPA 在 Production 环境启用
+hpa:
+  enabled: true
+  api:
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 80
+    targetMemoryUtilizationPercentage: 80
+
+# Production 环境资源配额（更高）
+resources:
+  api:
+    requests:
+      memory: "256Mi"
+      cpu: "200m"
+    limits:
+      memory: "1Gi"
+      cpu: "1000m"
+  h5:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"
+    limits:
+      memory: "512Mi"
+      cpu: "500m"
+  admin:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"
+    limits:
+      memory: "512Mi"
+      cpu: "500m"

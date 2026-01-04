@@ -22,7 +22,8 @@ COPY services/h5/package.json ./
 COPY services/h5/yarn.loc[k] ./
 
 # 安装依赖
-RUN yarn install --frozen-lockfile
+RUN yarn config set registry https://registry.npmmirror.com && \
+    yarn install --frozen-lockfile
 
 # 复制 h5 源代码（排除 node_modules）
 COPY services/h5/src ./src

@@ -1,0 +1,49 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: middleware-check
+  namespace: yuni-ai-test
+spec:
+  ttlSecondsAfterFinished: 300
+  backoffLimit: 1
+  template:
+    metadata:
+      labels:
+        app: middleware-check
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: check
+        image: yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-check:v2
+        imagePullPolicy: Always
+        env:
+        - name: MYSQL_DSN
+          valueFrom:
+            secretKeyRef:
+              name: magic-book
+              key: mysql-dsn
+        - name: REDIS_ADDR
+          value: "redis.dev-services.svc.cluster.local:6379"
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: magic-book
+              key: redis-password
+        - name: REDIS_DB
+          value: "1"
+        - name: MINIO_ENDPOINT
+          value: "minio-api.dev-services.svc.cluster.local:9000"
+        - name: MINIO_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: magic-book
+              key: minio-access-key
+        - name: MINIO_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: magic-book
+              key: minio-secret-key
+        - name: MINIO_BUCKET
+          value: "magicbook"
+        - name: MINIO_USE_SSL
+          value: "false"

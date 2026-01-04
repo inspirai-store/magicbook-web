@@ -1,0 +1,51 @@
+# UAT 环境配置
+# 命名空间: yuni-ai-uat
+# 集群: aliyun
+
+global:
+  env: uat
+  imagePullSecrets:
+    - name: docker-registry-secret
+
+# 镜像配置 - 标签通过 --set 动态设置
+# 部署时会自动设置为: {GIT_VERSION}-uat-{SERVICE_TAG}
+# 示例: v1.2.3-uat-abc123
+image:
+  check:
+    tag: v2
+
+# UAT 环境副本数
+replicas:
+  api: 2
+  h5: 2
+  admin: 1
+
+# UAT 环境 Ingress 配置
+ingress:
+  enabled: true
+  className: traefik
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+  hosts:
+    api: book-api.uat.inspirai.store
+    h5: book.uat.inspirai.store
+    admin: admin.book.uat.inspirai.store
+  tls: []
+
+# UAT 环境中间件配置（使用公共中间件）
+configMap:
+  redis:
+    addr: 192.168.50.154:30379
+    db: "2"  # db=2 用于 UAT 环境隔离
+  minio:
+    endpoint: 192.168.50.154:30900
+    bucket: book
+    useSSL: "false"
+
+# UAT 环境 Secret（建议使用预创建的 Secret）
+secret:
+  create: false
+
+# HPA 在 UAT 环境禁用
+hpa:
+  enabled: false

@@ -22,12 +22,14 @@ COPY services/admin/package.json ./
 COPY services/admin/yarn.lock ./
 
 # 安装依赖
-RUN yarn install --frozen-lockfile
+RUN yarn config set registry https://registry.npmmirror.com && \
+    yarn install --frozen-lockfile
 
 # 复制 admin 源代码（排除 node_modules）
 COPY services/admin/components ./components
 COPY services/admin/pages ./pages
 COPY services/admin/utils ./utils
+COPY services/admin/src ./src
 COPY services/admin/App.tsx ./
 COPY services/admin/index.tsx ./
 COPY services/admin/index.css ./

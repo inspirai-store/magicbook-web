@@ -1,0 +1,77 @@
+{{- if .Values.migration.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "magic-book.fullname" . }}-check
+  labels:
+    {{- include "magic-book.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-10"
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  ttlSecondsAfterFinished: 300
+  backoffLimit: 2
+  template:
+    metadata:
+      labels:
+        app: {{ include "magic-book.name" . }}-check
+    spec:
+      restartPolicy: Never
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: check
+        image: "{{ .Values.image.check.repository }}:{{ .Values.image.check.tag | default .Chart.AppVersion }}"
+        imagePullPolicy: {{ .Values.image.check.pullPolicy }}
+        env:
+        - name: MYSQL_DSN
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "magic-book.fullname" . }}
+              key: mysql-dsn
+        - name: REDIS_ADDR
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "magic-book.fullname" . }}
+              key: redis-addr
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "magic-book.fullname" . }}
+              key: redis-password
+        - name: REDIS_DB
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "magic-book.fullname" . }}
+              key: redis-db
+        - name: MINIO_ENDPOINT
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "magic-book.fullname" . }}
+              key: minio-endpoint
+        - name: MINIO_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "magic-book.fullname" . }}
+              key: minio-access-key
+        - name: MINIO_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "magic-book.fullname" . }}
+              key: minio-secret-key
+        - name: MINIO_BUCKET
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "magic-book.fullname" . }}
+              key: minio-bucket
+        - name: MINIO_USE_SSL
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "magic-book.fullname" . }}
+              key: minio-use-ssl
+        resources:
+          {{- toYaml .Values.migration.resources | nindent 10 }}
+{{- end }}
