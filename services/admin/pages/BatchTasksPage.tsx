@@ -10,10 +10,12 @@ import {
   BatchTaskDetailResponse,
   BatchTaskItem,
   Tag,
+  CharacterProfile,
   createBatchTask,
   getBatchTask,
   listBatchTasks,
   listTags,
+  listCharacters,
   resumeBatchTask,
   cancelBatchTask,
   deleteBatchTask,
@@ -97,6 +99,8 @@ export function BatchTasksPage({ adminApi }: BatchTasksPageProps) {
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [typeFilter, setTypeFilter] = useState<string>('');
   const [availableTags, setAvailableTags] = useState<Tag[]>([]);
+  const [availableCharacters, setAvailableCharacters] = useState<CharacterProfile[]>([]);
+  const [selectedCharIds, setSelectedCharIds] = useState<number[]>([]);
 
   // 创建 - 角色批任务表单
   const [charTheme, setCharTheme] = useState('');
@@ -181,6 +185,15 @@ export function BatchTasksPage({ adminApi }: BatchTasksPageProps) {
     }
   }, [adminApi, charArtStyle, bookArtStyle]);
 
+  const loadCharacters = useCallback(async () => {
+    try {
+      const resp = await listCharacters(adminApi, { page: 1, page_size: 100 });
+      setAvailableCharacters(resp.characters || []);
+    } catch (e) {
+      console.error('加载角色失败:', e);
+    }
+  }, [adminApi]);
+
   const handleResume = async (id: number) => {
     try {
       await resumeBatchTask(adminApi, id);
@@ -219,7 +232,8 @@ export function BatchTasksPage({ adminApi }: BatchTasksPageProps) {
   useEffect(() => {
     loadTasks();
     loadTags();
-  }, [loadTasks, loadTags]);
+    loadCharacters();
+  }, [loadTasks, loadTags, loadCharacters]);
 
   // 自动刷新：有进行中的批任务时刷新
   useEffect(() => {
@@ -268,6 +282,7 @@ export function BatchTasksPage({ adminApi }: BatchTasksPageProps) {
         config: {
           count: Math.max(1, Math.min(50, bookCount || 5)),
           theme_prompt: themePrompt || undefined,
+          character_ids: selectedCharIds.length > 0 ? selectedCharIds : undefined,
           base_request: {
             age: bookAge || undefined,
             art_style: bookArtStyle || undefined,
@@ -492,6 +507,40 @@ export function BatchTasksPage({ adminApi }: BatchTasksPageProps) {
                       <p className="text-[10px] text-slate-400 py-1">暂无画风标签</p>
                     )}
                   </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold text-slate-600 flex items-center justify-between">
+                  <span>选择角色（可选，每个绘本随机选 1-3 个）</span>
+                  <span className="text-primary">{selectedCharIds.length} 已选</span>
+                </label>
+                <div className="mt-1 flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-1 border border-slate-100 rounded-lg">
+                  {availableCharacters.map((char) => (
+                    <button
+                      key={char.id}
+                      onClick={() => {
+                        setSelectedCharIds((prev) =>
+                          prev.includes(char.id) ? prev.filter((id) => id !== char.id) : [...prev, char.id]
+                        );
+                      }}
+                      className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[10px] font-bold transition-all ${
+                        selectedCharIds.includes(char.id)
+                          ? 'bg-primary/10 border-primary text-primary shadow-sm'
+                          : 'bg-white border-slate-200 text-slate-500 hover:border-slate-300'
+                      }`}
+                    >
+                      <img
+                        src={char.image_url}
+                        alt={char.name}
+                        className="w-4 h-4 rounded-full object-cover"
+                      />
+                      <span>{char.name}</span>
+                    </button>
+                  ))}
+                  {availableCharacters.length === 0 && (
+                    <p className="text-[10px] text-slate-400 py-1 px-2">暂无可用角色，请先生成角色</p>
+                  )}
                 </div>
               </div>
 

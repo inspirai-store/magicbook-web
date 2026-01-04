@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math/rand"
 	"strconv"
 	"strings"
 	"sync"
@@ -359,10 +360,11 @@ func (w *BatchWorker) runCharacterBatch(ctx context.Context, task *db.BatchTask)
 // ================== 绘本批任务 ==================
 
 type bookBatchConfig struct {
-	Count      int                    `json:"count"`
-	ThemePrompt string                `json:"theme_prompt"` // 主题生成提示词（为空则尝试用 themes）
-	Themes     []string               `json:"themes"`       // 可直接指定主题列表
-	BaseRequest map[string]interface{} `json:"base_request"` // CreateTaskRequest 的基础字段（固定参数）
+	Count        int                    `json:"count"`
+	ThemePrompt  string                 `json:"theme_prompt"`  // 主题生成提示词（为空则尝试用 themes）
+	Themes       []string               `json:"themes"`        // 可直接指定主题列表
+	CharacterIDs []uint                 `json:"character_ids"` // 选择的固定角色 ID 列表
+	BaseRequest  map[string]interface{} `json:"base_request"`  // CreateTaskRequest 的基础字段（固定参数）
 }
 
 type themesResult struct {
@@ -385,15 +387,32 @@ func (w *BatchWorker) runBookBatch(ctx context.Context, task *db.BatchTask) erro
 	var itemCount int64
 	w.database.Model(&db.BatchTaskItem{}).Where("batch_task_id = ?", task.ID).Count(&itemCount)
 	if itemCount == 0 {
+		// 如果指定了固定角色，获取角色详情用于提示词
+		var charInfos []string
+		if len(cfg.CharacterIDs) > 0 {
+			var profiles []db.CharacterProfile
+			if err := w.database.Where("id IN ?", cfg.CharacterIDs).Find(&profiles).Error; err == nil {
+				for _, p := range profiles {
+					charInfos = append(charInfos, fmt.Sprintf("- %s: %s", p.Name, p.Description))
+				}
+			}
+		}
+
 		themes := cfg.Themes
 		if len(themes) == 0 {
 			prompt := strings.TrimSpace(cfg.ThemePrompt)
 			if prompt == "" {
 				prompt = "请随机生成适合儿童绘本的主题列表"
 			}
+
+			charPromptPart := ""
+			if len(charInfos) > 0 {
+				charPromptPart = fmt.Sprintf("\n\n本次生成必须围绕以下角色展开（AI 生成主题时要确保这些角色是故事的主角）：\n%s", strings.Join(charInfos, "\n"))
+			}
+
 			textPrompt := fmt.Sprintf(`请根据以下要求，生成 %d 个不同的儿童绘本主题。
 
-要求：%s
+要求：%s%s
 
 返回 JSON 格式：
 {
@@ -403,7 +422,7 @@ func (w *BatchWorker) runBookBatch(ctx context.Context, task *db.BatchTask) erro
 注意：
 1. 主题要有画面感、适合儿童
 2. 主题之间尽量不同
-3. 每个主题尽量简短（10-20 字）`, cfg.Count, prompt)
+3. 每个主题尽量简短（10-20 字）`, cfg.Count, prompt, charPromptPart)
 
 			textResp, err := w.aiService.GenerateText(ctx, &ai.TextRequest{
 				Prompt:       textPrompt,
@@ -435,6 +454,24 @@ func (w *BatchWorker) runBookBatch(ctx context.Context, task *db.BatchTask) erro
 				req[k] = v
 			}
 			req["theme"] = theme
+
+			// 如果有固定角色列表，为该绘本随机选择 1-3 个角色
+			if len(cfg.CharacterIDs) > 0 {
+				// 随机选择数量 1-3，但不超过总数
+				pickCount := rand.Intn(3) + 1
+				if pickCount > len(cfg.CharacterIDs) {
+					pickCount = len(cfg.CharacterIDs)
+				}
+
+				// 打乱并取前 N 个
+				shuffled := make([]uint, len(cfg.CharacterIDs))
+				copy(shuffled, cfg.CharacterIDs)
+				rand.Shuffle(len(shuffled), func(i, j int) {
+					shuffled[i], shuffled[j] = shuffled[j], shuffled[i]
+				})
+				req["character_ids"] = shuffled[:pickCount]
+			}
+
 			payload, _ := json.Marshal(req)
 			items = append(items, db.BatchTaskItem{
 				BatchTaskID:  task.ID,
