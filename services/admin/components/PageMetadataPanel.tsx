@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from 'react';
-import { GenerationMetadata, CharacterRef, ApiClient } from '@yuni-ai/core';
+import { GenerationMetadata, CharacterRef, ApiClient } from '../src/core.ts';
 import { 
   ChevronDown, 
   ChevronUp, 

@@ -11,7 +11,7 @@ import {
   resumeTask, 
   cancelTask, 
   deleteTask 
-} from '@yuni-ai/core';
+} from '../src/core.ts';
 import { 
   RefreshCw, 
   Play,

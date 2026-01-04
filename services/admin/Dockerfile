@@ -15,25 +15,31 @@ ARG VITE_API_URL=http://localhost:8080
 
 WORKDIR /build
 
-# 复制根目录的 package.json 和 yarn.lock（用于 workspace 解析）
-COPY package.json yarn.lock ./
+# 复制 admin 包的 package.json
+COPY services/admin/package.json ./
 
-# 复制 core 包（本地依赖）
-COPY core/ ./core/
+# 复制 yarn.lock（如果存在）
+COPY services/admin/yarn.lock ./
 
-# 复制 admin 包
-RUN mkdir -p services/admin
-COPY services/admin/package.json ./services/admin/
-
-# 安装依赖（使用 workspace 模式）
+# 安装依赖
 RUN yarn install --frozen-lockfile
 
-# 复制 admin 源代码
-COPY services/admin/ ./services/admin/
+# 复制 admin 源代码（排除 node_modules）
+COPY services/admin/components ./components
+COPY services/admin/pages ./pages
+COPY services/admin/utils ./utils
+COPY services/admin/App.tsx ./
+COPY services/admin/index.tsx ./
+COPY services/admin/index.css ./
+COPY services/admin/index.html ./
+COPY services/admin/vite.config.ts ./
+COPY services/admin/tsconfig.json ./
+COPY services/admin/tailwind.config.js ./
+COPY services/admin/postcss.config.js ./
 
 # 设置环境变量并构建
 ENV VITE_API_URL=${VITE_API_URL}
-RUN yarn workspace admin build
+RUN yarn build
 
 # ========= Runtime 阶段 =========
 FROM yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/common/nginx:alpine AS runtime
@@ -72,7 +78,7 @@ server {
 EOF
 
 # 从 builder 阶段复制构建产物
-COPY --from=builder /build/services/admin/dist /usr/share/nginx/html
+COPY --from=builder /build/dist /usr/share/nginx/html
 
 # 暴露端口
 EXPOSE 80

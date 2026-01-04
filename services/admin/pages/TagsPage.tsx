@@ -11,7 +11,7 @@ import {
   createTag,
   updateTag,
   deleteTag
-} from '@yuni-ai/core';
+} from '../src/core.ts';
 import {
   Plus,
   Trash2,

@@ -27,6 +27,9 @@ debug/web
 debug/log
 debug/volumes
 
+# 版本管理临时文件
+.tags/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

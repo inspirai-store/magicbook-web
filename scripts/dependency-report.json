@@ -1,0 +1,3249 @@
+{
+  "modules": [
+    {
+      "modulePath": "api/batchTasksApi.ts",
+      "usedByH5": true,
+      "usedByAdmin": true,
+      "h5Imports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "apiClient",
+            "setAccessToken"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/H5BookCard.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "submitFeedback"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/TagPickerModal.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFavorites",
+            "removeFavorite",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FavoritesPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFeedbackHistory",
+            "FeedbackRecord"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FeedbackHistoryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBooks",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "favoriteService"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBook",
+            "getPublishedBookContent",
+            "fetchPagesFromSlots",
+            "Book",
+            "Page"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/ReaderPage.tsx"
+        }
+      ],
+      "adminImports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "setAccessToken",
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "CharacterProfile",
+            "listCharacters",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/CharacterPicker.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationMetadata",
+            "CharacterRef",
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/PageMetadataPanel.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/AISettingsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "BatchTask",
+            "BatchTaskDetailResponse",
+            "BatchTaskItem",
+            "Tag",
+            "createBatchTask",
+            "getBatchTask",
+            "listBatchTasks",
+            "listTags",
+            "resumeBatchTask",
+            "cancelBatchTask",
+            "deleteBatchTask",
+            ""
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BatchTasksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "exportBooks",
+            "exportBook",
+            "importBooks"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BooksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "CharacterProfile",
+            "ApiClient",
+            "listCharacters",
+            "createCharacter",
+            "deleteCharacter",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter",
+            "Tag",
+            "listTags",
+            "exportCharacter",
+            "exportCharacters",
+            "importCharacters"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CharactersPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "Page",
+            "PageSlot",
+            "ApiClient",
+            "generateImage",
+            "generateAudio",
+            "fetchPagesFromSlots",
+            "createTask",
+            "CreateTaskRequest",
+            "checkAndFixBook",
+            "StoryType",
+            "EmotionTone",
+            "EduTheme",
+            "CharacterType",
+            "SceneSetting",
+            "Tag",
+            "listTags"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CreateBookPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/LoginPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Tag",
+            "ApiClient",
+            "listTags",
+            "createTag",
+            "updateTag",
+            "deleteTag"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TagsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationTask",
+            "ApiClient",
+            "listTasks",
+            "resumeTask",
+            "cancelTask",
+            "deleteTask"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TasksPage.tsx"
+        }
+      ]
+    },
+    {
+      "modulePath": "api/booksApi.ts",
+      "usedByH5": true,
+      "usedByAdmin": true,
+      "h5Imports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "apiClient",
+            "setAccessToken"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/H5BookCard.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "submitFeedback"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/TagPickerModal.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFavorites",
+            "removeFavorite",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FavoritesPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFeedbackHistory",
+            "FeedbackRecord"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FeedbackHistoryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBooks",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "favoriteService"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBook",
+            "getPublishedBookContent",
+            "fetchPagesFromSlots",
+            "Book",
+            "Page"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/ReaderPage.tsx"
+        }
+      ],
+      "adminImports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "setAccessToken",
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "CharacterProfile",
+            "listCharacters",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/CharacterPicker.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationMetadata",
+            "CharacterRef",
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/PageMetadataPanel.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/AISettingsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "BatchTask",
+            "BatchTaskDetailResponse",
+            "BatchTaskItem",
+            "Tag",
+            "createBatchTask",
+            "getBatchTask",
+            "listBatchTasks",
+            "listTags",
+            "resumeBatchTask",
+            "cancelBatchTask",
+            "deleteBatchTask",
+            ""
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BatchTasksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "exportBooks",
+            "exportBook",
+            "importBooks"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BooksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "CharacterProfile",
+            "ApiClient",
+            "listCharacters",
+            "createCharacter",
+            "deleteCharacter",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter",
+            "Tag",
+            "listTags",
+            "exportCharacter",
+            "exportCharacters",
+            "importCharacters"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CharactersPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "Page",
+            "PageSlot",
+            "ApiClient",
+            "generateImage",
+            "generateAudio",
+            "fetchPagesFromSlots",
+            "createTask",
+            "CreateTaskRequest",
+            "checkAndFixBook",
+            "StoryType",
+            "EmotionTone",
+            "EduTheme",
+            "CharacterType",
+            "SceneSetting",
+            "Tag",
+            "listTags"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CreateBookPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/LoginPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Tag",
+            "ApiClient",
+            "listTags",
+            "createTag",
+            "updateTag",
+            "deleteTag"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TagsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationTask",
+            "ApiClient",
+            "listTasks",
+            "resumeTask",
+            "cancelTask",
+            "deleteTask"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TasksPage.tsx"
+        }
+      ]
+    },
+    {
+      "modulePath": "api/cAuthApi.ts",
+      "usedByH5": true,
+      "usedByAdmin": true,
+      "h5Imports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "apiClient",
+            "setAccessToken"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/H5BookCard.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "submitFeedback"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/TagPickerModal.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFavorites",
+            "removeFavorite",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FavoritesPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFeedbackHistory",
+            "FeedbackRecord"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FeedbackHistoryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBooks",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "favoriteService"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBook",
+            "getPublishedBookContent",
+            "fetchPagesFromSlots",
+            "Book",
+            "Page"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/ReaderPage.tsx"
+        }
+      ],
+      "adminImports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "setAccessToken",
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "CharacterProfile",
+            "listCharacters",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/CharacterPicker.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationMetadata",
+            "CharacterRef",
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/PageMetadataPanel.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/AISettingsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "BatchTask",
+            "BatchTaskDetailResponse",
+            "BatchTaskItem",
+            "Tag",
+            "createBatchTask",
+            "getBatchTask",
+            "listBatchTasks",
+            "listTags",
+            "resumeBatchTask",
+            "cancelBatchTask",
+            "deleteBatchTask",
+            ""
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BatchTasksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "exportBooks",
+            "exportBook",
+            "importBooks"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BooksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "CharacterProfile",
+            "ApiClient",
+            "listCharacters",
+            "createCharacter",
+            "deleteCharacter",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter",
+            "Tag",
+            "listTags",
+            "exportCharacter",
+            "exportCharacters",
+            "importCharacters"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CharactersPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "Page",
+            "PageSlot",
+            "ApiClient",
+            "generateImage",
+            "generateAudio",
+            "fetchPagesFromSlots",
+            "createTask",
+            "CreateTaskRequest",
+            "checkAndFixBook",
+            "StoryType",
+            "EmotionTone",
+            "EduTheme",
+            "CharacterType",
+            "SceneSetting",
+            "Tag",
+            "listTags"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CreateBookPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/LoginPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Tag",
+            "ApiClient",
+            "listTags",
+            "createTag",
+            "updateTag",
+            "deleteTag"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TagsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationTask",
+            "ApiClient",
+            "listTasks",
+            "resumeTask",
+            "cancelTask",
+            "deleteTask"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TasksPage.tsx"
+        }
+      ]
+    },
+    {
+      "modulePath": "api/cBooksApi.ts",
+      "usedByH5": true,
+      "usedByAdmin": true,
+      "h5Imports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "apiClient",
+            "setAccessToken"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/H5BookCard.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "submitFeedback"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/TagPickerModal.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFavorites",
+            "removeFavorite",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FavoritesPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFeedbackHistory",
+            "FeedbackRecord"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FeedbackHistoryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBooks",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "favoriteService"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBook",
+            "getPublishedBookContent",
+            "fetchPagesFromSlots",
+            "Book",
+            "Page"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/ReaderPage.tsx"
+        }
+      ],
+      "adminImports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "setAccessToken",
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "CharacterProfile",
+            "listCharacters",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/CharacterPicker.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationMetadata",
+            "CharacterRef",
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/PageMetadataPanel.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/AISettingsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "BatchTask",
+            "BatchTaskDetailResponse",
+            "BatchTaskItem",
+            "Tag",
+            "createBatchTask",
+            "getBatchTask",
+            "listBatchTasks",
+            "listTags",
+            "resumeBatchTask",
+            "cancelBatchTask",
+            "deleteBatchTask",
+            ""
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BatchTasksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "exportBooks",
+            "exportBook",
+            "importBooks"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BooksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "CharacterProfile",
+            "ApiClient",
+            "listCharacters",
+            "createCharacter",
+            "deleteCharacter",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter",
+            "Tag",
+            "listTags",
+            "exportCharacter",
+            "exportCharacters",
+            "importCharacters"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CharactersPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "Page",
+            "PageSlot",
+            "ApiClient",
+            "generateImage",
+            "generateAudio",
+            "fetchPagesFromSlots",
+            "createTask",
+            "CreateTaskRequest",
+            "checkAndFixBook",
+            "StoryType",
+            "EmotionTone",
+            "EduTheme",
+            "CharacterType",
+            "SceneSetting",
+            "Tag",
+            "listTags"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CreateBookPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/LoginPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Tag",
+            "ApiClient",
+            "listTags",
+            "createTag",
+            "updateTag",
+            "deleteTag"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TagsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationTask",
+            "ApiClient",
+            "listTasks",
+            "resumeTask",
+            "cancelTask",
+            "deleteTask"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TasksPage.tsx"
+        }
+      ]
+    },
+    {
+      "modulePath": "api/charactersApi.ts",
+      "usedByH5": true,
+      "usedByAdmin": true,
+      "h5Imports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "apiClient",
+            "setAccessToken"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/H5BookCard.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "submitFeedback"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/TagPickerModal.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFavorites",
+            "removeFavorite",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FavoritesPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFeedbackHistory",
+            "FeedbackRecord"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FeedbackHistoryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBooks",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "favoriteService"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBook",
+            "getPublishedBookContent",
+            "fetchPagesFromSlots",
+            "Book",
+            "Page"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/ReaderPage.tsx"
+        }
+      ],
+      "adminImports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "setAccessToken",
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "CharacterProfile",
+            "listCharacters",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/CharacterPicker.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationMetadata",
+            "CharacterRef",
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/PageMetadataPanel.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/AISettingsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "BatchTask",
+            "BatchTaskDetailResponse",
+            "BatchTaskItem",
+            "Tag",
+            "createBatchTask",
+            "getBatchTask",
+            "listBatchTasks",
+            "listTags",
+            "resumeBatchTask",
+            "cancelBatchTask",
+            "deleteBatchTask",
+            ""
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BatchTasksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "exportBooks",
+            "exportBook",
+            "importBooks"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BooksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "CharacterProfile",
+            "ApiClient",
+            "listCharacters",
+            "createCharacter",
+            "deleteCharacter",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter",
+            "Tag",
+            "listTags",
+            "exportCharacter",
+            "exportCharacters",
+            "importCharacters"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CharactersPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "Page",
+            "PageSlot",
+            "ApiClient",
+            "generateImage",
+            "generateAudio",
+            "fetchPagesFromSlots",
+            "createTask",
+            "CreateTaskRequest",
+            "checkAndFixBook",
+            "StoryType",
+            "EmotionTone",
+            "EduTheme",
+            "CharacterType",
+            "SceneSetting",
+            "Tag",
+            "listTags"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CreateBookPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/LoginPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Tag",
+            "ApiClient",
+            "listTags",
+            "createTag",
+            "updateTag",
+            "deleteTag"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TagsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationTask",
+            "ApiClient",
+            "listTasks",
+            "resumeTask",
+            "cancelTask",
+            "deleteTask"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TasksPage.tsx"
+        }
+      ]
+    },
+    {
+      "modulePath": "api/client.ts",
+      "usedByH5": true,
+      "usedByAdmin": true,
+      "h5Imports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "apiClient",
+            "setAccessToken"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/H5BookCard.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "submitFeedback"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/TagPickerModal.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFavorites",
+            "removeFavorite",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FavoritesPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFeedbackHistory",
+            "FeedbackRecord"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FeedbackHistoryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBooks",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "favoriteService"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBook",
+            "getPublishedBookContent",
+            "fetchPagesFromSlots",
+            "Book",
+            "Page"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/ReaderPage.tsx"
+        }
+      ],
+      "adminImports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "setAccessToken",
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "CharacterProfile",
+            "listCharacters",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/CharacterPicker.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationMetadata",
+            "CharacterRef",
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/PageMetadataPanel.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/AISettingsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "BatchTask",
+            "BatchTaskDetailResponse",
+            "BatchTaskItem",
+            "Tag",
+            "createBatchTask",
+            "getBatchTask",
+            "listBatchTasks",
+            "listTags",
+            "resumeBatchTask",
+            "cancelBatchTask",
+            "deleteBatchTask",
+            ""
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BatchTasksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "exportBooks",
+            "exportBook",
+            "importBooks"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BooksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "CharacterProfile",
+            "ApiClient",
+            "listCharacters",
+            "createCharacter",
+            "deleteCharacter",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter",
+            "Tag",
+            "listTags",
+            "exportCharacter",
+            "exportCharacters",
+            "importCharacters"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CharactersPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "Page",
+            "PageSlot",
+            "ApiClient",
+            "generateImage",
+            "generateAudio",
+            "fetchPagesFromSlots",
+            "createTask",
+            "CreateTaskRequest",
+            "checkAndFixBook",
+            "StoryType",
+            "EmotionTone",
+            "EduTheme",
+            "CharacterType",
+            "SceneSetting",
+            "Tag",
+            "listTags"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CreateBookPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/LoginPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Tag",
+            "ApiClient",
+            "listTags",
+            "createTag",
+            "updateTag",
+            "deleteTag"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TagsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationTask",
+            "ApiClient",
+            "listTasks",
+            "resumeTask",
+            "cancelTask",
+            "deleteTask"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TasksPage.tsx"
+        }
+      ]
+    },
+    {
+      "modulePath": "api/exportApi.ts",
+      "usedByH5": true,
+      "usedByAdmin": true,
+      "h5Imports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "apiClient",
+            "setAccessToken"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/H5BookCard.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "submitFeedback"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/TagPickerModal.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFavorites",
+            "removeFavorite",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FavoritesPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFeedbackHistory",
+            "FeedbackRecord"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FeedbackHistoryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBooks",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "favoriteService"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBook",
+            "getPublishedBookContent",
+            "fetchPagesFromSlots",
+            "Book",
+            "Page"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/ReaderPage.tsx"
+        }
+      ],
+      "adminImports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "setAccessToken",
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "CharacterProfile",
+            "listCharacters",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/CharacterPicker.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationMetadata",
+            "CharacterRef",
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/PageMetadataPanel.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/AISettingsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "BatchTask",
+            "BatchTaskDetailResponse",
+            "BatchTaskItem",
+            "Tag",
+            "createBatchTask",
+            "getBatchTask",
+            "listBatchTasks",
+            "listTags",
+            "resumeBatchTask",
+            "cancelBatchTask",
+            "deleteBatchTask",
+            ""
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BatchTasksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "exportBooks",
+            "exportBook",
+            "importBooks"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BooksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "CharacterProfile",
+            "ApiClient",
+            "listCharacters",
+            "createCharacter",
+            "deleteCharacter",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter",
+            "Tag",
+            "listTags",
+            "exportCharacter",
+            "exportCharacters",
+            "importCharacters"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CharactersPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "Page",
+            "PageSlot",
+            "ApiClient",
+            "generateImage",
+            "generateAudio",
+            "fetchPagesFromSlots",
+            "createTask",
+            "CreateTaskRequest",
+            "checkAndFixBook",
+            "StoryType",
+            "EmotionTone",
+            "EduTheme",
+            "CharacterType",
+            "SceneSetting",
+            "Tag",
+            "listTags"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CreateBookPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/LoginPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Tag",
+            "ApiClient",
+            "listTags",
+            "createTag",
+            "updateTag",
+            "deleteTag"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TagsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationTask",
+            "ApiClient",
+            "listTasks",
+            "resumeTask",
+            "cancelTask",
+            "deleteTask"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TasksPage.tsx"
+        }
+      ]
+    },
+    {
+      "modulePath": "api/favoritesApi.ts",
+      "usedByH5": true,
+      "usedByAdmin": true,
+      "h5Imports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "apiClient",
+            "setAccessToken"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/H5BookCard.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "submitFeedback"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/TagPickerModal.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFavorites",
+            "removeFavorite",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FavoritesPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFeedbackHistory",
+            "FeedbackRecord"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FeedbackHistoryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBooks",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "favoriteService"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBook",
+            "getPublishedBookContent",
+            "fetchPagesFromSlots",
+            "Book",
+            "Page"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/ReaderPage.tsx"
+        }
+      ],
+      "adminImports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "setAccessToken",
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "CharacterProfile",
+            "listCharacters",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/CharacterPicker.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationMetadata",
+            "CharacterRef",
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/PageMetadataPanel.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/AISettingsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "BatchTask",
+            "BatchTaskDetailResponse",
+            "BatchTaskItem",
+            "Tag",
+            "createBatchTask",
+            "getBatchTask",
+            "listBatchTasks",
+            "listTags",
+            "resumeBatchTask",
+            "cancelBatchTask",
+            "deleteBatchTask",
+            ""
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BatchTasksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "exportBooks",
+            "exportBook",
+            "importBooks"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BooksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "CharacterProfile",
+            "ApiClient",
+            "listCharacters",
+            "createCharacter",
+            "deleteCharacter",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter",
+            "Tag",
+            "listTags",
+            "exportCharacter",
+            "exportCharacters",
+            "importCharacters"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CharactersPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "Page",
+            "PageSlot",
+            "ApiClient",
+            "generateImage",
+            "generateAudio",
+            "fetchPagesFromSlots",
+            "createTask",
+            "CreateTaskRequest",
+            "checkAndFixBook",
+            "StoryType",
+            "EmotionTone",
+            "EduTheme",
+            "CharacterType",
+            "SceneSetting",
+            "Tag",
+            "listTags"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CreateBookPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/LoginPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Tag",
+            "ApiClient",
+            "listTags",
+            "createTag",
+            "updateTag",
+            "deleteTag"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TagsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationTask",
+            "ApiClient",
+            "listTasks",
+            "resumeTask",
+            "cancelTask",
+            "deleteTask"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TasksPage.tsx"
+        }
+      ]
+    },
+    {
+      "modulePath": "api/feedbackApi.ts",
+      "usedByH5": true,
+      "usedByAdmin": true,
+      "h5Imports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "apiClient",
+            "setAccessToken"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/H5BookCard.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "submitFeedback"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/TagPickerModal.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFavorites",
+            "removeFavorite",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FavoritesPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFeedbackHistory",
+            "FeedbackRecord"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FeedbackHistoryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBooks",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "favoriteService"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBook",
+            "getPublishedBookContent",
+            "fetchPagesFromSlots",
+            "Book",
+            "Page"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/ReaderPage.tsx"
+        }
+      ],
+      "adminImports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "setAccessToken",
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "CharacterProfile",
+            "listCharacters",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/CharacterPicker.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationMetadata",
+            "CharacterRef",
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/PageMetadataPanel.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/AISettingsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "BatchTask",
+            "BatchTaskDetailResponse",
+            "BatchTaskItem",
+            "Tag",
+            "createBatchTask",
+            "getBatchTask",
+            "listBatchTasks",
+            "listTags",
+            "resumeBatchTask",
+            "cancelBatchTask",
+            "deleteBatchTask",
+            ""
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BatchTasksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "exportBooks",
+            "exportBook",
+            "importBooks"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BooksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "CharacterProfile",
+            "ApiClient",
+            "listCharacters",
+            "createCharacter",
+            "deleteCharacter",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter",
+            "Tag",
+            "listTags",
+            "exportCharacter",
+            "exportCharacters",
+            "importCharacters"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CharactersPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "Page",
+            "PageSlot",
+            "ApiClient",
+            "generateImage",
+            "generateAudio",
+            "fetchPagesFromSlots",
+            "createTask",
+            "CreateTaskRequest",
+            "checkAndFixBook",
+            "StoryType",
+            "EmotionTone",
+            "EduTheme",
+            "CharacterType",
+            "SceneSetting",
+            "Tag",
+            "listTags"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CreateBookPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/LoginPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Tag",
+            "ApiClient",
+            "listTags",
+            "createTag",
+            "updateTag",
+            "deleteTag"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TagsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationTask",
+            "ApiClient",
+            "listTasks",
+            "resumeTask",
+            "cancelTask",
+            "deleteTask"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TasksPage.tsx"
+        }
+      ]
+    },
+    {
+      "modulePath": "api/tagsApi.ts",
+      "usedByH5": true,
+      "usedByAdmin": true,
+      "h5Imports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "apiClient",
+            "setAccessToken"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/H5BookCard.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "submitFeedback"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/TagPickerModal.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFavorites",
+            "removeFavorite",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FavoritesPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFeedbackHistory",
+            "FeedbackRecord"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FeedbackHistoryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBooks",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "favoriteService"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBook",
+            "getPublishedBookContent",
+            "fetchPagesFromSlots",
+            "Book",
+            "Page"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/ReaderPage.tsx"
+        }
+      ],
+      "adminImports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "setAccessToken",
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "CharacterProfile",
+            "listCharacters",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/CharacterPicker.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationMetadata",
+            "CharacterRef",
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/PageMetadataPanel.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/AISettingsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "BatchTask",
+            "BatchTaskDetailResponse",
+            "BatchTaskItem",
+            "Tag",
+            "createBatchTask",
+            "getBatchTask",
+            "listBatchTasks",
+            "listTags",
+            "resumeBatchTask",
+            "cancelBatchTask",
+            "deleteBatchTask",
+            ""
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BatchTasksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "exportBooks",
+            "exportBook",
+            "importBooks"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BooksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "CharacterProfile",
+            "ApiClient",
+            "listCharacters",
+            "createCharacter",
+            "deleteCharacter",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter",
+            "Tag",
+            "listTags",
+            "exportCharacter",
+            "exportCharacters",
+            "importCharacters"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CharactersPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "Page",
+            "PageSlot",
+            "ApiClient",
+            "generateImage",
+            "generateAudio",
+            "fetchPagesFromSlots",
+            "createTask",
+            "CreateTaskRequest",
+            "checkAndFixBook",
+            "StoryType",
+            "EmotionTone",
+            "EduTheme",
+            "CharacterType",
+            "SceneSetting",
+            "Tag",
+            "listTags"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CreateBookPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/LoginPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Tag",
+            "ApiClient",
+            "listTags",
+            "createTag",
+            "updateTag",
+            "deleteTag"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TagsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationTask",
+            "ApiClient",
+            "listTasks",
+            "resumeTask",
+            "cancelTask",
+            "deleteTask"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TasksPage.tsx"
+        }
+      ]
+    },
+    {
+      "modulePath": "api/tasksApi.ts",
+      "usedByH5": true,
+      "usedByAdmin": true,
+      "h5Imports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "apiClient",
+            "setAccessToken"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/H5BookCard.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "submitFeedback"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/TagPickerModal.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFavorites",
+            "removeFavorite",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FavoritesPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFeedbackHistory",
+            "FeedbackRecord"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FeedbackHistoryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBooks",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "favoriteService"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBook",
+            "getPublishedBookContent",
+            "fetchPagesFromSlots",
+            "Book",
+            "Page"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/ReaderPage.tsx"
+        }
+      ],
+      "adminImports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "setAccessToken",
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "CharacterProfile",
+            "listCharacters",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/CharacterPicker.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationMetadata",
+            "CharacterRef",
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/PageMetadataPanel.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/AISettingsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "BatchTask",
+            "BatchTaskDetailResponse",
+            "BatchTaskItem",
+            "Tag",
+            "createBatchTask",
+            "getBatchTask",
+            "listBatchTasks",
+            "listTags",
+            "resumeBatchTask",
+            "cancelBatchTask",
+            "deleteBatchTask",
+            ""
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BatchTasksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "exportBooks",
+            "exportBook",
+            "importBooks"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BooksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "CharacterProfile",
+            "ApiClient",
+            "listCharacters",
+            "createCharacter",
+            "deleteCharacter",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter",
+            "Tag",
+            "listTags",
+            "exportCharacter",
+            "exportCharacters",
+            "importCharacters"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CharactersPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "Page",
+            "PageSlot",
+            "ApiClient",
+            "generateImage",
+            "generateAudio",
+            "fetchPagesFromSlots",
+            "createTask",
+            "CreateTaskRequest",
+            "checkAndFixBook",
+            "StoryType",
+            "EmotionTone",
+            "EduTheme",
+            "CharacterType",
+            "SceneSetting",
+            "Tag",
+            "listTags"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CreateBookPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/LoginPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Tag",
+            "ApiClient",
+            "listTags",
+            "createTag",
+            "updateTag",
+            "deleteTag"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TagsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationTask",
+            "ApiClient",
+            "listTasks",
+            "resumeTask",
+            "cancelTask",
+            "deleteTask"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TasksPage.tsx"
+        }
+      ]
+    },
+    {
+      "modulePath": "config.ts",
+      "usedByH5": true,
+      "usedByAdmin": true,
+      "h5Imports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "apiClient",
+            "setAccessToken"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/H5BookCard.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "submitFeedback"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/TagPickerModal.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFavorites",
+            "removeFavorite",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FavoritesPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFeedbackHistory",
+            "FeedbackRecord"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FeedbackHistoryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBooks",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "favoriteService"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBook",
+            "getPublishedBookContent",
+            "fetchPagesFromSlots",
+            "Book",
+            "Page"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/ReaderPage.tsx"
+        }
+      ],
+      "adminImports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "setAccessToken",
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "CharacterProfile",
+            "listCharacters",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/CharacterPicker.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationMetadata",
+            "CharacterRef",
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/PageMetadataPanel.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/AISettingsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "BatchTask",
+            "BatchTaskDetailResponse",
+            "BatchTaskItem",
+            "Tag",
+            "createBatchTask",
+            "getBatchTask",
+            "listBatchTasks",
+            "listTags",
+            "resumeBatchTask",
+            "cancelBatchTask",
+            "deleteBatchTask",
+            ""
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BatchTasksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "exportBooks",
+            "exportBook",
+            "importBooks"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BooksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "CharacterProfile",
+            "ApiClient",
+            "listCharacters",
+            "createCharacter",
+            "deleteCharacter",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter",
+            "Tag",
+            "listTags",
+            "exportCharacter",
+            "exportCharacters",
+            "importCharacters"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CharactersPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "Page",
+            "PageSlot",
+            "ApiClient",
+            "generateImage",
+            "generateAudio",
+            "fetchPagesFromSlots",
+            "createTask",
+            "CreateTaskRequest",
+            "checkAndFixBook",
+            "StoryType",
+            "EmotionTone",
+            "EduTheme",
+            "CharacterType",
+            "SceneSetting",
+            "Tag",
+            "listTags"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CreateBookPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/LoginPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Tag",
+            "ApiClient",
+            "listTags",
+            "createTag",
+            "updateTag",
+            "deleteTag"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TagsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationTask",
+            "ApiClient",
+            "listTasks",
+            "resumeTask",
+            "cancelTask",
+            "deleteTask"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TasksPage.tsx"
+        }
+      ]
+    },
+    {
+      "modulePath": "index.ts",
+      "usedByH5": true,
+      "usedByAdmin": true,
+      "h5Imports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "apiClient",
+            "setAccessToken"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/H5BookCard.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "submitFeedback"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/TagPickerModal.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFavorites",
+            "removeFavorite",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FavoritesPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFeedbackHistory",
+            "FeedbackRecord"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FeedbackHistoryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBooks",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "favoriteService"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBook",
+            "getPublishedBookContent",
+            "fetchPagesFromSlots",
+            "Book",
+            "Page"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/ReaderPage.tsx"
+        }
+      ],
+      "adminImports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "setAccessToken",
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "CharacterProfile",
+            "listCharacters",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/CharacterPicker.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationMetadata",
+            "CharacterRef",
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/PageMetadataPanel.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/AISettingsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "BatchTask",
+            "BatchTaskDetailResponse",
+            "BatchTaskItem",
+            "Tag",
+            "createBatchTask",
+            "getBatchTask",
+            "listBatchTasks",
+            "listTags",
+            "resumeBatchTask",
+            "cancelBatchTask",
+            "deleteBatchTask",
+            ""
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BatchTasksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "exportBooks",
+            "exportBook",
+            "importBooks"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BooksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "CharacterProfile",
+            "ApiClient",
+            "listCharacters",
+            "createCharacter",
+            "deleteCharacter",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter",
+            "Tag",
+            "listTags",
+            "exportCharacter",
+            "exportCharacters",
+            "importCharacters"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CharactersPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "Page",
+            "PageSlot",
+            "ApiClient",
+            "generateImage",
+            "generateAudio",
+            "fetchPagesFromSlots",
+            "createTask",
+            "CreateTaskRequest",
+            "checkAndFixBook",
+            "StoryType",
+            "EmotionTone",
+            "EduTheme",
+            "CharacterType",
+            "SceneSetting",
+            "Tag",
+            "listTags"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CreateBookPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/LoginPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Tag",
+            "ApiClient",
+            "listTags",
+            "createTag",
+            "updateTag",
+            "deleteTag"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TagsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationTask",
+            "ApiClient",
+            "listTasks",
+            "resumeTask",
+            "cancelTask",
+            "deleteTask"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TasksPage.tsx"
+        }
+      ]
+    },
+    {
+      "modulePath": "services/favoriteService.ts",
+      "usedByH5": true,
+      "usedByAdmin": true,
+      "h5Imports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "apiClient",
+            "setAccessToken"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/H5BookCard.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "submitFeedback"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/TagPickerModal.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFavorites",
+            "removeFavorite",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FavoritesPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFeedbackHistory",
+            "FeedbackRecord"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FeedbackHistoryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBooks",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "favoriteService"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBook",
+            "getPublishedBookContent",
+            "fetchPagesFromSlots",
+            "Book",
+            "Page"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/ReaderPage.tsx"
+        }
+      ],
+      "adminImports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "setAccessToken",
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "CharacterProfile",
+            "listCharacters",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/CharacterPicker.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationMetadata",
+            "CharacterRef",
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/PageMetadataPanel.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/AISettingsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "BatchTask",
+            "BatchTaskDetailResponse",
+            "BatchTaskItem",
+            "Tag",
+            "createBatchTask",
+            "getBatchTask",
+            "listBatchTasks",
+            "listTags",
+            "resumeBatchTask",
+            "cancelBatchTask",
+            "deleteBatchTask",
+            ""
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BatchTasksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "exportBooks",
+            "exportBook",
+            "importBooks"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BooksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "CharacterProfile",
+            "ApiClient",
+            "listCharacters",
+            "createCharacter",
+            "deleteCharacter",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter",
+            "Tag",
+            "listTags",
+            "exportCharacter",
+            "exportCharacters",
+            "importCharacters"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CharactersPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "Page",
+            "PageSlot",
+            "ApiClient",
+            "generateImage",
+            "generateAudio",
+            "fetchPagesFromSlots",
+            "createTask",
+            "CreateTaskRequest",
+            "checkAndFixBook",
+            "StoryType",
+            "EmotionTone",
+            "EduTheme",
+            "CharacterType",
+            "SceneSetting",
+            "Tag",
+            "listTags"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CreateBookPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/LoginPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Tag",
+            "ApiClient",
+            "listTags",
+            "createTag",
+            "updateTag",
+            "deleteTag"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TagsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationTask",
+            "ApiClient",
+            "listTasks",
+            "resumeTask",
+            "cancelTask",
+            "deleteTask"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TasksPage.tsx"
+        }
+      ]
+    },
+    {
+      "modulePath": "types.ts",
+      "usedByH5": true,
+      "usedByAdmin": true,
+      "h5Imports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "apiClient",
+            "setAccessToken"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/H5BookCard.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "submitFeedback"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/components/TagPickerModal.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFavorites",
+            "removeFavorite",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FavoritesPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getFeedbackHistory",
+            "FeedbackRecord"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/FeedbackHistoryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBooks",
+            "Book"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "favoriteService"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/GalleryPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getPublishedBook",
+            "getPublishedBookContent",
+            "fetchPagesFromSlots",
+            "Book",
+            "Page"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/h5/src/pages/ReaderPage.tsx"
+        }
+      ],
+      "adminImports": [
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "setAccessToken",
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/App.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "CharacterProfile",
+            "listCharacters",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/CharacterPicker.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationMetadata",
+            "CharacterRef",
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/components/PageMetadataPanel.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/AISettingsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "ApiClient",
+            "BatchTask",
+            "BatchTaskDetailResponse",
+            "BatchTaskItem",
+            "Tag",
+            "createBatchTask",
+            "getBatchTask",
+            "listBatchTasks",
+            "listTags",
+            "resumeBatchTask",
+            "cancelBatchTask",
+            "deleteBatchTask",
+            ""
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BatchTasksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "ApiClient",
+            "exportBooks",
+            "exportBook",
+            "importBooks"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/BooksPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "CharacterProfile",
+            "ApiClient",
+            "listCharacters",
+            "createCharacter",
+            "deleteCharacter",
+            "generateCharacter",
+            "suggestCharacters",
+            "SuggestedCharacter",
+            "Tag",
+            "listTags",
+            "exportCharacter",
+            "exportCharacters",
+            "importCharacters"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CharactersPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Book",
+            "Page",
+            "PageSlot",
+            "ApiClient",
+            "generateImage",
+            "generateAudio",
+            "fetchPagesFromSlots",
+            "createTask",
+            "CreateTaskRequest",
+            "checkAndFixBook",
+            "StoryType",
+            "EmotionTone",
+            "EduTheme",
+            "CharacterType",
+            "SceneSetting",
+            "Tag",
+            "listTags"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/CreateBookPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "getApiBaseUrl"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/LoginPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "Tag",
+            "ApiClient",
+            "listTags",
+            "createTag",
+            "updateTag",
+            "deleteTag"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TagsPage.tsx"
+        },
+        {
+          "modulePath": "@yuni-ai/core",
+          "importedItems": [
+            "GenerationTask",
+            "ApiClient",
+            "listTasks",
+            "resumeTask",
+            "cancelTask",
+            "deleteTask"
+          ],
+          "filePath": "/Users/xiongjuli/Documents/Current/magic-book/services/admin/pages/TasksPage.tsx"
+        }
+      ]
+    }
+  ],
+  "h5OnlyModules": [],
+  "adminOnlyModules": [],
+  "sharedModules": [
+    "api/batchTasksApi.ts",
+    "api/booksApi.ts",
+    "api/cAuthApi.ts",
+    "api/cBooksApi.ts",
+    "api/charactersApi.ts",
+    "api/client.ts",
+    "api/exportApi.ts",
+    "api/favoritesApi.ts",
+    "api/feedbackApi.ts",
+    "api/tagsApi.ts",
+    "api/tasksApi.ts",
+    "config.ts",
+    "index.ts",
+    "services/favoriteService.ts",
+    "types.ts"
+  ],
+  "unusedModules": []
+}

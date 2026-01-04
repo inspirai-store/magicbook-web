@@ -18,7 +18,7 @@ import {
   exportCharacter,
   exportCharacters,
   importCharacters
-} from '@yuni-ai/core';
+} from '../src/core.ts';
 import {
   RefreshCw,
   Plus,

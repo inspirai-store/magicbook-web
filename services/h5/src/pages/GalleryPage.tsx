@@ -2,8 +2,8 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
-import { getPublishedBooks, Book } from '@yuni-ai/core';
-import { favoriteService } from '@yuni-ai/core';
+import { getPublishedBooks, Book } from '../core.ts';
+import { favoriteService } from '../core.ts';
 import H5BookCard from '@/components/H5BookCard';
 
 /**

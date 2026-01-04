@@ -22,7 +22,7 @@ import {
   SceneSetting,
   Tag,
   listTags
-} from '@yuni-ai/core';
+} from '../src/core.ts';
 import { CharacterPicker } from '../components/CharacterPicker';
 import { 
   ArrowLeft, 

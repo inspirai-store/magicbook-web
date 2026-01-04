@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Book, ApiClient, setAccessToken, getApiBaseUrl } from '@yuni-ai/core';
+import { Book, ApiClient, setAccessToken, getApiBaseUrl } from './src/core';
 import { LoginPage } from './pages/LoginPage';
 import { BooksPage } from './pages/BooksPage';
 import { CreateBookPage } from './pages/CreateBookPage';

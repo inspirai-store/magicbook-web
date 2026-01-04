@@ -15,25 +15,27 @@ ARG VITE_API_URL=http://localhost:8080
 
 WORKDIR /build
 
-# 复制根目录的 package.json 和 yarn.lock（用于 workspace 解析）
-COPY package.json yarn.lock ./
+# 复制 h5 包的 package.json
+COPY services/h5/package.json ./
 
-# 复制 core 包（本地依赖）
-COPY core/ ./core/
+# 复制 yarn.lock（如果存在）
+COPY services/h5/yarn.loc[k] ./
 
-# 复制 h5 包
-RUN mkdir -p services/h5
-COPY services/h5/package.json ./services/h5/
-
-# 安装依赖（使用 workspace 模式）
+# 安装依赖
 RUN yarn install --frozen-lockfile
 
-# 复制 h5 源代码
-COPY services/h5/ ./services/h5/
+# 复制 h5 源代码（排除 node_modules）
+COPY services/h5/src ./src
+COPY services/h5/public ./public
+COPY services/h5/index.html ./
+COPY services/h5/vite.config.ts ./
+COPY services/h5/tsconfig.json ./
+COPY services/h5/tailwind.config.js ./
+COPY services/h5/postcss.config.js ./
 
 # 设置环境变量并构建
 ENV VITE_API_URL=${VITE_API_URL}
-RUN yarn workspace h5 build
+RUN yarn build
 
 # ========= Runtime 阶段 =========
 FROM yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/common/nginx:alpine AS runtime
@@ -72,7 +74,7 @@ server {
 EOF
 
 # 从 builder 阶段复制构建产物
-COPY --from=builder /build/services/h5/dist /usr/share/nginx/html
+COPY --from=builder /build/dist /usr/share/nginx/html
 
 # 暴露端口
 EXPOSE 80

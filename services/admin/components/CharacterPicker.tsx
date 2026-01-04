@@ -11,7 +11,7 @@ import {
   generateCharacter,
   suggestCharacters,
   SuggestedCharacter
-} from '@yuni-ai/core';
+} from '../src/core.ts';
 import { 
   Users, 
   Plus, 

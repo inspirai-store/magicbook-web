@@ -1,16 +1,5 @@
 {
-  "name": "magic-book-monorepo",
-  "private": true,
-  "packageManager": "yarn@1.22.22",
-  "workspaces": [
-    "services/admin",
-    "core",
-    "services/h5"
-  ],
-  "scripts": {
-    "dev:admin": "yarn workspace admin dev",
-    "dev:h5": "yarn workspace h5 dev",
-    "build:admin": "yarn workspace admin build",
-    "build:h5": "yarn workspace h5 build"
+  "devDependencies": {
+    "tsx": "^4.21.0"
   }
 }

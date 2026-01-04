@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
-import { submitFeedback } from '@yuni-ai/core';
+import { submitFeedback } from '../core.ts';
 import GlassCard from './GlassCard';
 import { cn } from '@/utils/cn';
 

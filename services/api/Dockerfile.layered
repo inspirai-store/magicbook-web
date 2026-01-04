@@ -1,0 +1,81 @@
+# Go API 服务分层构建 Dockerfile
+# 四层架构：基础层 -> 依赖层 -> 构建层 -> 运行时层
+#
+# 构建命令：
+#   docker build -f services/api/Dockerfile.layered -t yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api:latest .
+#
+# 注意：需要在项目根目录执行，因为使用 monorepo 构建上下文
+
+# ========= 基础层 =========
+# 包含系统依赖和构建工具，变化频率最低
+FROM yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/common/golang:1.23-alpine AS base
+
+# 安装系统依赖和构建工具
+RUN apk add --no-cache \
+    git \
+    ca-certificates \
+    tzdata
+
+# 设置工作目录
+WORKDIR /build
+
+# 设置基础环境变量
+ENV CGO_ENABLED=0 \
+    GOOS=linux \
+    GOARCH=amd64
+
+# ========= 依赖层 =========
+# 处理 Go modules，仅在依赖变化时重建
+FROM base AS deps
+
+# 仅复制依赖文件
+COPY services/api/go.mod services/api/go.sum ./
+
+# 下载依赖，利用 Docker 层缓存
+RUN go mod download
+
+# ========= 构建层 =========
+# 编译应用源代码，代码变化时重建
+FROM deps AS builder
+
+# 复制应用源代码
+COPY services/api/ ./
+
+# 编译二进制文件
+# 保持与原版本相同的编译参数和优化选项
+RUN go build \
+    -ldflags="-s -w" \
+    -o /build/api \
+    ./cmd/api
+
+# ========= 运行时层 =========
+# 精简的运行时环境
+FROM yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/common/alpine:3.19 AS runtime
+
+# 安装运行时依赖
+RUN apk add --no-cache ca-certificates tzdata
+
+# 设置时区
+ENV TZ=Asia/Shanghai
+
+# 创建非 root 用户
+RUN adduser -D -g '' appuser
+
+# 设置工作目录
+WORKDIR /app
+
+# 从构建层复制二进制文件
+COPY --from=builder /build/api /app/api
+
+# 切换到非 root 用户
+USER appuser
+
+# 暴露端口
+EXPOSE 8080
+
+# 健康检查（保持与原版本一致）
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:8080/health || exit 1
+
+# 启动命令
+CMD ["/app/api"]
