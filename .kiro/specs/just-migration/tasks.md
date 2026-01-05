@@ -269,26 +269,26 @@
   - _需求：19.1, 19.2, 19.3, 19.4, 19.5_
 
 
-- [ ] 9. 实现开发环境管理
+- [x] 9. 实现开发环境管理
   - 实现开发服务器启动
   - 实现 Docker Compose 管理
   - _需求：10, 11_
 
-- [ ] 9.1 实现 Go API 开发服务器 recipe
+- [x] 9.1 实现 Go API 开发服务器 recipe
   - 实现 dev-api recipe
   - 使用 go run cmd/api/main.go 启动
   - 从环境变量或默认值读取配置
   - 显示服务访问地址
   - _需求：10.1, 10.4, 10.5_
 
-- [ ] 9.2 实现前端开发服务器 recipes
+- [x] 9.2 实现前端开发服务器 recipes
   - 实现 dev-h5 recipe
   - 实现 dev-admin recipe
   - 使用 yarn dev 启动
   - 显示服务访问地址
   - _需求：10.2, 10.3, 10.5_
 
-- [ ] 9.3 实现 Docker Compose 管理 recipes
+- [x] 9.3 实现 Docker Compose 管理 recipes
   - 实现 up-local recipe
   - 实现 down-local recipe
   - 使用 deployments/local/docker-compose.yml

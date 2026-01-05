@@ -1,0 +1,32 @@
+{
+  "builds": [
+    {
+      "service": "api",
+      "env": "test",
+      "build_id": "1767425770",
+      "timestamp": "2026-01-03T07:36:10Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "api",
+      "env": "test",
+      "build_id": "1767425907",
+      "timestamp": "2026-01-03T07:38:27Z",
+      "build_time": 4,
+      "cache_hit": 1,
+      "cache_miss": 2,
+      "cache_hit_rate": 33,
+      "time_saved": 120,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
+    }
+  ]
+}

@@ -74,11 +74,13 @@ tags_dir := ".tags"
     echo "  just release ENV              - 一键发布（构建+推送+部署）"
     echo ""
     echo "🛠️  开发命令："
-    echo "  just dev-start                - 后台启动所有开发服务（API + H5 + Admin）"
+    echo "  just dev-api                  - 启动 API 开发服务器（前台）"
+    echo "  just dev-h5                   - 启动 H5 开发服务器（前台）"
+    echo "  just dev-admin                - 启动 Admin 开发服务器（前台）"
+    echo "  just dev-start                - 启动所有开发服务（后台）"
     echo "  just dev-stop                 - 停止所有开发服务"
-    echo "  just dev-restart              - 重启所有开发服务"
-    echo "  just dev-status               - 查看开发服务运行状态"
-    echo "  just dev-logs                 - 查看所有服务日志（实时）"
+    echo "  just dev-status               - 查看开发服务状态"
+    echo "  just dev-logs SERVICE         - 查看服务日志 (api/h5/admin)"
     echo "  just up-local                 - 启动本地 Docker Compose 环境"
     echo "  just down-local               - 停止本地 Docker Compose 环境"
     echo ""
@@ -359,11 +361,11 @@ build-all-local:
         exit 1
     fi
 
-# 构建服务的 Docker 镜像
+# 构建服务的 Docker 镜像（使用分层构建）
 build SERVICE ENV:
     #!/usr/bin/env bash
     set -euo pipefail
-    
+
     # 验证服务参数
     if [[ ! "{{SERVICE}}" =~ ^(api|h5|admin)$ ]]; then
         echo "❌ 错误：无效的服务参数 '{{SERVICE}}'" >&2
@@ -372,10 +374,10 @@ build SERVICE ENV:
         echo "   • h5    - React H5 前端服务" >&2
         echo "   • admin - React 管理后台服务" >&2
         echo "" >&2
-        echo "📝 示例：just service-tag api" >&2
+        echo "📝 示例：just build api test" >&2
         exit 1
     fi
-    
+
     # 验证环境参数
     if [[ ! "{{ENV}}" =~ ^(test|uat|prod)$ ]]; then
         echo "❌ 错误：无效的环境参数 '{{ENV}}'" >&2
@@ -387,7 +389,7 @@ build SERVICE ENV:
         echo "📝 示例：just build api test" >&2
         exit 1
     fi
-    
+
     # 检查 docker 工具
     if ! command -v docker &> /dev/null; then
         echo "❌ 错误：未找到工具 'docker'" >&2
@@ -397,18 +399,102 @@ build SERVICE ENV:
         echo "   • 官方文档: https://docs.docker.com/get-docker/" >&2
         exit 1
     fi
-    
-    echo "🚀 开始构建 {{SERVICE}} 服务的 Docker 镜像 (环境: {{ENV}})..."
-    
+
+    # 检查 jq 工具（用于缓存管理）
+    if ! command -v jq &> /dev/null; then
+        echo "⚠️  警告：未安装 jq，缓存功能将受限" >&2
+        echo "💡 安装建议：brew install jq (macOS) 或 apt install jq (Linux)" >&2
+    fi
+
+    echo "🚀 开始分层构建 {{SERVICE}} 服务的 Docker 镜像 (环境: {{ENV}})..."
+
+    # 使用分层构建脚本
+    if IMAGE_TAG=$(./scripts/layered_build.sh {{SERVICE}} {{ENV}} 2>&1); then
+        # 提取最终的镜像标签（最后一行）
+        FINAL_TAG=$(echo "$IMAGE_TAG" | tail -1)
+
+        echo ""
+        echo "✅ 分层构建完成！"
+        echo "📦 最终镜像: $FINAL_TAG"
+
+        # 显示缓存使用统计
+        if command -v jq >/dev/null 2>&1 && [ -f .layer-cache.json ]; then
+            echo ""
+            echo "💡 提示：使用 'just cache-status' 查看缓存状态"
+            echo "💡 提示：使用 'just cache-clean {{SERVICE}}' 清理缓存"
+        fi
+    else
+        echo "❌ 分层构建失败" >&2
+        exit 1
+    fi
+
+# 强制重建服务的 Docker 镜像（不使用缓存）
+build-force SERVICE ENV:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    # 验证服务参数
+    if [[ ! "{{SERVICE}}" =~ ^(api|h5|admin)$ ]]; then
+        echo "❌ 错误：无效的服务参数 '{{SERVICE}}'" >&2
+        echo "💡 提示：服务参数必须是以下之一：" >&2
+        echo "   • api   - Go 后端 API 服务" >&2
+        echo "   • h5    - React H5 前端服务" >&2
+        echo "   • admin - React 管理后台服务" >&2
+        exit 1
+    fi
+
+    # 验证环境参数
+    if [[ ! "{{ENV}}" =~ ^(test|uat|prod)$ ]]; then
+        echo "❌ 错误：无效的环境参数 '{{ENV}}'" >&2
+        echo "💡 提示：环境参数必须是以下之一：" >&2
+        echo "   • test  - 测试环境" >&2
+        echo "   • uat   - 用户验收测试环境" >&2
+        echo "   • prod  - 生产环境" >&2
+        exit 1
+    fi
+
+    echo "🚀 开始强制重建 {{SERVICE}} 服务的 Docker 镜像 (环境: {{ENV}})..."
+    echo "⚠️  注意：将忽略所有缓存，完整重建所有层级"
+
+    # 使用分层构建脚本并强制重建
+    if IMAGE_TAG=$(./scripts/layered_build.sh {{SERVICE}} {{ENV}} --force-rebuild 2>&1); then
+        FINAL_TAG=$(echo "$IMAGE_TAG" | tail -1)
+        echo ""
+        echo "✅ 强制重建完成！"
+        echo "📦 最终镜像: $FINAL_TAG"
+    else
+        echo "❌ 强制重建失败" >&2
+        exit 1
+    fi
+
+# 传统构建方式（备用方案）
+build-legacy SERVICE ENV:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    # 验证服务参数
+    if [[ ! "{{SERVICE}}" =~ ^(api|h5|admin)$ ]]; then
+        echo "❌ 错误：无效的服务参数 '{{SERVICE}}'" >&2
+        exit 1
+    fi
+
+    # 验证环境参数
+    if [[ ! "{{ENV}}" =~ ^(test|uat|prod)$ ]]; then
+        echo "❌ 错误：无效的环境参数 '{{ENV}}'" >&2
+        exit 1
+    fi
+
+    echo "🔄 使用传统方式构建 {{SERVICE}} 服务 (环境: {{ENV}})..."
+    echo "⚠️  注意：传统构建不使用分层缓存，构建时间较长"
+
     # 获取 Git 版本号
     GIT_VERSION=$(./scripts/get_git_version.sh)
     echo "📌 Git 版本: $GIT_VERSION"
-    
+
     # 更新服务 tag
-    echo "🔖 更新服务版本号..."
     SERVICE_TAG=$(./scripts/update_service_tag.sh {{SERVICE}})
     echo "📌 服务版本: $SERVICE_TAG"
-    
+
     # 根据服务选择镜像仓库和构建参数
     case "{{SERVICE}}" in
         api)
@@ -417,65 +503,46 @@ build SERVICE ENV:
             ;;
         h5)
             REPO="{{h5_repo}}"
-            # 根据环境设置 API URL
             case "{{ENV}}" in
-                test)
-                    API_URL="{{api_url_test}}"
-                    ;;
-                uat)
-                    API_URL="{{api_url_uat}}"
-                    ;;
-                prod)
-                    API_URL="{{api_url_prod}}"
-                    ;;
+                test) API_URL="{{api_url_test}}" ;;
+                uat) API_URL="{{api_url_uat}}" ;;
+                prod) API_URL="{{api_url_prod}}" ;;
             esac
             BUILD_ARGS="--build-arg VITE_API_URL=$API_URL"
             echo "📡 API URL: $API_URL"
             ;;
         admin)
             REPO="{{admin_repo}}"
-            # 根据环境设置 API URL
             case "{{ENV}}" in
-                test)
-                    API_URL="{{api_url_test}}"
-                    ;;
-                uat)
-                    API_URL="{{api_url_uat}}"
-                    ;;
-                prod)
-                    API_URL="{{api_url_prod}}"
-                    ;;
+                test) API_URL="{{api_url_test}}" ;;
+                uat) API_URL="{{api_url_uat}}" ;;
+                prod) API_URL="{{api_url_prod}}" ;;
             esac
             BUILD_ARGS="--build-arg VITE_API_URL=$API_URL"
             echo "📡 API URL: $API_URL"
             ;;
     esac
-    
+
     # 构建镜像标签
     IMAGE_TAG="${REPO}:${GIT_VERSION}-{{ENV}}-${SERVICE_TAG}"
     echo "🏷️  镜像标签: $IMAGE_TAG"
-    
+
     # 启用 Docker BuildKit
     export DOCKER_BUILDKIT=1
-    
-    # 构建 Docker 镜像
-    echo "🔨 开始构建镜像..."
-    echo "📦 构建配置："
-    echo "   Dockerfile: services/{{SERVICE}}/Dockerfile"
-    echo "   构建上下文: . (项目根目录)"
-    echo "   构建参数: $BUILD_ARGS"
-    
+
+    # 使用原始 Dockerfile 构建
+    echo "🔨 开始传统方式构建..."
     if docker build \
         -f services/{{SERVICE}}/Dockerfile \
         $BUILD_ARGS \
         -t "$IMAGE_TAG" \
         .; then
-        echo "✅ 镜像构建成功！"
-        echo "📦 镜像信息:"
-        echo "   名称: $IMAGE_TAG"
-        docker images "$REPO" --format "table {{"{{.Repository}}\t{{.Tag}}\t{{.Size}}\t{{.CreatedAt}}"}}" | head -2
+        echo ""
+        echo "✅ 传统构建完成！"
+        echo "📦 镜像: $IMAGE_TAG"
+        docker images "$REPO" | head -2 || true
     else
-        echo "❌ 镜像构建失败" >&2
+        echo "❌ 传统构建失败" >&2
         exit 1
     fi
 
@@ -1125,582 +1192,457 @@ release ENV:
     echo "💡 重新部署: just deploy {{ENV}}"
 
 # ============================================================================
-# Secret 管理命令
-# ============================================================================
-
-# 创建环境 Secret
-secret-create ENV:
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    # 统一密码（UAT/PRD 共用）
-    DB_PASSWORD='YOUR_DB_PASSWORD'
-    REDIS_PASSWORD='YOUR_DB_PASSWORD'
-    OSS_ACCESS_KEY='YOUR_OSS_ACCESS_KEY'
-    OSS_SECRET_KEY='YOUR_OSS_SECRET_KEY'
-
-    # 根据环境设置 context、命名空间和配置
-    case "{{ENV}}" in
-        test)
-            CONTEXT="{{context_test}}"
-            NAMESPACE="yuni-ai-test"
-            MYSQL_DSN='devuser:kyeO0JYhhO3R4XLeQg6APRgXTi/XAimp@tcp(mysql.dev-services.svc.cluster.local:3306)/devdb?charset=utf8mb4&parseTime=True&loc=Local'
-            REDIS_PASSWORD='HL+4E5JXv2zGQ1TivobhKcNvXtdSB189'
-            JWT_SECRET='test-jwt-secret-change-me'
-            OSS_ACCESS_KEY='minioadmin'
-            OSS_SECRET_KEY='c4vap2id5+D3iacpxXa5/2nBDK9rmVC6'
-            ;;
-        uat)
-            CONTEXT="{{context_uat}}"
-            NAMESPACE="yuni-magic-uat"
-            MYSQL_DSN="yuni:${DB_PASSWORD}@tcp(mysql.yunizeni:3306)/yuni-magic-book-uat?charset=utf8mb4&parseTime=True&loc=Local"
-            JWT_SECRET='UAT_JWT_Secret_2025!4qH9#nT2sX7pK1mV8bZ3'
-            ;;
-        prod)
-            CONTEXT="{{context_prod}}"
-            NAMESPACE="yuni-magic-prd"
-            MYSQL_DSN="yuni:${DB_PASSWORD}@tcp(mysql.yunizeni:3306)/yuni-magic-book-prd?charset=utf8mb4&parseTime=True&loc=Local"
-            JWT_SECRET='PRD_JWT_Secret_2025!8xM4#kR7sY2pL9nQ6'
-            ;;
-        *)
-            echo "❌ 未知环境: {{ENV}}"
-            echo "   支持的环境: test, uat, prod"
-            exit 1
-            ;;
-    esac
-
-    echo "🔐 创建 Secret 到命名空间: $NAMESPACE (集群: $CONTEXT)"
-    echo ""
-    echo "📋 Secret 配置："
-    MYSQL_HOST=$(echo "$MYSQL_DSN" | sed -n 's/.*@tcp(\([^)]*\)).*/\1/p')
-    echo "   MySQL Host: ${MYSQL_HOST:-N/A}"
-    echo "   Redis Password: ${REDIS_PASSWORD:0:4}****"
-    echo "   OSS Access Key: ${OSS_ACCESS_KEY:0:8}****"
-    echo ""
-
-    kubectl --context "$CONTEXT" create secret generic magic-book \
-      --from-literal=mysql-dsn="$MYSQL_DSN" \
-      --from-literal=redis-password="$REDIS_PASSWORD" \
-      --from-literal=jwt-secret="$JWT_SECRET" \
-      --from-literal=minio-access-key="$OSS_ACCESS_KEY" \
-      --from-literal=minio-secret-key="$OSS_SECRET_KEY" \
-      --from-literal=gemini-api-key="" \
-      --namespace="$NAMESPACE" \
-      --dry-run=client -o yaml | kubectl --context "$CONTEXT" apply -f -
-    echo "✅ Secret 创建成功"
-
-# 验证 Secret
-secret-valid ENV:
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    case "{{ENV}}" in
-        test)
-            CONTEXT="{{context_test}}"
-            NAMESPACE="yuni-ai-test"
-            ;;
-        uat)
-            CONTEXT="{{context_uat}}"
-            NAMESPACE="yuni-magic-uat"
-            ;;
-        prod)
-            CONTEXT="{{context_prod}}"
-            NAMESPACE="yuni-magic-prd"
-            ;;
-        *)
-            echo "❌ 未知环境: {{ENV}}"
-            exit 1
-            ;;
-    esac
-
-    echo "🔍 验证 Secret in $NAMESPACE (集群: $CONTEXT)..."
-    if kubectl --context "$CONTEXT" get secret magic-book -n "$NAMESPACE" &> /dev/null; then
-        echo "✅ Secret 存在"
-        echo ""
-        echo "📋 Secret 内容:"
-        kubectl --context "$CONTEXT" get secret magic-book -n "$NAMESPACE" -o jsonpath='{.data}' | jq -r 'keys[]' | sed 's/^/   - /'
-    else
-        echo "❌ Secret 不存在"
-        exit 1
-    fi
-
-# 删除 Secret
-secret-delete ENV:
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    case "{{ENV}}" in
-        test)
-            CONTEXT="{{context_test}}"
-            NAMESPACE="yuni-ai-test"
-            ;;
-        uat)
-            CONTEXT="{{context_uat}}"
-            NAMESPACE="yuni-magic-uat"
-            ;;
-        prod)
-            CONTEXT="{{context_prod}}"
-            NAMESPACE="yuni-magic-prd"
-            ;;
-        *)
-            echo "❌ 未知环境: {{ENV}}"
-            exit 1
-            ;;
-    esac
-
-    echo "🗑️  删除 Secret in $NAMESPACE (集群: $CONTEXT)..."
-    kubectl --context "$CONTEXT" delete secret magic-book -n "$NAMESPACE"
-
-# 查看 Secret 详情
-secret-show ENV:
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    case "{{ENV}}" in
-        test)
-            CONTEXT="{{context_test}}"
-            NAMESPACE="yuni-ai-test"
-            ;;
-        uat)
-            CONTEXT="{{context_uat}}"
-            NAMESPACE="yuni-magic-uat"
-            ;;
-        prod)
-            CONTEXT="{{context_prod}}"
-            NAMESPACE="yuni-magic-prd"
-            ;;
-        *)
-            echo "❌ 未知环境: {{ENV}}"
-            exit 1
-            ;;
-    esac
-
-    echo "📋 Secret 详情 ($NAMESPACE, 集群: $CONTEXT):"
-    echo "======================================================================"
-    kubectl --context "$CONTEXT" get secret magic-book -n "$NAMESPACE" -o yaml
-
-# ============================================================================
 # 开发命令
 # ============================================================================
 
-# 后台启动所有开发服务（API + H5 + Admin）
-dev-start:
+# 启动 API 开发服务器
+dev-api:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    echo "🚀 启动本地开发环境..."
-    echo "======================================================================"
-
-    # 创建必要的目录
-    mkdir -p debug/pids debug/logs
-
-    # 检查必要工具
+    # 检查 go 工具
     if ! command -v go &> /dev/null; then
         echo "❌ 错误：未找到工具 'go'" >&2
+        echo "💡 安装建议：" >&2
+        echo "   • macOS: brew install go" >&2
+        echo "   • Ubuntu: sudo apt-get install golang-go" >&2
+        echo "   • 官方文档: https://golang.org/doc/install" >&2
         exit 1
     fi
+
+    # 检查 API 服务目录是否存在
+    if [[ ! -d "services/api" ]]; then
+        echo "❌ 错误：未找到 API 服务目录 services/api" >&2
+        exit 1
+    fi
+
+    # 检查主入口文件是否存在
+    if [[ ! -f "services/api/cmd/api/main.go" ]]; then
+        echo "❌ 错误：未找到 API 主入口文件 services/api/cmd/api/main.go" >&2
+        exit 1
+    fi
+
+    echo "🚀 启动 Go API 开发服务器..."
+    echo "======================================================================"
+
+    # 设置开发环境变量（可以被外部环境变量覆盖）
+    export ENV="${ENV:-development}"
+    export PORT="${PORT:-8080}"
+    export MYSQL_DSN="${MYSQL_DSN:-root:password@tcp(localhost:3306)/magicbook?charset=utf8mb4&parseTime=True&loc=Local}"
+    export REDIS_ADDR="${REDIS_ADDR:-localhost:6379}"
+    export REDIS_PASSWORD="${REDIS_PASSWORD:-redispass}"
+    export REDIS_DB="${REDIS_DB:-0}"
+    export JWT_SECRET="${JWT_SECRET:-dev-secret-key-change-in-production}"
+    export MINIO_ENDPOINT="${MINIO_ENDPOINT:-localhost:9000}"
+    export MINIO_ACCESS_KEY="${MINIO_ACCESS_KEY:-minio}"
+    export MINIO_SECRET_KEY="${MINIO_SECRET_KEY:-minio123}"
+    export MINIO_USE_SSL="${MINIO_USE_SSL:-false}"
+    export MINIO_BUCKET="${MINIO_BUCKET:-magicbook}"
+
+    echo "📦 开发环境配置："
+    echo "   环境: $ENV"
+    echo "   端口: $PORT"
+    echo "   MySQL: ${MYSQL_DSN%%\?*}?..."  # 只显示主机部分，隐藏参数
+    echo "   Redis: $REDIS_ADDR (db=$REDIS_DB)"
+    echo "   MinIO: $MINIO_ENDPOINT"
+    echo ""
+    echo "🌐 服务访问地址："
+    echo "   • API 服务: http://localhost:$PORT"
+    echo "   • API 文档: http://localhost:$PORT/swagger/index.html (如果启用)"
+    echo "   • 健康检查: http://localhost:$PORT/health"
+    echo ""
+    echo "💡 提示："
+    echo "   • 使用 Ctrl+C 停止服务器"
+    echo "   • 修改代码后需要手动重启（或使用 air 等热重载工具）"
+    echo "   • 确保 MySQL、Redis、MinIO 等依赖服务已启动"
+    echo "   • 可以使用 'just up-local' 启动本地依赖服务"
+    echo ""
+    echo "======================================================================"
+    echo "🔥 正在启动服务器..."
+    echo ""
+
+    # 进入 API 目录并启动开发服务器
+    cd services/api
+
+    # 下载依赖（如果需要）
+    echo "📦 检查 Go 模块依赖..."
+    go mod download
+
+    # 启动开发服务器
+    exec go run cmd/api/main.go
+
+# 启动 H5 开发服务器
+dev-h5:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    # 检查 yarn 工具
     if ! command -v yarn &> /dev/null; then
         echo "❌ 错误：未找到工具 'yarn'" >&2
+        echo "💡 安装建议：" >&2
+        echo "   • npm: npm install -g yarn" >&2
+        echo "   • macOS: brew install yarn" >&2
+        echo "   • 官方文档: https://yarnpkg.com/getting-started/install" >&2
         exit 1
     fi
 
-    # 设置环境变量
-    export MYSQL_DSN="${MYSQL_DSN:-root:root123@tcp(127.0.0.1:3306)/magicbook?charset=utf8mb4&parseTime=True&loc=Local}"
-    export REDIS_ADDR="${REDIS_ADDR:-localhost:6379}"
-    export REDIS_PASSWORD="${REDIS_PASSWORD:-}"
-    export MINIO_ENDPOINT="${MINIO_ENDPOINT:-localhost:9000}"
-    export MINIO_PUBLIC_ENDPOINT="${MINIO_PUBLIC_ENDPOINT:-}"  # 本地开发通常不配置公开端点
-    export MINIO_ACCESS_KEY="${MINIO_ACCESS_KEY:-minioadmin}"
-    export MINIO_SECRET_KEY="${MINIO_SECRET_KEY:-minioadmin123}"
-    export MINIO_BUCKET="${MINIO_BUCKET:-magicbook}"
-    export JWT_SECRET="${JWT_SECRET:-your-secret-key-change-in-production}"
-
-    echo "📋 环境配置："
-    echo "   MYSQL_DSN: $MYSQL_DSN"
-    echo "   REDIS_ADDR: $REDIS_ADDR"
-    echo "   MINIO_ENDPOINT: $MINIO_ENDPOINT"
-    if [[ -n "$MINIO_PUBLIC_ENDPOINT" ]]; then
-        echo "   MINIO_PUBLIC_ENDPOINT: $MINIO_PUBLIC_ENDPOINT"
+    # 检查 H5 服务目录是否存在
+    if [[ ! -d "services/h5" ]]; then
+        echo "❌ 错误：未找到 H5 服务目录 services/h5" >&2
+        exit 1
     fi
-    echo ""
 
-    # 启动 API 服务
-    echo "🔧 启动 API 服务..."
-    if [[ -f debug/pids/api.pid ]]; then
-        API_PID=$(cat debug/pids/api.pid)
-        if ps -p "$API_PID" &> /dev/null; then
-            echo "⚠️  API 服务已在运行 (PID: $API_PID)"
-        else
-            rm -f debug/pids/api.pid
-            just _start_api
-        fi
+    # 检查 package.json 是否存在
+    if [[ ! -f "services/h5/package.json" ]]; then
+        echo "❌ 错误：未找到 H5 服务的 package.json 文件" >&2
+        exit 1
+    fi
+
+    echo "🚀 启动 H5 前端开发服务器..."
+    echo "======================================================================"
+
+    # 进入 H5 服务目录
+    cd services/h5
+
+    # 确保依赖已安装
+    echo "📦 检查并安装依赖..."
+    if [[ ! -d "node_modules" ]]; then
+        echo "🔄 安装 H5 服务依赖..."
+        yarn install --frozen-lockfile
     else
-        just _start_api
+        echo "✅ 依赖已安装"
     fi
 
-    # 启动 H5 服务
+    # 设置开发环境变量（可以被外部环境变量覆盖）
+    export VITE_API_URL="${VITE_API_URL:-http://localhost:8080}"
+
     echo ""
-    echo "🎨 启动 H5 服务..."
-    if [[ -f debug/pids/h5.pid ]]; then
-        H5_PID=$(cat debug/pids/h5.pid)
-        if ps -p "$H5_PID" &> /dev/null; then
-            echo "⚠️  H5 服务已在运行 (PID: $H5_PID)"
-        else
-            rm -f debug/pids/h5.pid
-            just _start_h5
-        fi
-    else
-        just _start_h5
-    fi
-
-    # 启动 Admin 服务
+    echo "📦 开发环境配置："
+    echo "   API URL: $VITE_API_URL"
+    echo "   工作目录: services/h5/"
     echo ""
-    echo "🎛️  启动 Admin 服务..."
-    if [[ -f debug/pids/admin.pid ]]; then
-        ADMIN_PID=$(cat debug/pids/admin.pid)
-        if ps -p "$ADMIN_PID" &> /dev/null; then
-            echo "⚠️  Admin 服务已在运行 (PID: $ADMIN_PID)"
-        else
-            rm -f debug/pids/admin.pid
-            just _start_admin
-        fi
-    else
-        just _start_admin
-    fi
-
+    echo "🌐 服务访问地址："
+    echo "   • H5 前端: http://localhost:5173 (默认 Vite 端口)"
+    echo "   • 网络访问: http://[你的IP]:5173 (局域网访问)"
+    echo ""
+    echo "💡 提示："
+    echo "   • 使用 Ctrl+C 停止开发服务器"
+    echo "   • 支持热重载，修改代码后自动刷新"
+    echo "   • 确保 API 服务已启动在 $VITE_API_URL"
+    echo "   • 可以使用 'just dev-api' 启动 API 服务"
     echo ""
     echo "======================================================================"
-    echo "✅ 开发环境启动完成！"
+    echo "🔥 正在启动 H5 开发服务器..."
     echo ""
-    echo "📝 服务地址："
-    echo "   API:   http://localhost:13000"
-    echo "   H5:    http://localhost:13001"
-    echo "   Admin: http://localhost:13002"
-    echo ""
-    echo "📋 查看日志："
-    echo "   API:   tail -f debug/logs/api.log"
-    echo "   H5:    tail -f debug/logs/h5.log"
-    echo "   Admin: tail -f debug/logs/admin.log"
-    echo ""
-    echo "🛑 停止服务：just dev-stop"
 
-# 启动 API 服务的辅助函数
-_start_api:
+    # 启动开发服务器
+    exec yarn dev
+
+# 启动 Admin 开发服务器
+dev-admin:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    cd services/api
-    nohup go run cmd/api/main.go > ../../debug/logs/api.log 2>&1 &
-    API_PID=$!
-    echo $API_PID > ../../debug/pids/api.pid
-    cd ../..
-
-    # 等待服务启动
-    sleep 2
-    if ps -p "$API_PID" &> /dev/null; then
-        echo "✅ API 服务已启动 (PID: $API_PID)"
-    else
-        echo "❌ API 服务启动失败，请查看日志: debug/logs/api.log" >&2
-        rm -f debug/pids/api.pid
+    # 检查 yarn 工具
+    if ! command -v yarn &> /dev/null; then
+        echo "❌ 错误：未找到工具 'yarn'" >&2
+        echo "💡 安装建议：" >&2
+        echo "   • npm: npm install -g yarn" >&2
+        echo "   • macOS: brew install yarn" >&2
+        echo "   • 官方文档: https://yarnpkg.com/getting-started/install" >&2
         exit 1
     fi
 
-# 启动 H5 服务的辅助函数
-_start_h5:
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    cd services/h5
-    nohup yarn dev > ../../debug/logs/h5.log 2>&1 &
-    H5_PID=$!
-    echo $H5_PID > ../../debug/pids/h5.pid
-    cd ../..
-
-    # 等待服务启动
-    sleep 2
-    if ps -p "$H5_PID" &> /dev/null; then
-        echo "✅ H5 服务已启动 (PID: $H5_PID)"
-    else
-        echo "❌ H5 服务启动失败，请查看日志: debug/logs/h5.log" >&2
-        rm -f debug/pids/h5.pid
+    # 检查 Admin 服务目录是否存在
+    if [[ ! -d "services/admin" ]]; then
+        echo "❌ 错误：未找到 Admin 服务目录 services/admin" >&2
         exit 1
     fi
 
-# 启动 Admin 服务的辅助函数
-_start_admin:
-    #!/usr/bin/env bash
-    set -euo pipefail
+    # 检查 package.json 是否存在
+    if [[ ! -f "services/admin/package.json" ]]; then
+        echo "❌ 错误：未找到 Admin 服务的 package.json 文件" >&2
+        exit 1
+    fi
 
+    echo "🚀 启动 Admin 后台开发服务器..."
+    echo "======================================================================"
+
+    # 进入 Admin 服务目录
     cd services/admin
-    nohup yarn dev > ../../debug/logs/admin.log 2>&1 &
-    ADMIN_PID=$!
-    echo $ADMIN_PID > ../../debug/pids/admin.pid
-    cd ../..
 
-    # 等待服务启动
-    sleep 2
-    if ps -p "$ADMIN_PID" &> /dev/null; then
-        echo "✅ Admin 服务已启动 (PID: $ADMIN_PID)"
+    # 确保依赖已安装
+    echo "📦 检查并安装依赖..."
+    if [[ ! -d "node_modules" ]]; then
+        echo "🔄 安装 Admin 服务依赖..."
+        yarn install --frozen-lockfile
     else
-        echo "❌ Admin 服务启动失败，请查看日志: debug/logs/admin.log" >&2
-        rm -f debug/pids/admin.pid
-        exit 1
+        echo "✅ 依赖已安装"
     fi
+
+    # 设置开发环境变量（可以被外部环境变量覆盖）
+    export VITE_API_URL="${VITE_API_URL:-http://localhost:8080}"
+
+    echo ""
+    echo "📦 开发环境配置："
+    echo "   API URL: $VITE_API_URL"
+    echo "   工作目录: services/admin/"
+    echo ""
+    echo "🌐 服务访问地址："
+    echo "   • Admin 后台: http://localhost:5174 (默认端口，如果 5173 被占用)"
+    echo "   • 网络访问: http://[你的IP]:5174 (局域网访问)"
+    echo ""
+    echo "💡 提示："
+    echo "   • 使用 Ctrl+C 停止开发服务器"
+    echo "   • 支持热重载，修改代码后自动刷新"
+    echo "   • 确保 API 服务已启动在 $VITE_API_URL"
+    echo "   • 可以使用 'just dev-api' 启动 API 服务"
+    echo "   • 如果端口冲突，Vite 会自动选择下一个可用端口"
+    echo ""
+    echo "======================================================================"
+    echo "🔥 正在启动 Admin 开发服务器..."
+    echo ""
+
+    # 启动开发服务器
+    exec yarn dev
+
+# 启动所有开发服务（后台运行）
+@dev-start:
+    ./scripts/dev_start.sh
 
 # 停止所有开发服务
-dev-stop:
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    echo "🛑 停止本地开发环境..."
-    echo "======================================================================"
-
-    stopped_services=()
-
-    # 辅助函数：杀死占用指定端口的进程
-    kill_process_on_port() {
-        local port=$1
-        local service_name=$2
-
-        # 查找占用端口的进程
-        local pid=$(lsof -ti :"$port" 2>/dev/null || true)
-
-        if [[ -n "$pid" ]]; then
-            echo "🔍 发现 $service_name 端口 $port 被占用 (PID: $pid)"
-            # 移除引号，使 kill 命令可以将换行符分隔的多个 PID 作为多个参数处理
-            kill -9 $pid 2>/dev/null || true
-            echo "✅ 已杀死占用 $service_name 端口的进程"
-            return 0
-        else
-            return 1
-        fi
-    }
-
-    # 停止 API 服务
-    if [[ -f debug/pids/api.pid ]]; then
-        API_PID=$(cat debug/pids/api.pid)
-        if ps -p "$API_PID" &> /dev/null; then
-            echo "🔧 停止 API 服务 (PID: $API_PID)..."
-            kill "$API_PID" 2>/dev/null || true
-            stopped_services+=("API")
-        else
-            echo "⚠️  API 服务未运行"
-        fi
-        rm -f debug/pids/api.pid
-    else
-        echo "⚠️  API 服务 PID 文件不存在"
-    fi
-
-    # 额外检查 API 端口 13000
-    sleep 0.5
-    if kill_process_on_port 13000 "API"; then
-        stopped_services+=("API(端口)")
-    fi
-
-    # 停止 H5 服务
-    if [[ -f debug/pids/h5.pid ]]; then
-        H5_PID=$(cat debug/pids/h5.pid)
-        if ps -p "$H5_PID" &> /dev/null; then
-            echo "🎨 停止 H5 服务 (PID: $H5_PID)..."
-            kill "$H5_PID" 2>/dev/null || true
-            stopped_services+=("H5")
-        else
-            echo "⚠️  H5 服务未运行"
-        fi
-        rm -f debug/pids/h5.pid
-    else
-        echo "⚠️  H5 服务 PID 文件不存在"
-    fi
-
-    # 额外检查 H5 端口 13001
-    sleep 0.5
-    if kill_process_on_port 13001 "H5"; then
-        stopped_services+=("H5(端口)")
-    fi
-
-    # 停止 Admin服务
-    if [[ -f debug/pids/admin.pid ]]; then
-        ADMIN_PID=$(cat debug/pids/admin.pid)
-        if ps -p "$ADMIN_PID" &> /dev/null; then
-            echo "🎛️  停止 Admin 服务 (PID: $ADMIN_PID)..."
-            kill "$ADMIN_PID" 2>/dev/null || true
-            stopped_services+=("Admin")
-        else
-            echo "⚠️  Admin 服务未运行"
-        fi
-        rm -f debug/pids/admin.pid
-    else
-        echo "⚠️  Admin 服务 PID 文件不存在"
-    fi
-
-    # 额外检查 Admin 端口 13002
-    sleep 0.5
-    if kill_process_on_port 13002 "Admin"; then
-        stopped_services+=("Admin(端口)")
-    fi
-
-    echo ""
-    echo "======================================================================"
-
-    if [ ${#stopped_services[@]} -gt 0 ]; then
-        echo "✅ 已停止服务: ${stopped_services[*]}"
-    else
-        echo "ℹ️  没有运行中的服务需要停止"
-    fi
+@dev-stop:
+    ./scripts/dev_stop.sh
 
 # 查看开发服务状态
-dev-status:
+@dev-status:
+    ./scripts/dev_status.sh
+
+# 查看开发服务日志
+@dev-logs SERVICE *ARGS:
+    ./scripts/dev_logs.sh "{{SERVICE}}" {{ARGS}}
+
+# 启动本地 Docker Compose 环境
+up-local *ARGS:
     #!/usr/bin/env bash
     set -euo pipefail
-
-    echo "📊 本地开发环境状态"
-    echo "======================================================================"
-    echo ""
-
-    # 检查 API 服务
-    echo "🔧 API 服务 (端口 8080):"
-    if [[ -f debug/pids/api.pid ]]; then
-        API_PID=$(cat debug/pids/api.pid)
-        if ps -p "$API_PID" &> /dev/null; then
-            echo "   ✅ 运行中 (PID: $API_PID)"
-            # 检查端口是否监听
-            if lsof -i :8080 &> /dev/null; then
-                echo "   📍 http://localhost:8080"
-            fi
-        else
-            echo "   ❌ PID 文件存在但进程未运行"
-            echo "   💡 运行 'just dev-start' 重新启动"
-        fi
-    else
-        if lsof -i :8080 &> /dev/null; then
-            echo "   ⚠️  端口被占用，但没有 PID 文件"
-        else
-            echo "   ❌ 未运行"
-        fi
+    
+    # 检查 docker 工具
+    if ! command -v docker &> /dev/null; then
+        echo "❌ 错误：未找到工具 'docker'" >&2
+        echo "💡 安装建议：" >&2
+        echo "   • macOS: brew install docker" >&2
+        echo "   • Ubuntu: sudo apt-get install docker.io" >&2
+        echo "   • 官方文档: https://docs.docker.com/get-docker/" >&2
+        exit 1
     fi
-    echo ""
-
-    # 检查 H5 服务
-    echo "🎨 H5 服务 (端口 3000):"
-    if [[ -f debug/pids/h5.pid ]]; then
-        H5_PID=$(cat debug/pids/h5.pid)
-        if ps -p "$H5_PID" &> /dev/null; then
-            echo "   ✅ 运行中 (PID: $H5_PID)"
-            if lsof -i :3000 &> /dev/null; then
-                echo "   📍 http://localhost:3000"
-            fi
-        else
-            echo "   ❌ PID 文件存在但进程未运行"
-            echo "   💡 运行 'just dev-start' 重新启动"
-        fi
-    else
-        if lsof -i :3000 &> /dev/null; then
-            echo "   ⚠️  端口被占用，但没有 PID 文件"
-        else
-            echo "   ❌ 未运行"
-        fi
+    
+    # 检查 docker compose 是否可用
+    if ! docker compose version &> /dev/null; then
+        echo "❌ 错误：Docker Compose 不可用" >&2
+        echo "💡 提示：请确保 Docker Desktop 已启动或安装了 docker-compose-plugin" >&2
+        exit 1
     fi
-    echo ""
-
-    # 检查 Admin 服务
-    echo "🎛️  Admin 服务 (端口 3001):"
-    if [[ -f debug/pids/admin.pid ]]; then
-        ADMIN_PID=$(cat debug/pids/admin.pid)
-        if ps -p "$ADMIN_PID" &> /dev/null; then
-            echo "   ✅ 运行中 (PID: $ADMIN_PID)"
-            if lsof -i :3001 &> /dev/null; then
-                echo "   📍 http://localhost:3001"
-            fi
-        else
-            echo "   ❌ PID 文件存在但进程未运行"
-            echo "   💡 运行 'just dev-start' 重新启动"
-        fi
-    else
-        if lsof -i :3001 &> /dev/null; then
-            echo "   ⚠️  端口被占用，但没有 PID 文件"
-        else
-            echo "   ❌ 未运行"
-        fi
+    
+    # 检查 docker-compose.yml 文件是否存在
+    if [[ ! -f "deployments/local/docker-compose.yml" ]]; then
+        echo "❌ 错误：未找到 Docker Compose 配置文件 deployments/local/docker-compose.yml" >&2
+        exit 1
     fi
-    echo ""
+    
+    echo "🚀 启动本地 Docker Compose 环境..."
     echo "======================================================================"
-    echo ""
-    echo "📝 可用命令："
-    echo "   just dev-start - 启动所有服务"
-    echo "   just dev-stop  - 停止所有服务"
-    echo "   just dev-logs  - 查看所有日志"
-
-# 查看所有服务日志（实时跟踪）
-dev-logs:
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    echo "📋 查看开发环境日志 (Ctrl+C 退出)"
-    echo "======================================================================"
-    echo ""
-
-    # 检查日志文件是否存在
-    has_logs=false
-    for log in debug/logs/*.log; do
-        if [[ -f "$log" ]]; then
-            has_logs=true
-            break
-        fi
+    
+    # 解析参数
+    REBUILD=false
+    DETACH=true
+    EXTRA_ARGS=()
+    
+    for arg in {{ARGS}}; do
+        case "$arg" in
+            --rebuild|--build)
+                REBUILD=true
+                ;;
+            --no-detach|-f|--foreground)
+                DETACH=false
+                ;;
+            *)
+                EXTRA_ARGS+=("$arg")
+                ;;
+        esac
     done
-
-    if [[ "$has_logs" == "false" ]]; then
-        echo "❌ 没有找到日志文件"
-        echo "💡 请先运行 'just dev-start' 启动服务"
+    
+    echo "📦 启动配置："
+    echo "   配置文件: deployments/local/docker-compose.yml"
+    echo "   重新构建: $([ "$REBUILD" = true ] && echo "是" || echo "否")"
+    echo "   后台运行: $([ "$DETACH" = true ] && echo "是" || echo "否")"
+    echo ""
+    
+    # 创建必要的目录
+    echo "📁 创建数据目录..."
+    mkdir -p debug/volumes/mysql
+    mkdir -p debug/volumes/redis
+    mkdir -p debug/volumes/minio
+    mkdir -p debug/log
+    echo "✅ 数据目录创建完成"
+    
+    # 构建 Docker Compose 命令
+    COMPOSE_CMD=(docker compose -f deployments/local/docker-compose.yml)
+    
+    # 如果需要重新构建
+    if [ "$REBUILD" = true ]; then
+        echo ""
+        echo "🔨 重新构建镜像..."
+        "${COMPOSE_CMD[@]}" build
+    fi
+    
+    # 启动服务
+    echo ""
+    echo "🔥 启动服务..."
+    UP_CMD=("${COMPOSE_CMD[@]}" up)
+    
+    if [ "$DETACH" = true ]; then
+        UP_CMD+=(-d)
+    fi
+    
+    # 添加额外参数
+    UP_CMD+=("${EXTRA_ARGS[@]}")
+    
+    if "${UP_CMD[@]}"; then
+        echo ""
+        echo "✅ Docker Compose 环境启动成功！"
+        
+        if [ "$DETACH" = true ]; then
+            echo ""
+            echo "🔍 检查服务状态..."
+            sleep 3  # 等待服务启动
+            "${COMPOSE_CMD[@]}" ps
+            
+            echo ""
+            echo "🌐 服务访问地址："
+            echo "   • MySQL:    localhost:3306 (root/password)"
+            echo "   • Redis:    localhost:6379 (密码: redispass)"
+            echo "   • MinIO:    http://localhost:9000 (minio/minio123)"
+            echo "   • MinIO UI: http://localhost:9001 (minio/minio123)"
+            echo ""
+            echo "💡 提示："
+            echo "   • 使用 'just down-local' 停止环境"
+            echo "   • 使用 'docker compose -f deployments/local/docker-compose.yml logs -f' 查看日志"
+            echo "   • 使用 'docker compose -f deployments/local/docker-compose.yml ps' 查看状态"
+            echo "   • 数据持久化在 debug/volumes/ 目录"
+            echo ""
+            echo "🚀 现在可以启动开发服务器："
+            echo "   • just dev-api    - 启动 API 服务"
+            echo "   • just dev-h5     - 启动 H5 前端"
+            echo "   • just dev-admin  - 启动 Admin 后台"
+        fi
+    else
+        echo "❌ Docker Compose 环境启动失败" >&2
         exit 1
     fi
 
-    # 使用 tail -f 监控所有日志
-    tail -f debug/logs/*.log
-
-# 重启所有开发服务
-dev-restart:
+# 停止本地 Docker Compose 环境
+down-local *ARGS:
     #!/usr/bin/env bash
     set -euo pipefail
-
-    echo "🔄 重启本地开发环境..."
+    
+    # 检查 docker 工具
+    if ! command -v docker &> /dev/null; then
+        echo "❌ 错误：未找到工具 'docker'" >&2
+        exit 1
+    fi
+    
+    # 检查 docker compose 是否可用
+    if ! docker compose version &> /dev/null; then
+        echo "❌ 错误：Docker Compose 不可用" >&2
+        exit 1
+    fi
+    
+    # 检查 docker-compose.yml 文件是否存在
+    if [[ ! -f "deployments/local/docker-compose.yml" ]]; then
+        echo "❌ 错误：未找到 Docker Compose 配置文件 deployments/local/docker-compose.yml" >&2
+        exit 1
+    fi
+    
+    echo "🛑 停止本地 Docker Compose 环境..."
+    echo "======================================================================"
+    
+    # 解析参数
+    REMOVE_VOLUMES=false
+    REMOVE_IMAGES=false
+    EXTRA_ARGS=()
+    
+    for arg in {{ARGS}}; do
+        case "$arg" in
+            --volumes|-v)
+                REMOVE_VOLUMES=true
+                ;;
+            --rmi|--remove-images)
+                REMOVE_IMAGES=true
+                ;;
+            *)
+                EXTRA_ARGS+=("$arg")
+                ;;
+        esac
+    done
+    
+    echo "📦 停止配置："
+    echo "   配置文件: deployments/local/docker-compose.yml"
+    echo "   删除数据卷: $([ "$REMOVE_VOLUMES" = true ] && echo "是" || echo "否")"
+    echo "   删除镜像: $([ "$REMOVE_IMAGES" = true ] && echo "是" || echo "否")"
     echo ""
-
-    just dev-stop
+    
+    # 构建 Docker Compose 命令
+    COMPOSE_CMD=(docker compose -f deployments/local/docker-compose.yml)
+    
+    # 显示当前状态
+    echo "📊 当前服务状态："
+    "${COMPOSE_CMD[@]}" ps || true
+    
+    # 停止服务
     echo ""
-    sleep 1
-    just dev-start
-
-# 启动 API 开发服务器（前台运行）
-@dev-api:
-    echo "💡 前台运行 API 服务："
-    echo "   cd services/api && go run cmd/api/main.go"
-    echo ""
-    echo "💡 后台运行 API 服务："
-    echo "   just dev-start"
-
-# 启动 H5 开发服务器（前台运行）
-@dev-h5:
-    echo "💡 前台运行 H5 服务："
-    echo "   cd services/h5 && yarn dev"
-    echo ""
-    echo "💡 后台运行 H5 服务："
-    echo "   just dev-start"
-
-# 启动 Admin 开发服务器（前台运行）
-@dev-admin:
-    echo "💡 前台运行 Admin 服务："
-    echo "   cd services/admin && yarn dev"
-    echo ""
-    echo "💡 后台运行 Admin 服务："
-    echo "   just dev-start"
-
-# 启动本地 Docker Compose 环境
-@up-local:
-    echo "Docker Compose 启动功能将在后续任务中实现"
-
-# 停止本地 Docker Compose 环境
-@down-local:
-    echo "Docker Compose 停止功能将在后续任务中实现"
+    echo "🔥 停止服务..."
+    DOWN_CMD=("${COMPOSE_CMD[@]}" down)
+    
+    if [ "$REMOVE_VOLUMES" = true ]; then
+        DOWN_CMD+=(-v)
+        echo "⚠️  注意：将删除所有数据卷，数据将丢失！"
+    fi
+    
+    if [ "$REMOVE_IMAGES" = true ]; then
+        DOWN_CMD+=(--rmi all)
+    fi
+    
+    # 添加额外参数
+    DOWN_CMD+=("${EXTRA_ARGS[@]}")
+    
+    if "${DOWN_CMD[@]}"; then
+        echo ""
+        echo "✅ Docker Compose 环境停止成功！"
+        
+        if [ "$REMOVE_VOLUMES" = false ]; then
+            echo ""
+            echo "💾 数据持久化："
+            echo "   • MySQL 数据: debug/volumes/mysql/"
+            echo "   • Redis 数据: debug/volumes/redis/"
+            echo "   • MinIO 数据: debug/volumes/minio/"
+            echo ""
+            echo "💡 提示："
+            echo "   • 数据已保留，下次启动时会恢复"
+            echo "   • 使用 'just down-local --volumes' 可以删除所有数据"
+        else
+            echo ""
+            echo "🗑️  所有数据卷已删除"
+        fi
+        
+        echo ""
+        echo "🔄 重新启动："
+        echo "   • just up-local           - 启动环境"
+        echo "   • just up-local --rebuild - 重新构建并启动"
+    else
+        echo "❌ Docker Compose 环境停止失败" >&2
+        exit 1
+    fi
 
 # ============================================================================
 # 运维命令（占位符，将在后续任务中实现）
@@ -1807,6 +1749,27 @@ _check-tool TOOL:
 # ============================================================================
 # 辅助命令
 # ============================================================================
+
+# 查看层级缓存状态
+@cache-status:
+    ./scripts/cache_status.sh
+
+# 清理层级缓存
+@cache-clean SERVICE:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    if [[ ! "{{SERVICE}}" =~ ^(api|h5|admin)$ ]] && [ "{{SERVICE}}" != "all" ]; then
+        echo "❌ 错误：无效的服务参数 '{{SERVICE}}'" >&2
+        echo "💡 提示：服务参数必须是以下之一：api, h5, admin, all" >&2
+        exit 1
+    fi
+
+    ./scripts/cache_clean.sh {{SERVICE}}
+
+# 清理所有层级缓存
+@cache-clean-all:
+    ./scripts/cache_clean.sh
 
 # 安装项目依赖
 install:
