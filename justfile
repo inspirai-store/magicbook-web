@@ -10,10 +10,15 @@ api_repo := "yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbo
 h5_repo := "yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-h5"
 admin_repo := "yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-admin"
 
+# K8s 集群 Context 配置
+context_test := "inner"
+context_uat := "aliyun"
+context_prod := "aliyun"
+
 # 环境到 API URL 的映射
 api_url_test := "https://book-api.inner.inspirai.store"
-api_url_uat := "https://book-api.uat.inspirai.store"
-api_url_prod := "https://book-api.prod.inspirai.store"
+api_url_uat := "https://book-api.uat.yunizeni.com"
+api_url_prod := "https://book-api.yunizeni.com"
 
 # 项目目录
 scripts_dir := "scripts"
@@ -736,18 +741,21 @@ deploy ENV:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # 根据环境设置命名空间
+    # 根据环境设置 context 和命名空间
     case "{{ENV}}" in
         test)
+            CONTEXT="{{context_test}}"
             NAMESPACE="yuni-ai-test"
             VALUES_FILE="helm/magic-book/values-test.yaml"
             ;;
         uat)
-            NAMESPACE="yuni-ai-uat"
+            CONTEXT="{{context_uat}}"
+            NAMESPACE="yuni-magic-uat"
             VALUES_FILE="helm/magic-book/values-uat.yaml"
             ;;
         prod)
-            NAMESPACE="yuni-ai-prod"
+            CONTEXT="{{context_prod}}"
+            NAMESPACE="yuni-magic-prd"
             VALUES_FILE="helm/magic-book/values-prd.yaml"
             ;;
         *)
@@ -757,7 +765,7 @@ deploy ENV:
             ;;
     esac
 
-    echo "🚀 部署到 $NAMESPACE..."
+    echo "🚀 部署到 $NAMESPACE (集群: $CONTEXT)..."
     echo "======================================================================"
     echo "配置文件: $VALUES_FILE"
     echo ""
@@ -781,10 +789,10 @@ deploy ENV:
 
     # 检查是否有正在进行的 Helm 操作
     RELEASE_NAME="magic-book"
-    if helm status "$RELEASE_NAME" -n "$NAMESPACE" &>/dev/null; then
+    if helm status "$RELEASE_NAME" --kube-context "$CONTEXT" -n "$NAMESPACE" &>/dev/null; then
         # 获取当前状态（使用文本解析，避免 jq 问题）
         set +u  # 临时关闭 nounset
-        HELM_STATUS=$(helm status "$RELEASE_NAME" -n "$NAMESPACE" 2>/dev/null | grep "^STATUS:" | awk '{print $2}')
+        HELM_STATUS=$(helm status "$RELEASE_NAME" --kube-context "$CONTEXT" -n "$NAMESPACE" 2>/dev/null | grep "^STATUS:" | awk '{print $2}')
         HELM_STATUS=${HELM_STATUS:-unknown}
         set -u  # 重新启用 nounset
 
@@ -809,6 +817,7 @@ deploy ENV:
                 # 使用 --force 参数强制升级
                 # 同时设置 --timeout 较短，如果超时会自动回滚
                 if helm upgrade "$RELEASE_NAME" ./helm/magic-book \
+                    --kube-context "$CONTEXT" \
                     --namespace "$NAMESPACE" \
                     --values "$VALUES_FILE" \
                     --set image.api.tag="$IMAGE_API_TAG" \
@@ -837,6 +846,7 @@ deploy ENV:
     # 正常部署
     echo "🔨 开始部署..."
     if helm upgrade --install "$RELEASE_NAME" ./helm/magic-book \
+        --kube-context "$CONTEXT" \
         --namespace "$NAMESPACE" \
         --create-namespace \
         --values "$VALUES_FILE" \
@@ -850,15 +860,15 @@ deploy ENV:
         echo "✅ 部署完成！"
         echo ""
         echo "📊 部署信息："
-        helm status "$RELEASE_NAME" -n "$NAMESPACE"
+        helm status "$RELEASE_NAME" --kube-context "$CONTEXT" -n "$NAMESPACE"
     else
         echo ""
         echo "❌ 部署失败" >&2
         echo ""
         echo "💡 排查建议：" >&2
-        echo "   1. 查看部署状态: helm status $RELEASE_NAME -n $NAMESPACE" >&2
-        echo "   2. 查看 Pod 状态: kubectl get pods -n $NAMESPACE" >&2
-        echo "   3. 查看最近失败: helm history $RELEASE_NAME -n $NAMESPACE" >&2
+        echo "   1. 查看部署状态: helm status $RELEASE_NAME --kube-context $CONTEXT -n $NAMESPACE" >&2
+        echo "   2. 查看 Pod 状态: kubectl --context $CONTEXT get pods -n $NAMESPACE" >&2
+        echo "   3. 查看最近失败: helm history $RELEASE_NAME --kube-context $CONTEXT -n $NAMESPACE" >&2
         echo "   4. 重新部署时可以使用强制模式: just deploy {{ENV}}" >&2
         exit 1
     fi
@@ -880,18 +890,21 @@ release ENV:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # 根据环境设置命名空间
+    # 根据环境设置 context 和命名空间
     case "{{ENV}}" in
         test)
+            CONTEXT="{{context_test}}"
             NAMESPACE="yuni-ai-test"
             VALUES_FILE="helm/magic-book/values-test.yaml"
             ;;
         uat)
-            NAMESPACE="yuni-ai-uat"
+            CONTEXT="{{context_uat}}"
+            NAMESPACE="yuni-magic-uat"
             VALUES_FILE="helm/magic-book/values-uat.yaml"
             ;;
         prod)
-            NAMESPACE="yuni-ai-prod"
+            CONTEXT="{{context_prod}}"
+            NAMESPACE="yuni-magic-prd"
             VALUES_FILE="helm/magic-book/values-prd.yaml"
             ;;
         *)
@@ -901,7 +914,7 @@ release ENV:
             ;;
     esac
 
-    echo "🚀 强制部署到 $NAMESPACE..."
+    echo "🚀 强制部署到 $NAMESPACE (集群: $CONTEXT)..."
     echo "======================================================================"
     echo "配置文件: $VALUES_FILE"
     echo ""
@@ -928,6 +941,7 @@ release ENV:
     RELEASE_NAME="magic-book"
 
     if helm upgrade "$RELEASE_NAME" ./helm/magic-book \
+        --kube-context "$CONTEXT" \
         --namespace "$NAMESPACE" \
         --values "$VALUES_FILE" \
         --set image.api.tag="$IMAGE_API_TAG" \
@@ -941,7 +955,7 @@ release ENV:
         echo "✅ 强制部署完成！"
         echo ""
         echo "📊 部署信息："
-        helm status "$RELEASE_NAME" -n "$NAMESPACE"
+        helm status "$RELEASE_NAME" --kube-context "$CONTEXT" -n "$NAMESPACE"
     else
         echo ""
         echo "❌ 强制部署失败" >&2
@@ -955,33 +969,42 @@ release ENV:
     [[ -n "${BASH_VERSION:-}" ]] && set -o posix 2>/dev/null || true
 
     case "{{ENV}}" in
-        test) NAMESPACE="yuni-ai-test" ;;
-        uat) NAMESPACE="yuni-ai-uat" ;;
-        prod) NAMESPACE="yuni-ai-prod" ;;
+        test)
+            CONTEXT="{{context_test}}"
+            NAMESPACE="yuni-ai-test"
+            ;;
+        uat)
+            CONTEXT="{{context_uat}}"
+            NAMESPACE="yuni-magic-uat"
+            ;;
+        prod)
+            CONTEXT="{{context_prod}}"
+            NAMESPACE="yuni-magic-prd"
+            ;;
         *)
             echo "❌ 未知环境: {{ENV}}"
             exit 1
             ;;
     esac
 
-    echo "🔄 回滚到上一个版本..."
+    echo "🔄 回滚到上一个版本 (集群: $CONTEXT)..."
     echo "======================================================================"
 
     RELEASE_NAME="magic-book"
 
     # 检查 release 是否存在
-    if ! helm status "$RELEASE_NAME" -n "$NAMESPACE" &>/dev/null; then
+    if ! helm status "$RELEASE_NAME" --kube-context "$CONTEXT" -n "$NAMESPACE" &>/dev/null; then
         echo "❌ 错误：未找到 release '$RELEASE_NAME'" >&2
         echo "💡 该环境可能还没有部署过应用" >&2
         exit 1
     fi
 
     # 获取当前状态
-    HELM_STATUS=$(helm status "$RELEASE_NAME" -n "$NAMESPACE" 2>/dev/null | grep "^STATUS:" | awk '{print $2}') || HELM_STATUS="unknown"
-    CURRENT_REVISION=$(helm history "$RELEASE_NAME" -n "$NAMESPACE" 2>/dev/null | grep -cE "^[[:space:]]*[0-9]") || CURRENT_REVISION="0"
+    HELM_STATUS=$(helm status "$RELEASE_NAME" --kube-context "$CONTEXT" -n "$NAMESPACE" 2>/dev/null | grep "^STATUS:" | awk '{print $2}') || HELM_STATUS="unknown"
+    CURRENT_REVISION=$(helm history "$RELEASE_NAME" --kube-context "$CONTEXT" -n "$NAMESPACE" 2>/dev/null | grep -cE "^[[:space:]]*[0-9]") || CURRENT_REVISION="0"
 
     echo "📋 当前版本："
-    helm status "$RELEASE_NAME" -n "$NAMESPACE" | head -5
+    helm status "$RELEASE_NAME" --kube-context "$CONTEXT" -n "$NAMESPACE" | head -5
     echo ""
 
     # 检查是否有可回滚的版本
@@ -1004,12 +1027,12 @@ release ENV:
     fi
 
     # 执行回滚
-    if helm rollback "$RELEASE_NAME" -n "$NAMESPACE"; then
+    if helm rollback "$RELEASE_NAME" --kube-context "$CONTEXT" -n "$NAMESPACE"; then
         echo ""
         echo "✅ 回滚完成！"
         echo ""
         echo "📊 回滚后的状态："
-        helm status "$RELEASE_NAME" -n "$NAMESPACE"
+        helm status "$RELEASE_NAME" --kube-context "$CONTEXT" -n "$NAMESPACE"
     else
         echo ""
         echo "❌ 回滚失败" >&2
@@ -1022,18 +1045,27 @@ release ENV:
     set -euo pipefail
 
     case "{{ENV}}" in
-        test) NAMESPACE="yuni-ai-test" ;;
-        uat) NAMESPACE="yuni-ai-uat" ;;
-        prod) NAMESPACE="yuni-ai-prod" ;;
+        test)
+            CONTEXT="{{context_test}}"
+            NAMESPACE="yuni-ai-test"
+            ;;
+        uat)
+            CONTEXT="{{context_uat}}"
+            NAMESPACE="yuni-magic-uat"
+            ;;
+        prod)
+            CONTEXT="{{context_prod}}"
+            NAMESPACE="yuni-magic-prd"
+            ;;
         *)
             echo "❌ 未知环境: {{ENV}}"
             exit 1
             ;;
     esac
 
-    echo "📜 Helm 部署历史"
+    echo "📜 Helm 部署历史 (集群: $CONTEXT)"
     echo "======================================================================"
-    helm history magic-book -n "$NAMESPACE"
+    helm history magic-book --kube-context "$CONTEXT" -n "$NAMESPACE"
 
 # 完全卸载 Helm Release
 @helm-uninstall ENV:
@@ -1041,9 +1073,18 @@ release ENV:
     set -eo pipefail
 
     case "{{ENV}}" in
-        test) NAMESPACE="yuni-ai-test" ;;
-        uat) NAMESPACE="yuni-ai-uat" ;;
-        prod) NAMESPACE="yuni-ai-prod" ;;
+        test)
+            CONTEXT="{{context_test}}"
+            NAMESPACE="yuni-ai-test"
+            ;;
+        uat)
+            CONTEXT="{{context_uat}}"
+            NAMESPACE="yuni-magic-uat"
+            ;;
+        prod)
+            CONTEXT="{{context_prod}}"
+            NAMESPACE="yuni-magic-prd"
+            ;;
         *)
             echo "❌ 未知环境: {{ENV}}"
             exit 1
@@ -1053,17 +1094,18 @@ release ENV:
     RELEASE_NAME="magic-book"
 
     # 检查 release 是否存在
-    if ! helm status "$RELEASE_NAME" -n "$NAMESPACE" &>/dev/null; then
+    if ! helm status "$RELEASE_NAME" --kube-context "$CONTEXT" -n "$NAMESPACE" &>/dev/null; then
         echo "ℹ️  未找到 release '$RELEASE_NAME'，无需卸载"
         exit 0
     fi
 
     # 获取当前状态
-    HELM_STATUS=$(helm status "$RELEASE_NAME" -n "$NAMESPACE" 2>/dev/null | grep "^STATUS:" | awk '{print $2}') || HELM_STATUS="unknown"
+    HELM_STATUS=$(helm status "$RELEASE_NAME" --kube-context "$CONTEXT" -n "$NAMESPACE" 2>/dev/null | grep "^STATUS:" | awk '{print $2}') || HELM_STATUS="unknown"
 
     echo "⚠️  准备卸载 Helm Release..."
     echo "======================================================================"
     echo "Release: $RELEASE_NAME"
+    echo "集群: $CONTEXT"
     echo "Namespace: $NAMESPACE"
     echo "当前状态: $HELM_STATUS"
     echo ""
@@ -1071,10 +1113,10 @@ release ENV:
     # 如果是 pending 状态，需要使用 --no-hooks
     if [[ "$HELM_STATUS" == "pending-install" ]] || [[ "$HELM_STATUS" == "pending-upgrade" ]] || [[ "$HELM_STATUS" == "pending-rollback" ]]; then
         echo "🔧 检测到 pending 状态，使用 --no-hooks 卸载..."
-        helm uninstall "$RELEASE_NAME" -n "$NAMESPACE" --no-hooks --wait
+        helm uninstall "$RELEASE_NAME" --kube-context "$CONTEXT" -n "$NAMESPACE" --no-hooks --wait
     else
         echo "🔧 正常卸载..."
-        helm uninstall "$RELEASE_NAME" -n "$NAMESPACE"
+        helm uninstall "$RELEASE_NAME" --kube-context "$CONTEXT" -n "$NAMESPACE"
     fi
 
     echo ""
@@ -1091,24 +1133,34 @@ secret-create ENV:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # 根据环境设置命名空间和配置
+    # 统一密码（UAT/PRD 共用）
+    DB_PASSWORD='YOUR_DB_PASSWORD'
+    REDIS_PASSWORD='YOUR_DB_PASSWORD'
+    OSS_ACCESS_KEY='YOUR_OSS_ACCESS_KEY'
+    OSS_SECRET_KEY='YOUR_OSS_SECRET_KEY'
+
+    # 根据环境设置 context、命名空间和配置
     case "{{ENV}}" in
         test)
+            CONTEXT="{{context_test}}"
             NAMESPACE="yuni-ai-test"
             MYSQL_DSN='devuser:kyeO0JYhhO3R4XLeQg6APRgXTi/XAimp@tcp(mysql.dev-services.svc.cluster.local:3306)/devdb?charset=utf8mb4&parseTime=True&loc=Local'
             REDIS_PASSWORD='HL+4E5JXv2zGQ1TivobhKcNvXtdSB189'
             JWT_SECRET='test-jwt-secret-change-me'
+            OSS_ACCESS_KEY='minioadmin'
+            OSS_SECRET_KEY='c4vap2id5+D3iacpxXa5/2nBDK9rmVC6'
             ;;
         uat)
-            NAMESPACE="yuni-ai-uat"
-            MYSQL_DSN='devuser:kyeO0JYhhO3R4XLeQg6APRgXTi/XAimp@tcp(mysql.dev-services.svc.cluster.local:3306)/devdb?charset=utf8mb4&parseTime=True&loc=Local'
-            REDIS_PASSWORD='HL+4E5JXv2zGQ1TivobhKcNvXtdSB189'
-            JWT_SECRET='uat-jwt-secret-change-me'
+            CONTEXT="{{context_uat}}"
+            NAMESPACE="yuni-magic-uat"
+            MYSQL_DSN="yuni:${DB_PASSWORD}@tcp(mysql.yunizeni:3306)/yuni-magic-book-uat?charset=utf8mb4&parseTime=True&loc=Local"
+            JWT_SECRET='UAT_JWT_Secret_2025!4qH9#nT2sX7pK1mV8bZ3'
             ;;
         prod)
-            NAMESPACE="yuni-ai-prod"
-            echo "❌ 生产环境请手动创建 Secret！"
-            exit 1
+            CONTEXT="{{context_prod}}"
+            NAMESPACE="yuni-magic-prd"
+            MYSQL_DSN="yuni:${DB_PASSWORD}@tcp(mysql.yunizeni:3306)/yuni-magic-book-prd?charset=utf8mb4&parseTime=True&loc=Local"
+            JWT_SECRET='PRD_JWT_Secret_2025!8xM4#kR7sY2pL9nQ6'
             ;;
         *)
             echo "❌ 未知环境: {{ENV}}"
@@ -1117,16 +1169,24 @@ secret-create ENV:
             ;;
     esac
 
-    echo "🔐 创建 Secret 到命名空间: $NAMESPACE"
-    kubectl create secret generic magic-book \
+    echo "🔐 创建 Secret 到命名空间: $NAMESPACE (集群: $CONTEXT)"
+    echo ""
+    echo "📋 Secret 配置："
+    MYSQL_HOST=$(echo "$MYSQL_DSN" | sed -n 's/.*@tcp(\([^)]*\)).*/\1/p')
+    echo "   MySQL Host: ${MYSQL_HOST:-N/A}"
+    echo "   Redis Password: ${REDIS_PASSWORD:0:4}****"
+    echo "   OSS Access Key: ${OSS_ACCESS_KEY:0:8}****"
+    echo ""
+
+    kubectl --context "$CONTEXT" create secret generic magic-book \
       --from-literal=mysql-dsn="$MYSQL_DSN" \
       --from-literal=redis-password="$REDIS_PASSWORD" \
       --from-literal=jwt-secret="$JWT_SECRET" \
-      --from-literal=minio-access-key="minioadmin" \
-      --from-literal=minio-secret-key="c4vap2id5+D3iacpxXa5/2nBDK9rmVC6" \
+      --from-literal=minio-access-key="$OSS_ACCESS_KEY" \
+      --from-literal=minio-secret-key="$OSS_SECRET_KEY" \
       --from-literal=gemini-api-key="" \
       --namespace="$NAMESPACE" \
-      --dry-run=client -o yaml | kubectl apply -f -
+      --dry-run=client -o yaml | kubectl --context "$CONTEXT" apply -f -
     echo "✅ Secret 创建成功"
 
 # 验证 Secret
@@ -1135,21 +1195,30 @@ secret-valid ENV:
     set -euo pipefail
 
     case "{{ENV}}" in
-        test) NAMESPACE="yuni-ai-test" ;;
-        uat) NAMESPACE="yuni-ai-uat" ;;
-        prod) NAMESPACE="yuni-ai-prod" ;;
+        test)
+            CONTEXT="{{context_test}}"
+            NAMESPACE="yuni-ai-test"
+            ;;
+        uat)
+            CONTEXT="{{context_uat}}"
+            NAMESPACE="yuni-magic-uat"
+            ;;
+        prod)
+            CONTEXT="{{context_prod}}"
+            NAMESPACE="yuni-magic-prd"
+            ;;
         *)
             echo "❌ 未知环境: {{ENV}}"
             exit 1
             ;;
     esac
 
-    echo "🔍 验证 Secret in $NAMESPACE..."
-    if kubectl get secret magic-book -n "$NAMESPACE" &> /dev/null; then
+    echo "🔍 验证 Secret in $NAMESPACE (集群: $CONTEXT)..."
+    if kubectl --context "$CONTEXT" get secret magic-book -n "$NAMESPACE" &> /dev/null; then
         echo "✅ Secret 存在"
         echo ""
         echo "📋 Secret 内容:"
-        kubectl get secret magic-book -n "$NAMESPACE" -o jsonpath='{.data}' | jq -r 'keys[]' | sed 's/^/   - /'
+        kubectl --context "$CONTEXT" get secret magic-book -n "$NAMESPACE" -o jsonpath='{.data}' | jq -r 'keys[]' | sed 's/^/   - /'
     else
         echo "❌ Secret 不存在"
         exit 1
@@ -1161,17 +1230,26 @@ secret-delete ENV:
     set -euo pipefail
 
     case "{{ENV}}" in
-        test) NAMESPACE="yuni-ai-test" ;;
-        uat) NAMESPACE="yuni-ai-uat" ;;
-        prod) NAMESPACE="yuni-ai-prod" ;;
+        test)
+            CONTEXT="{{context_test}}"
+            NAMESPACE="yuni-ai-test"
+            ;;
+        uat)
+            CONTEXT="{{context_uat}}"
+            NAMESPACE="yuni-magic-uat"
+            ;;
+        prod)
+            CONTEXT="{{context_prod}}"
+            NAMESPACE="yuni-magic-prd"
+            ;;
         *)
             echo "❌ 未知环境: {{ENV}}"
             exit 1
             ;;
     esac
 
-    echo "🗑️  删除 Secret in $NAMESPACE..."
-    kubectl delete secret magic-book -n "$NAMESPACE"
+    echo "🗑️  删除 Secret in $NAMESPACE (集群: $CONTEXT)..."
+    kubectl --context "$CONTEXT" delete secret magic-book -n "$NAMESPACE"
 
 # 查看 Secret 详情
 secret-show ENV:
@@ -1179,18 +1257,27 @@ secret-show ENV:
     set -euo pipefail
 
     case "{{ENV}}" in
-        test) NAMESPACE="yuni-ai-test" ;;
-        uat) NAMESPACE="yuni-ai-uat" ;;
-        prod) NAMESPACE="yuni-ai-prod" ;;
+        test)
+            CONTEXT="{{context_test}}"
+            NAMESPACE="yuni-ai-test"
+            ;;
+        uat)
+            CONTEXT="{{context_uat}}"
+            NAMESPACE="yuni-magic-uat"
+            ;;
+        prod)
+            CONTEXT="{{context_prod}}"
+            NAMESPACE="yuni-magic-prd"
+            ;;
         *)
             echo "❌ 未知环境: {{ENV}}"
             exit 1
             ;;
     esac
 
-    echo "📋 Secret 详情 ($NAMESPACE):"
+    echo "📋 Secret 详情 ($NAMESPACE, 集群: $CONTEXT):"
     echo "======================================================================"
-    kubectl get secret magic-book -n "$NAMESPACE" -o yaml
+    kubectl --context "$CONTEXT" get secret magic-book -n "$NAMESPACE" -o yaml
 
 # ============================================================================
 # 开发命令

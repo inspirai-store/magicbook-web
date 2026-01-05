@@ -67,7 +67,7 @@
   "libVersion": "3.13.1",
   "projectname": "%E6%82%A0%E6%97%8E%E7%9A%84%E5%A5%87%E5%B9%BB%E7%BB%98%E6%9C%AC",
   "setting": {
-    "urlCheck": true,
+    "urlCheck": false,
     "coverView": true,
     "lazyloadPlaceholderEnable": false,
     "skylineRenderEnable": false,

@@ -448,7 +448,7 @@ export function AISettingsPage({ adminApi }: AISettingsPageProps) {
                       >
                         <div
                           className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow-sm transition-transform ${
-                            provider.is_enabled ? 'translate-x-4.5' : 'translate-x-0.5'
+                            provider.is_enabled ? 'translate-x-[18px]' : 'translate-x-0.5'
                           }`}
                         />
                       </button>

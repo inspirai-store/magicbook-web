@@ -1,0 +1,8 @@
+{
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "glass-card": "/components/glass-card/index",
+    "book-card": "/components/book-card/index",
+    "loading-spinner": "/components/loading-spinner/index"
+  }
+}

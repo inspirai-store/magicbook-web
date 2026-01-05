@@ -30,7 +30,12 @@ ingress:
     api: book-api.inner.inspirai.store
     h5: book.inner.inspirai.store
     admin: book-admin.inner.inspirai.store
-  tls: []
+  tls:
+    - hosts:
+        - book-api.inner.inspirai.store
+        - book.inner.inspirai.store
+        - book-admin.inner.inspirai.store
+      secretName: magic-book-test-tls
 
 # Dev 环境中间件配置（使用集群内部服务）
 configMap:

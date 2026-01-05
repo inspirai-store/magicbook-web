@@ -47,6 +47,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 
 interface BatchTasksPageProps {
   adminApi: ApiClient;
+  onViewBook?: (bookId: number) => void;
 }
 
 // 状态配置
@@ -97,7 +98,7 @@ function percent(t: BatchTask) {
   return Math.min(100, Math.max(0, (t.current_index / t.total_items) * 100));
 }
 
-export function BatchTasksPage({ adminApi }: BatchTasksPageProps) {
+export function BatchTasksPage({ adminApi, onViewBook }: BatchTasksPageProps) {
   const [tab, setTab] = useState<'list' | 'create'>('list');
   const [loading, setLoading] = useState(false);
   const [tasks, setTasks] = useState<BatchTask[]>([]);
@@ -862,9 +863,15 @@ export function BatchTasksPage({ adminApi }: BatchTasksPageProps) {
                                                 </span>
                                               )}
                                               {it.book_id && (
-                                                <span className="px-1.5 py-0.5 rounded-lg bg-slate-50 border border-slate-200 text-[10px] font-bold text-slate-500">
+                                                <button
+                                                  onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    onViewBook?.(it.book_id!);
+                                                  }}
+                                                  className="px-1.5 py-0.5 rounded-lg bg-primary/10 border border-primary/20 text-[10px] font-bold text-primary hover:bg-primary/20 transition-colors"
+                                                >
                                                   书籍#{it.book_id}
-                                                </span>
+                                                </button>
                                               )}
 
                                               {/* 失败项操作按钮 */}

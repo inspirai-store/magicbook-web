@@ -1,0 +1,70 @@
+<!--
+  绘本馆页面 - 展示已发布的绘本列表
+-->
+<view class="gallery-container">
+  <!-- 顶部标题区 -->
+  <view class="gallery-header">
+    <glass-card gradient="{{true}}" customClass="header-card">
+      <view class="header-content">
+        <text class="header-icon">📚</text>
+        <text class="header-title">精选绘本</text>
+      </view>
+    </glass-card>
+  </view>
+
+  <!-- 绘本列表 -->
+  <scroll-view
+    scroll-y
+    class="gallery-scroll"
+    bindscrolltolower="onLoadMore"
+    lower-threshold="100"
+    refresher-enabled="{{true}}"
+    bindrefresherrefresh="onPullDownRefresh"
+    refresher-triggered="{{refreshing}}"
+  >
+    <!-- 加载中（首次加载） -->
+    <view wx:if="{{loading && books.length === 0}}" class="loading-area">
+      <loading-spinner size="large" text="正在加载绘本..." />
+    </view>
+
+    <!-- 绘本网格 -->
+    <view wx:else class="book-grid">
+      <book-card
+        wx:for="{{books}}"
+        wx:key="id"
+        book="{{item}}"
+        bind:tap="onBookTap"
+      />
+    </view>
+
+    <!-- 加载更多按钮 -->
+    <view
+      wx:if="{{hasMore && !loading && books.length > 0}}"
+      class="load-more-btn"
+      bindtap="onLoadMore"
+    >
+      <text class="load-more-text">更多绘本</text>
+      <text class="load-more-icon">→</text>
+    </view>
+
+    <!-- 加载中（加载更多） -->
+    <view wx:if="{{loading && books.length > 0}}" class="loading-more">
+      <loading-spinner size="small" />
+    </view>
+
+    <!-- 到底提示 -->
+    <view wx:if="{{!hasMore && books.length > 0}}" class="end-text">
+      <text>✨ 已经到底啦 ✨</text>
+    </view>
+
+    <!-- 空状态 -->
+    <view wx:if="{{!loading && books.length === 0}}" class="empty-state">
+      <text class="empty-icon">📖</text>
+      <text class="empty-text">暂无绘本</text>
+      <text class="empty-hint">稍后再来看看吧</text>
+    </view>
+
+    <!-- 底部安全距离 -->
+    <view class="safe-bottom"></view>
+  </scroll-view>
+</view>

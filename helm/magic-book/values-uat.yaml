@@ -1,5 +1,5 @@
 # UAT 环境配置
-# 命名空间: yuni-ai-uat
+# 命名空间: yuni-magic-uat
 # 集群: aliyun
 
 global:
@@ -7,11 +7,16 @@ global:
   imagePullSecrets:
     - name: docker-registry-secret
 
-# 镜像配置 - 标签通过 --set 动态设置
-# 部署时会自动设置为: {GIT_VERSION}-uat-{SERVICE_TAG}
-# 示例: v1.2.3-uat-abc123
+# 镜像配置 - 使用 VPC 内网地址
 image:
+  api:
+    repository: yunizeni-registry-vpc.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api
+  h5:
+    repository: yunizeni-registry-vpc.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-h5
+  admin:
+    repository: yunizeni-registry-vpc.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-admin
   check:
+    repository: yunizeni-registry-vpc.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-check
     tag: v2
 
 # UAT 环境副本数
@@ -23,29 +28,46 @@ replicas:
 # UAT 环境 Ingress 配置
 ingress:
   enabled: true
-  className: traefik
+  className: alb
   annotations:
-    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "true"
   hosts:
-    api: book-api.uat.inspirai.store
-    h5: book.uat.inspirai.store
-    admin: admin.book.uat.inspirai.store
-  tls: []
+    api: book-api.uat.yunizeni.com
+    h5: book.uat.yunizeni.com
+    admin: book-admin.uat.yunizeni.com
+  tls:
+    - hosts:
+        - book-api.uat.yunizeni.com
+        - book.uat.yunizeni.com
+        - book-admin.uat.yunizeni.com
+      secretName: yunizeni-uat-tls
 
-# UAT 环境中间件配置（使用公共中间件）
+# UAT 环境中间件配置（使用集群内 Service）
 configMap:
+  # Redis 配置
   redis:
-    addr: 192.168.50.154:30379
-    db: "2"  # db=2 用于 UAT 环境隔离
+    addr: redis.yunizeni:6379
+    db: "1"  # db=1 用于 UAT 环境隔离
+  # 存储配置（S3 兼容协议，使用阿里云 OSS）
   minio:
-    endpoint: 192.168.50.154:30900  # 内网 API 端点（OSS S3 兼容模式）
-    publicEndpoint: ""  # OSS 暂无独立公开地址，使用内网地址
-    bucket: book
-    useSSL: "false"
+    endpoint: https://s3.oss-cn-shenzhen-internal.aliyuncs.com
+    publicEndpoint: https://yunizeni-uat.oss-cn-shenzhen.aliyuncs.com
+    bucket: yunizeni-uat
+    useSSL: "true"
 
-# UAT 环境 Secret（建议使用预创建的 Secret）
+# UAT 环境 Secret（使用预创建的 Secret）
 secret:
   create: false
+  # Secret 名称: magic-book
+  # 需包含的 Key:
+  #   - mysql-dsn: yuni:YOUR_DB_PASSWORD@tcp(mysql.yunizeni:3306)/yuni-magic-book-uat?charset=utf8mb4&parseTime=True&loc=Local
+  #   - redis-password: YOUR_DB_PASSWORD
+  #   - jwt-secret: UAT_JWT_Secret_2025!xxx
+  #   - minio-access-key: xxx
+  #   - minio-secret-key: xxx
+  #   - gemini-api-key: xxx
 
 # HPA 在 UAT 环境禁用
 hpa:

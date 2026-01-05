@@ -1,0 +1,35 @@
+/**
+ * GlassCard 毛玻璃卡片组件样式
+ */
+
+.glass-card {
+  border-radius: 48rpx;
+  padding: 32rpx;
+  box-shadow: 0 16rpx 64rpx rgba(31, 38, 135, 0.15);
+}
+
+/* 渐变背景（默认） */
+.glass-card.gradient {
+  background: linear-gradient(135deg, rgba(255,255,255,0.8) 0%, rgba(255,255,255,0.6) 100%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 2rpx solid rgba(255, 255, 255, 0.3);
+}
+
+/* 透明背景 */
+.glass-card.transparent {
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 2rpx solid rgba(255, 255, 255, 0.3);
+}
+
+/* 可点击效果 */
+.glass-card.clickable {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.glass-card.clickable:active {
+  transform: scale(0.98);
+  box-shadow: 0 24rpx 72rpx rgba(31, 38, 135, 0.2);
+}

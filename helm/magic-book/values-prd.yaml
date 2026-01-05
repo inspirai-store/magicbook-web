@@ -1,5 +1,5 @@
 # Production 环境配置
-# 命名空间: yuni-ai
+# 命名空间: yuni-magic-prd
 # 集群: aliyun
 
 global:
@@ -7,11 +7,16 @@ global:
   imagePullSecrets:
     - name: docker-registry-secret
 
-# 镜像配置 - 标签通过 --set 动态设置
-# 部署时会自动设置为: {GIT_VERSION}-prod-{SERVICE_TAG}
-# 示例: v1.2.3-prod-abc123
+# 镜像配置 - 使用 VPC 内网地址
 image:
+  api:
+    repository: yunizeni-registry-vpc.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api
+  h5:
+    repository: yunizeni-registry-vpc.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-h5
+  admin:
+    repository: yunizeni-registry-vpc.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-admin
   check:
+    repository: yunizeni-registry-vpc.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-check
     tag: v2
 
 # Production 环境副本数（更多副本保证高可用）
@@ -23,34 +28,46 @@ replicas:
 # Production 环境 Ingress 配置
 ingress:
   enabled: true
-  className: traefik
+  className: alb
   annotations:
-    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "true"
   hosts:
-    api: book-api.inspirai.store
-    h5: book.inspirai.store
-    admin: admin.book.inspirai.store
+    api: book-api.yunizeni.com
+    h5: book.yunizeni.com
+    admin: book-admin.yunizeni.com
   tls:
     - hosts:
-        - book-api.inspirai.store
-        - book.inspirai.store
-        - admin.book.inspirai.store
-      secretName: magic-book-prd-tls
+        - book-api.yunizeni.com
+        - book.yunizeni.com
+        - book-admin.yunizeni.com
+      secretName: yunizeni-prd-tls
 
-# Production 环境中间件配置
+# Production 环境中间件配置（使用集群内 Service）
 configMap:
+  # Redis 配置
   redis:
-    addr: redis-production.svc.cluster.local:6379
-    db: "0"
+    addr: redis.yunizeni:6379
+    db: "0"  # db=0 用于生产环境
+  # 存储配置（S3 兼容协议，使用阿里云 OSS）
   minio:
-    endpoint: minio-production.svc.cluster.local:9000
-    publicEndpoint: ""  # 生产环境按需配置
-    bucket: magicbook-prod
+    endpoint: https://s3.oss-cn-shenzhen-internal.aliyuncs.com
+    publicEndpoint: https://yunizeni-prd.oss-cn-shenzhen.aliyuncs.com
+    bucket: yunizeni-prd
     useSSL: "true"
 
 # Production 环境 Secret（必须使用预创建的 Secret）
 secret:
   create: false
+  # Secret 名称: magic-book
+  # 需包含的 Key:
+  #   - mysql-dsn: yuni:xxx@tcp(mysql.yunizeni:3306)/yuni-magic-book-prd?charset=utf8mb4&parseTime=True&loc=Local
+  #   - redis-password: xxx
+  #   - jwt-secret: PRD_JWT_Secret_xxx
+  #   - minio-access-key: xxx
+  #   - minio-secret-key: xxx
+  #   - gemini-api-key: xxx
 
 # HPA 在 Production 环境启用
 hpa:

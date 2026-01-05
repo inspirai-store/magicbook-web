@@ -1,0 +1,8 @@
+<!--
+  LoadingSpinner 加载动画组件
+  使用: <loading-spinner size="large" text="加载中..." />
+-->
+<view class="loading-container {{customClass}}">
+  <view class="spinner {{size}}"></view>
+  <text wx:if="{{text}}" class="loading-text">{{text}}</text>
+</view>

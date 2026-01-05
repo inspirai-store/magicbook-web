@@ -226,3 +226,116 @@ make admin-dev    # 管理端 http://localhost:3001
 # 管理端：http://localhost:3001（账号 admin/admin）
 ```
 
+## 多环境部署配置
+
+项目采用 Helm + Kubernetes 部署，支持 Test / UAT / Prod 三个环境。
+
+### 环境配置总表
+
+| 配置项 | Test | UAT | Prod |
+|--------|------|-----|------|
+| **K8s 集群** | inner | aliyun | aliyun |
+| **命名空间** | `yuni-ai-test` | `yuni-magic-uat` | `yuni-magic-prd` |
+| **Ingress Class** | `traefik` | `alb` | `alb` |
+| **TLS Secret** | `magic-book-test-tls` | `yunizeni-uat-tls` | `yunizeni-prd-tls` |
+| **HPA 自动扩缩** | 禁用 | 禁用 | 启用（3-10 副本） |
+
+### 镜像仓库配置
+
+| 访问场景 | 镜像仓库地址 |
+|----------|-------------|
+| **外部推送（CI/CD）** | `yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/` |
+| **集群内拉取（UAT/Prod）** | `yunizeni-registry-vpc.cn-shenzhen.cr.aliyuncs.com/yunizeni/` |
+| **集群内拉取（Test）** | `yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/` |
+
+> ⚠️ **重要**：UAT 和 Prod 环境部署在阿里云 K8s 集群，需使用 VPC 内网地址拉取镜像以节省流量和提高速度。
+
+服务镜像命名：
+- API: `yuni-magicbook-api`
+- H5: `yuni-magicbook-h5`
+- Admin: `yuni-magicbook-admin`
+
+### 域名配置
+
+| 服务 | Test | UAT | Prod |
+|------|------|-----|------|
+| **API** | `book-api.inner.inspirai.store` | `book-api.uat.yunizeni.com` | `book-api.yunizeni.com` |
+| **H5** | `book.inner.inspirai.store` | `book.uat.yunizeni.com` | `book.yunizeni.com` |
+| **Admin** | `book-admin.inner.inspirai.store` | `book-admin.uat.yunizeni.com` | `book-admin.yunizeni.com` |
+
+### 中间件配置
+
+#### MySQL（UAT/Prod 使用集群内 Service）
+
+| 环境 | 主机 | 数据库名 | 用户 |
+|------|------|----------|------|
+| Test | 本地 MySQL | `magicbook` | `root` |
+| UAT | `mysql.yunizeni:3306` | `yuni-magic-book-uat` | `yuni` |
+| Prod | `mysql.yunizeni:3306` | `yuni-magic-book-prd` | `yuni` |
+
+#### Redis（UAT/Prod 使用集群内 Service）
+
+| 环境 | 地址 | DB |
+|------|------|-----|
+| Test | `redis.dev-services.svc.cluster.local:6379` | 1 |
+| UAT | `redis.yunizeni:6379` | 1 |
+| Prod | `redis.yunizeni:6379` | 0 |
+
+#### OSS / 对象存储
+
+| 环境 | 类型 | Endpoint | Bucket |
+|------|------|----------|--------|
+| Test | MinIO | `minio-api.dev-services.svc.cluster.local:9000` | `magicbook` |
+| UAT | 阿里云 OSS | `s3.oss-cn-shenzhen-internal.aliyuncs.com` | `yunizeni-uat` |
+| Prod | 阿里云 OSS | `s3.oss-cn-shenzhen-internal.aliyuncs.com` | `yunizeni-prd` |
+
+### 副本数与资源配额
+
+| 服务 | Test/UAT 副本 | Prod 副本 | Prod 内存上限 |
+|------|--------------|----------|--------------|
+| API | 2 | 3 | 1Gi |
+| H5 | 2 | 3 | 512Mi |
+| Admin | 1 | 2 | 512Mi |
+
+### Secret 配置
+
+UAT/Prod 环境需预创建 `magic-book`，包含以下 Key：
+
+| Key | 说明 |
+|-----|------|
+| `mysql-dsn` | MySQL 连接字符串 |
+| `redis-password` | Redis 密码 |
+| `jwt-secret` | JWT 签名密钥 |
+| `minio-access-key` | OSS/S3 Access Key ID |
+| `minio-secret-key` | OSS/S3 Access Key Secret |
+| `gemini-api-key` | Gemini API 密钥 |
+
+> 注：虽然使用阿里云 OSS，但环境变量和 Secret key 保持 `minio-*` 命名以兼容现有代码。
+
+### 部署命令
+
+```bash
+# 部署到各环境
+just deploy test
+just deploy uat
+just deploy prod
+
+# 强制部署（跳过检查）
+just deploy-force prod
+
+# 一键发布（构建 + 推送 + 部署）
+just release prod
+```
+
+### Helm 配置文件位置
+
+```
+helm/magic-book/
+├── Chart.yaml
+├── values.yaml           # 默认配置
+├── values-test.yaml      # Test 环境覆盖
+├── values-uat.yaml       # UAT 环境覆盖
+├── values-prd.yaml       # Prod 环境覆盖
+└── templates/            # K8s 资源模板
+```
+

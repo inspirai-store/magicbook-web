@@ -1,25 +1,45 @@
-// app.js
-import config from './config';
-import Mock from './mock/index';
-import createBus from './utils/eventBus';
-import { connectSocket, fetchUnreadNum } from './mock/chat';
-
-if (config.isMock) {
-  Mock();
-}
+/**
+ * Magic Book 小程序 - 应用入口
+ */
 
 App({
+  /**
+   * 应用启动
+   */
   onLaunch() {
+    // 检查更新
+    this.checkUpdate();
+
+    // 获取系统信息
+    this.getSystemInfo();
+  },
+
+  /**
+   * 全局数据
+   */
+  globalData: {
+    userInfo: null,
+    systemInfo: null,
+    statusBarHeight: 0,
+    navBarHeight: 44,
+  },
+
+  /**
+   * 检查小程序更新
+   */
+  checkUpdate() {
+    if (!wx.getUpdateManager) return;
+
     const updateManager = wx.getUpdateManager();
 
     updateManager.onCheckForUpdate((res) => {
-      // console.log(res.hasUpdate)
+      // console.log('检查更新:', res.hasUpdate);
     });
 
     updateManager.onUpdateReady(() => {
       wx.showModal({
         title: '更新提示',
-        content: '新版本已经准备好，是否重启应用？',
+        content: '新版本已准备好，是否重启应用？',
         success(res) {
           if (res.confirm) {
             updateManager.applyUpdate();
@@ -28,39 +48,29 @@ App({
       });
     });
 
-    this.getUnreadNum();
-    this.connect();
-  },
-  globalData: {
-    userInfo: null,
-    unreadNum: 0, // 未读消息数量
-    socket: null, // SocketTask 对象
-  },
-
-  /** 全局事件总线 */
-  eventBus: createBus(),
-
-  /** 初始化WebSocket */
-  connect() {
-    const socket = connectSocket();
-    socket.onMessage((data) => {
-      data = JSON.parse(data);
-      if (data.type === 'message' && !data.data.message.read) this.setUnreadNum(this.globalData.unreadNum + 1);
-    });
-    this.globalData.socket = socket;
-  },
-
-  /** 获取未读消息数量 */
-  getUnreadNum() {
-    fetchUnreadNum().then(({ data }) => {
-      this.globalData.unreadNum = data;
-      this.eventBus.emit('unread-num-change', data);
+    updateManager.onUpdateFailed(() => {
+      console.warn('新版本下载失败');
     });
   },
 
-  /** 设置未读消息数量 */
-  setUnreadNum(unreadNum) {
-    this.globalData.unreadNum = unreadNum;
-    this.eventBus.emit('unread-num-change', unreadNum);
+  /**
+   * 获取系统信息
+   */
+  getSystemInfo() {
+    try {
+      const systemInfo = wx.getSystemInfoSync();
+      const menuButtonInfo = wx.getMenuButtonBoundingClientRect();
+
+      this.globalData.systemInfo = systemInfo;
+      this.globalData.statusBarHeight = systemInfo.statusBarHeight || 0;
+
+      // 计算导航栏高度
+      if (menuButtonInfo) {
+        const navBarHeight = (menuButtonInfo.top - systemInfo.statusBarHeight) * 2 + menuButtonInfo.height;
+        this.globalData.navBarHeight = navBarHeight;
+      }
+    } catch (e) {
+      console.warn('获取系统信息失败:', e);
+    }
   },
 });

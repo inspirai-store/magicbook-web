@@ -168,7 +168,20 @@ export default function App() {
         />
       )}
       {currentPage === 'batch-tasks' && (
-        <BatchTasksPage adminApi={adminApi} />
+        <BatchTasksPage
+          adminApi={adminApi}
+          onViewBook={async (bookId) => {
+            let book = books.find(b => b.id === bookId);
+            if (!book) {
+              const updatedBooks = await loadBooks();
+              book = updatedBooks.find(b => b.id === bookId);
+            }
+            if (book) {
+              setEditingBook(book);
+              setCurrentPage('edit');
+            }
+          }}
+        />
       )}
       {currentPage === 'ai-settings' && (
         <AISettingsPage adminApi={adminApi} />
