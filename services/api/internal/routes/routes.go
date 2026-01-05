@@ -82,6 +82,9 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config) {
 			adminBatchTasks.POST("/:id/resume", handlers.ResumeBatchTask)
 			adminBatchTasks.POST("/:id/cancel", handlers.CancelBatchTask)
 			adminBatchTasks.DELETE("/:id", handlers.DeleteBatchTask)
+			// 子项操作
+			adminBatchTasks.POST("/:id/items/:item_id/retry", handlers.RetryBatchTaskItem)
+			adminBatchTasks.POST("/:id/items/:item_id/skip", handlers.SkipBatchTaskItem)
 		}
 
 		// 角色形象库路由（需要管理员 JWT）

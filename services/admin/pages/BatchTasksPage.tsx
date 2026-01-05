@@ -19,6 +19,8 @@ import {
   resumeBatchTask,
   cancelBatchTask,
   deleteBatchTask,
+  retryBatchTaskItem,
+  skipBatchTaskItem,
 } from '../src/core.ts';
 import {
   RefreshCw,
@@ -35,6 +37,11 @@ import {
   Play,
   Trash2,
   AlertCircle,
+  RotateCcw,
+  SkipForward,
+  Copy,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 
@@ -98,6 +105,8 @@ export function BatchTasksPage({ adminApi }: BatchTasksPageProps) {
   const [detail, setDetail] = useState<BatchTaskDetailResponse | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [typeFilter, setTypeFilter] = useState<string>('');
+  const [expandedItemId, setExpandedItemId] = useState<number | null>(null);
+  const [operatingItemId, setOperatingItemId] = useState<number | null>(null);
   const [availableTags, setAvailableTags] = useState<Tag[]>([]);
   const [availableCharacters, setAvailableCharacters] = useState<CharacterProfile[]>([]);
   const [selectedCharIds, setSelectedCharIds] = useState<number[]>([]);
@@ -226,6 +235,51 @@ export function BatchTasksPage({ adminApi }: BatchTasksPageProps) {
       console.error('删除任务失败:', e);
       alert('删除失败');
     }
+  };
+
+  // 重试单个子项
+  const handleRetryItem = async (batchTaskId: number, itemId: number) => {
+    setOperatingItemId(itemId);
+    try {
+      await retryBatchTaskItem(adminApi, batchTaskId, itemId);
+      await loadDetail(batchTaskId);
+      await loadTasks();
+    } catch (e) {
+      console.error('重试子项失败:', e);
+      alert('重试失败');
+    } finally {
+      setOperatingItemId(null);
+    }
+  };
+
+  // 跳过失败子项
+  const handleSkipItem = async (batchTaskId: number, itemId: number) => {
+    if (!confirm('确定要跳过这个失败的子项吗？跳过后不会再重试。')) return;
+    setOperatingItemId(itemId);
+    try {
+      await skipBatchTaskItem(adminApi, batchTaskId, itemId);
+      await loadDetail(batchTaskId);
+      await loadTasks();
+    } catch (e) {
+      console.error('跳过子项失败:', e);
+      alert('跳过失败');
+    } finally {
+      setOperatingItemId(null);
+    }
+  };
+
+  // 复制错误信息到剪贴板
+  const handleCopyError = async (errorMessage: string) => {
+    try {
+      await navigator.clipboard.writeText(errorMessage);
+    } catch (e) {
+      console.error('复制失败:', e);
+    }
+  };
+
+  // 切换错误详情展开
+  const toggleItemExpand = (itemId: number) => {
+    setExpandedItemId((prev) => (prev === itemId ? null : itemId));
   };
 
   // 初始加载
@@ -551,73 +605,74 @@ export function BatchTasksPage({ adminApi }: BatchTasksPageProps) {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 md:gap-4">
-          {/* 左侧列表 */}
-          <div className="lg:col-span-2 space-y-2 md:space-y-3">
-            {/* 过滤栏 */}
-            <div className="flex items-center gap-2 bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
-              <Layers className="w-4 h-4 text-slate-400" />
-              <select
-                value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value)}
-                className="px-2 py-1.5 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary/30"
-              >
-                {typeOptions.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-2 py-1.5 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary/30"
-              >
-                {filterOptions.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-              <div className="flex-1" />
-              <button onClick={() => setSelectedId(null)} className="btn-ghost px-3 py-1.5 text-xs">
-                清空选择
-              </button>
-            </div>
+        <div className="max-w-4xl mx-auto space-y-2 md:space-y-3">
+          {/* 过滤栏 */}
+          <div className="flex items-center gap-2 bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+            <Layers className="w-4 h-4 text-slate-400" />
+            <select
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              className="px-2 py-1.5 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary/30"
+            >
+              {typeOptions.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-2 py-1.5 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary/30"
+            >
+              {filterOptions.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            <div className="flex-1" />
+            <button onClick={() => setSelectedId(null)} className="btn-ghost px-3 py-1.5 text-xs">
+              收起所有
+            </button>
+          </div>
 
-            {/* 列表 */}
-            {loading && tasks.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 md:py-16 space-y-3 bg-white rounded-xl border border-slate-200">
-                <div className="w-10 h-10 md:w-12 md:h-12 bg-primary/5 rounded-xl flex items-center justify-center animate-pulse border border-primary/10">
-                  <Layers className="text-primary w-5 h-5 md:w-6 md:h-6" />
-                </div>
-                <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">加载中</p>
+          {/* 列表 */}
+          {loading && tasks.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 md:py-16 space-y-3 bg-white rounded-xl border border-slate-200">
+              <div className="w-10 h-10 md:w-12 md:h-12 bg-primary/5 rounded-xl flex items-center justify-center animate-pulse border border-primary/10">
+                <Layers className="text-primary w-5 h-5 md:w-6 md:h-6" />
               </div>
-            ) : tasks.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 md:py-16 bg-white rounded-xl border border-slate-200 border-dashed">
-                <div className="w-12 h-12 bg-slate-50 rounded-lg flex items-center justify-center mb-3 border border-slate-100">
-                  <Layers className="text-slate-300 w-6 h-6" />
-                </div>
-                <h3 className="text-base font-bold text-slate-900 mb-1">暂无批任务</h3>
-                <p className="text-slate-500 text-xs">点击“创建”开始批量生成</p>
+              <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">加载中</p>
+            </div>
+          ) : tasks.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 md:py-16 bg-white rounded-xl border border-slate-200 border-dashed">
+              <div className="w-12 h-12 bg-slate-50 rounded-lg flex items-center justify-center mb-3 border border-slate-100">
+                <Layers className="text-slate-300 w-6 h-6" />
               </div>
-            ) : (
-              <div className="space-y-2 md:space-y-3">
-                <AnimatePresence mode="popLayout">
-                  {tasks.map((t, idx) => {
-                    const status = statusConfigs[t.status] || statusConfigs.pending;
-                    const Icon = status.icon;
-                    const isActive = selectedId === t.id;
-                    const typeLabel = t.type === 'characters' ? '角色批任务' : '绘本批任务';
-                    return (
+              <h3 className="text-base font-bold text-slate-900 mb-1">暂无批任务</h3>
+              <p className="text-slate-500 text-xs">点击“创建”开始批量生成</p>
+            </div>
+          ) : (
+            <div className="space-y-3 md:space-y-4">
+              <AnimatePresence mode="popLayout">
+                {tasks.map((t, idx) => {
+                  const status = statusConfigs[t.status] || statusConfigs.pending;
+                  const Icon = status.icon;
+                  const isActive = selectedId === t.id;
+                  const typeLabel = t.type === 'characters' ? '角色批任务' : '绘本批任务';
+                  return (
+                    <div key={t.id} className="space-y-2">
                       <motion.button
-                        key={t.id}
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: idx * 0.02 }}
-                        onClick={() => setSelectedId(t.id)}
-                        className={`magic-card w-full text-left p-3 md:p-4 transition-all ${
-                          isActive ? 'ring-1 ring-primary/20 border-primary/20' : ''
+                        onClick={() => {
+                          const nextId = selectedId === t.id ? null : t.id;
+                          setSelectedId(nextId);
+                        }}
+                        className={`magic-card w-full text-left p-3 md:p-4 transition-all hover:ring-1 hover:ring-primary/10 ${
+                          isActive ? 'ring-2 ring-primary border-primary/20 shadow-lg scale-[1.01]' : ''
                         }`}
                       >
                         <div className="flex items-start gap-3">
@@ -654,204 +709,260 @@ export function BatchTasksPage({ adminApi }: BatchTasksPageProps) {
                               />
                             </div>
 
-                            {t.error_message && (
-                              <p className="text-[11px] text-rose-600 font-medium truncate">{t.error_message}</p>
-                            )}
-
-                            <div className="flex items-center gap-2 text-[10px] text-slate-400 mt-1">
-                              <Clock className="w-3 h-3" />
-                              <span>创建: {new Date(t.created_at).toLocaleString()}</span>
+                            <div className="flex items-center justify-between mt-1">
+                              <div className="flex items-center gap-2 text-[10px] text-slate-400">
+                                <Clock className="w-3 h-3" />
+                                <span>创建: {new Date(t.created_at).toLocaleString()}</span>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                {isActive ? (
+                                  <span className="text-[10px] font-bold text-primary flex items-center gap-0.5">
+                                    收起详情 <ChevronRight className="w-3 h-3 rotate-90" />
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] font-bold text-slate-400 flex items-center gap-0.5">
+                                    查看详情 <ChevronRight className="w-3 h-3" />
+                                  </span>
+                                )}
+                              </div>
                             </div>
-                          </div>
-
-                          <div className="flex flex-col gap-1 items-end self-center">
-                            {(t.status === 'failed' || t.status === 'cancelled') && (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleResume(t.id);
-                                }}
-                                className="p-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
-                                title="继续执行"
-                              >
-                                <Play className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                            {t.status === 'running' && (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleCancel(t.id);
-                                }}
-                                className="p-1.5 rounded-lg bg-amber-100 text-amber-600 hover:bg-amber-200 transition-colors"
-                                title="暂停/取消"
-                              >
-                                <Pause className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                            {(t.status === 'completed' || t.status === 'failed' || t.status === 'cancelled') && (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleDelete(t.id);
-                                }}
-                                className="p-1.5 rounded-lg bg-rose-100 text-rose-600 hover:bg-rose-200 transition-colors"
-                                title="删除"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                            <ChevronRight className="w-4 h-4 text-slate-300" />
                           </div>
                         </div>
                       </motion.button>
-                    );
-                  })}
-                </AnimatePresence>
-              </div>
-            )}
-          </div>
 
-          {/* 右侧详情 */}
-          <div className="space-y-2 md:space-y-3">
-            <div className="magic-card p-3 md:p-4">
-              <h3 className="text-sm font-black text-slate-900 mb-2">详情</h3>
-              {!selectedTask ? (
-                <p className="text-xs text-slate-500">点击左侧列表选择一个批任务</p>
-              ) : (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-600">ID</span>
-                    <span className="text-xs font-black text-slate-900">#{selectedTask.id}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-600">类型</span>
-                    <span className="text-xs font-black text-slate-900">
-                      {selectedTask.type === 'characters' ? '角色批任务' : '绘本批任务'}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-600">进度</span>
-                    <span className="text-xs font-black text-slate-900">{progressText(selectedTask)}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-600">成功/失败</span>
-                    <span className="text-xs font-black text-slate-900">
-                      {selectedTask.success_count}/{selectedTask.failed_count}
-                    </span>
-                  </div>
-                  {selectedTask.error_message && (
-                    <div className="p-2 rounded-lg bg-rose-50 border border-rose-100 mt-2">
-                      <div className="flex items-center gap-1.5 text-rose-600 mb-1">
-                        <AlertCircle className="w-3.5 h-3.5" />
-                        <span className="text-[11px] font-bold">错误信息</span>
-                      </div>
-                      <p className="text-[11px] text-rose-500 font-medium leading-relaxed">
-                        {selectedTask.error_message}
-                      </p>
+                      <AnimatePresence>
+                        {isActive && (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            className="overflow-hidden"
+                          >
+                            <div className="magic-card bg-slate-50/50 border-dashed p-3 md:p-4 space-y-4">
+                              {/* 操作按钮 */}
+                              <div className="flex flex-wrap gap-2">
+                                {(t.status === 'failed' || t.status === 'cancelled') && (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleResume(t.id);
+                                    }}
+                                    className="flex-1 btn-primary py-1.5 text-xs flex items-center justify-center gap-1.5"
+                                  >
+                                    <Play className="w-3.5 h-3.5" />
+                                    继续执行
+                                  </button>
+                                )}
+                                {t.status === 'running' && (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleCancel(t.id);
+                                    }}
+                                    className="flex-1 px-3 py-1.5 rounded-lg bg-amber-100 text-amber-600 hover:bg-amber-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                                  >
+                                    <Pause className="w-3.5 h-3.5" />
+                                    暂停执行
+                                  </button>
+                                )}
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    loadDetail(t.id);
+                                  }}
+                                  className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                                >
+                                  <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                                  刷新
+                                </button>
+                                {(t.status === 'completed' || t.status === 'failed' || t.status === 'cancelled') && (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleDelete(t.id);
+                                    }}
+                                    className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors border border-rose-100"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    删除记录
+                                  </button>
+                                )}
+                              </div>
+
+                              {/* 错误信息 */}
+                              {t.error_message && (
+                                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-100">
+                                  <div className="flex items-center gap-1.5 text-rose-600 mb-1">
+                                    <AlertCircle className="w-3.5 h-3.5" />
+                                    <span className="text-[11px] font-bold">错误信息</span>
+                                  </div>
+                                  <p className="text-[11px] text-rose-500 font-medium leading-relaxed">
+                                    {t.error_message}
+                                  </p>
+                                </div>
+                              )}
+
+                              {/* 子项列表 */}
+                              <div className="space-y-2">
+                                <h4 className="text-[11px] font-black text-slate-400 uppercase tracking-wider px-1">任务子项</h4>
+                                {selectedItems.length === 0 ? (
+                                  <div className="text-center py-6 bg-white/50 rounded-xl border border-slate-200 border-dashed">
+                                    <p className="text-xs text-slate-500">子项尚未就绪（AI 正在生成列表或等待执行）</p>
+                                  </div>
+                                ) : (
+                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                    {selectedItems.map((it) => {
+                                      const isExpanded = expandedItemId === it.id;
+                                      const isOperating = operatingItemId === it.id;
+                                      const isFailed = it.status === 'failed';
+                                      const isSkipped = it.status === 'skipped';
+
+                                      return (
+                                        <div
+                                          key={it.id}
+                                          className={`rounded-xl border bg-white shadow-sm overflow-hidden ${
+                                            isFailed ? 'border-rose-200' :
+                                            isSkipped ? 'border-amber-200' : 'border-slate-200'
+                                          }`}
+                                        >
+                                          {/* 主行 */}
+                                          <div className="flex items-center justify-between px-3 py-2">
+                                            <div className="min-w-0 flex-1">
+                                              <div className="flex items-center gap-2">
+                                                <p className="text-[11px] font-black text-slate-900">
+                                                  #{it.item_index + 1}
+                                                </p>
+                                                <span className={`px-1.5 py-0.5 rounded-[4px] text-[9px] font-bold border ${
+                                                  it.status === 'completed' ? 'bg-emerald-50 border-emerald-100 text-emerald-600' :
+                                                  it.status === 'failed' ? 'bg-rose-50 border-rose-100 text-rose-600' :
+                                                  it.status === 'running' ? 'bg-blue-50 border-blue-100 text-blue-600' :
+                                                  it.status === 'skipped' ? 'bg-amber-50 border-amber-100 text-amber-600' :
+                                                  'bg-slate-50 border-slate-100 text-slate-500'
+                                                }`}>
+                                                  {it.status === 'completed' ? '已完成' :
+                                                   it.status === 'failed' ? '失败' :
+                                                   it.status === 'running' ? '进行中' :
+                                                   it.status === 'skipped' ? '已跳过' : '等待中'}
+                                                </span>
+                                              </div>
+                                              {/* 错误预览（单行截断） */}
+                                              {it.error_message && !isExpanded && (
+                                                <p className="text-[10px] text-rose-500 font-medium mt-1 leading-tight truncate">
+                                                  {it.error_message}
+                                                </p>
+                                              )}
+                                            </div>
+
+                                            {/* 右侧操作按钮组 */}
+                                            <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                                              {/* 关联实体链接 */}
+                                              {it.character_profile_id && (
+                                                <span className="px-1.5 py-0.5 rounded-lg bg-slate-50 border border-slate-200 text-[10px] font-bold text-slate-500">
+                                                  角色#{it.character_profile_id}
+                                                </span>
+                                              )}
+                                              {it.book_id && (
+                                                <span className="px-1.5 py-0.5 rounded-lg bg-slate-50 border border-slate-200 text-[10px] font-bold text-slate-500">
+                                                  书籍#{it.book_id}
+                                                </span>
+                                              )}
+
+                                              {/* 失败项操作按钮 */}
+                                              {isFailed && (
+                                                <>
+                                                  <button
+                                                    onClick={(e) => {
+                                                      e.stopPropagation();
+                                                      handleRetryItem(selectedId!, it.id);
+                                                    }}
+                                                    disabled={isOperating}
+                                                    className="p-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors disabled:opacity-50"
+                                                    title="重试"
+                                                  >
+                                                    <RotateCcw className={`w-3.5 h-3.5 ${isOperating ? 'animate-spin' : ''}`} />
+                                                  </button>
+                                                  <button
+                                                    onClick={(e) => {
+                                                      e.stopPropagation();
+                                                      handleSkipItem(selectedId!, it.id);
+                                                    }}
+                                                    disabled={isOperating}
+                                                    className="p-1.5 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-100 transition-colors disabled:opacity-50"
+                                                    title="跳过"
+                                                  >
+                                                    <SkipForward className="w-3.5 h-3.5" />
+                                                  </button>
+                                                </>
+                                              )}
+
+                                              {/* 有错误信息时显示复制/展开按钮 */}
+                                              {it.error_message && (
+                                                <>
+                                                  <button
+                                                    onClick={(e) => {
+                                                      e.stopPropagation();
+                                                      handleCopyError(it.error_message!);
+                                                    }}
+                                                    className="p-1.5 rounded-lg bg-slate-50 text-slate-500 hover:bg-slate-100 transition-colors"
+                                                    title="复制错误信息"
+                                                  >
+                                                    <Copy className="w-3.5 h-3.5" />
+                                                  </button>
+                                                  <button
+                                                    onClick={(e) => {
+                                                      e.stopPropagation();
+                                                      toggleItemExpand(it.id);
+                                                    }}
+                                                    className="p-1.5 rounded-lg bg-slate-50 text-slate-500 hover:bg-slate-100 transition-colors"
+                                                    title={isExpanded ? '收起详情' : '查看详情'}
+                                                  >
+                                                    {isExpanded ? (
+                                                      <ChevronUp className="w-3.5 h-3.5" />
+                                                    ) : (
+                                                      <ChevronDown className="w-3.5 h-3.5" />
+                                                    )}
+                                                  </button>
+                                                </>
+                                              )}
+                                            </div>
+                                          </div>
+
+                                          {/* 展开的错误详情 */}
+                                          <AnimatePresence>
+                                            {isExpanded && it.error_message && (
+                                              <motion.div
+                                                initial={{ height: 0, opacity: 0 }}
+                                                animate={{ height: 'auto', opacity: 1 }}
+                                                exit={{ height: 0, opacity: 0 }}
+                                                className="overflow-hidden"
+                                              >
+                                                <div className="px-3 py-2 bg-rose-50/50 border-t border-rose-100">
+                                                  <div className="flex items-start gap-2">
+                                                    <AlertCircle className="w-3.5 h-3.5 text-rose-500 mt-0.5 shrink-0" />
+                                                    <p className="text-[11px] text-rose-600 font-medium leading-relaxed whitespace-pre-wrap break-all">
+                                                      {it.error_message}
+                                                    </p>
+                                                  </div>
+                                                </div>
+                                              </motion.div>
+                                            )}
+                                          </AnimatePresence>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
-                  )}
-                </div>
-              )}
-              {selectedId && (
-                <div className="flex flex-col gap-2 mt-3">
-                  <div className="flex gap-2">
-                    {(selectedTask?.status === 'failed' || selectedTask?.status === 'cancelled') && (
-                      <button
-                        onClick={() => handleResume(selectedId)}
-                        className="flex-1 btn-primary py-1.5 text-xs flex items-center justify-center gap-1.5"
-                      >
-                        <Play className="w-3.5 h-3.5" />
-                        继续执行
-                      </button>
-                    )}
-                    {(selectedTask?.status === 'running' || selectedTask?.status === 'pending') && (
-                      <button
-                        onClick={() => handleCancel(selectedId)}
-                        className="flex-1 px-3 py-1.5 rounded-lg bg-amber-100 text-amber-600 hover:bg-amber-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
-                      >
-                        <Pause className="w-3.5 h-3.5" />
-                        取消执行
-                      </button>
-                    )}
-                    <button
-                      onClick={() => loadDetail(selectedId)}
-                      className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
-                    >
-                      <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-                    </button>
-                  </div>
-                  {(selectedTask?.status === 'completed' || selectedTask?.status === 'failed' || selectedTask?.status === 'cancelled') && (
-                    <button
-                      onClick={() => handleDelete(selectedId)}
-                      className="w-full px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors border border-rose-100"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      删除任务记录
-                    </button>
-                  )}
-                </div>
-              )}
+                  );
+                })}
+              </AnimatePresence>
             </div>
-
-            {selectedId && (
-              <div className="magic-card p-3 md:p-4">
-                <h3 className="text-sm font-black text-slate-900 mb-2">子项</h3>
-                {selectedItems.length === 0 ? (
-                  <p className="text-xs text-slate-500">子项尚未展开（AI 正在生成列表或等待执行）</p>
-                ) : (
-                  <div className="space-y-1">
-                    {selectedItems.slice(0, 20).map((it) => (
-                      <div
-                        key={it.id}
-                        className="flex items-center justify-between px-2 py-1.5 rounded-lg border border-slate-200 bg-white"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <p className="text-[11px] font-black text-slate-900 truncate">
-                              #{it.item_index + 1}
-                            </p>
-                            <span className={`px-1 py-0.5 rounded-[4px] text-[9px] font-bold border ${
-                              it.status === 'completed' ? 'bg-emerald-50 border-emerald-100 text-emerald-600' :
-                              it.status === 'failed' ? 'bg-rose-50 border-rose-100 text-rose-600' :
-                              it.status === 'running' ? 'bg-blue-50 border-blue-100 text-blue-600' :
-                              'bg-slate-50 border-slate-100 text-slate-500'
-                            }`}>
-                              {it.status === 'completed' ? '已完成' : 
-                               it.status === 'failed' ? '失败' : 
-                               it.status === 'running' ? '进行中' : '等待中'}
-                            </span>
-                          </div>
-                          {it.error_message && (
-                            <p className="text-[10px] text-rose-500 font-medium mt-0.5 leading-tight">
-                              {it.error_message}
-                            </p>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2 text-[10px] text-slate-500">
-                          {it.character_profile_id && (
-                            <span className="px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200">
-                              角色#{it.character_profile_id}
-                            </span>
-                          )}
-                          {it.book_id && (
-                            <span className="px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200">
-                              书籍#{it.book_id}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                    {selectedItems.length > 20 && (
-                      <p className="text-[10px] text-slate-400 mt-2">
-                        仅展示前 20 项（共 {selectedItems.length} 项）
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+          )}
         </div>
       )}
     </div>

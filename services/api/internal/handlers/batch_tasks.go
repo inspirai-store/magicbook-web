@@ -348,4 +348,141 @@ func DeleteBatchTask(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "已删除"})
 }
 
+// RetryBatchTaskItem 重试单个失败子项
+// POST /api/admin/batch-tasks/:id/items/:item_id/retry
+func RetryBatchTaskItem(c *gin.Context) {
+	taskID := c.Param("id")
+	itemID := c.Param("item_id")
 
+	// 获取当前用户 ID
+	userID, exists := c.Get("user_id")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "未授权"})
+		return
+	}
+	creatorID := uint(userID.(float64))
+
+	// 查询批任务
+	var task db.BatchTask
+	if err := db.DB.Where("id = ? AND creator_id = ?", taskID, creatorID).First(&task).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "批任务不存在"})
+		return
+	}
+
+	// 查询子项
+	var item db.BatchTaskItem
+	if err := db.DB.Where("id = ? AND batch_task_id = ?", itemID, task.ID).First(&item).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "子项不存在"})
+		return
+	}
+
+	// 只有失败的子项可以重试
+	if item.Status != db.BatchTaskItemStatusFailed {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "只有失败的子项可以重试"})
+		return
+	}
+
+	// 重置子项状态为 pending
+	item.Status = db.BatchTaskItemStatusPending
+	item.ErrorMessage = ""
+	if err := db.DB.Save(&item).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "更新子项状态失败"})
+		return
+	}
+
+	// 更新批任务的失败计数
+	task.FailedCount--
+	if task.FailedCount < 0 {
+		task.FailedCount = 0
+	}
+
+	// 如果批任务已完成或失败，需要重新入队执行
+	needRequeue := task.Status == db.BatchTaskStatusCompleted || task.Status == db.BatchTaskStatusFailed
+	if needRequeue {
+		task.Status = db.BatchTaskStatusPending
+		task.ErrorMessage = ""
+	}
+
+	if err := db.DB.Save(&task).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "更新批任务状态失败"})
+		return
+	}
+
+	// 重新入队
+	if needRequeue {
+		ctx := context.Background()
+		if err := db.RDB.RPush(ctx, "task:queue:batch", task.ID).Err(); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "重新入队失败"})
+			return
+		}
+	}
+
+	c.JSON(http.StatusOK, batchTaskItemToResponse(&item))
+}
+
+// SkipBatchTaskItem 跳过失败子项
+// POST /api/admin/batch-tasks/:id/items/:item_id/skip
+func SkipBatchTaskItem(c *gin.Context) {
+	taskID := c.Param("id")
+	itemID := c.Param("item_id")
+
+	// 获取当前用户 ID
+	userID, exists := c.Get("user_id")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "未授权"})
+		return
+	}
+	creatorID := uint(userID.(float64))
+
+	// 查询批任务
+	var task db.BatchTask
+	if err := db.DB.Where("id = ? AND creator_id = ?", taskID, creatorID).First(&task).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "批任务不存在"})
+		return
+	}
+
+	// 查询子项
+	var item db.BatchTaskItem
+	if err := db.DB.Where("id = ? AND batch_task_id = ?", itemID, task.ID).First(&item).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "子项不存在"})
+		return
+	}
+
+	// 只有失败的子项可以跳过
+	if item.Status != db.BatchTaskItemStatusFailed {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "只有失败的子项可以跳过"})
+		return
+	}
+
+	// 更新子项状态为 skipped（保留错误信息）
+	item.Status = db.BatchTaskItemStatusSkipped
+	if err := db.DB.Save(&item).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "更新子项状态失败"})
+		return
+	}
+
+	// 更新批任务的失败计数
+	task.FailedCount--
+	if task.FailedCount < 0 {
+		task.FailedCount = 0
+	}
+
+	// 检查是否所有子项都已处理完成（completed 或 skipped）
+	var pendingOrRunningCount int64
+	db.DB.Model(&db.BatchTaskItem{}).
+		Where("batch_task_id = ? AND status IN ?", task.ID, []string{db.BatchTaskItemStatusPending, db.BatchTaskItemStatusRunning, db.BatchTaskItemStatusFailed}).
+		Count(&pendingOrRunningCount)
+
+	// 如果没有待处理的子项了，更新批任务状态为已完成
+	if pendingOrRunningCount == 0 && task.Status == db.BatchTaskStatusFailed {
+		task.Status = db.BatchTaskStatusCompleted
+		task.ErrorMessage = ""
+	}
+
+	if err := db.DB.Save(&task).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "更新批任务状态失败"})
+		return
+	}
+
+	c.JSON(http.StatusOK, batchTaskItemToResponse(&item))
+}

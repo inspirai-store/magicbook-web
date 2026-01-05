@@ -259,6 +259,12 @@ func (w *BatchWorker) runCharacterBatch(ctx context.Context, task *db.BatchTask)
 			w.database.Save(task)
 			continue
 		}
+		// 用户主动跳过的子项
+		if item.Status == db.BatchTaskItemStatusSkipped {
+			task.CurrentIndex = item.ItemIndex + 1
+			w.database.Save(task)
+			continue
+		}
 
 		item.Status = db.BatchTaskItemStatusRunning
 		item.ErrorMessage = ""
@@ -509,6 +515,12 @@ func (w *BatchWorker) runBookBatch(ctx context.Context, task *db.BatchTask) erro
 			continue
 		}
 		if item.Status == db.BatchTaskItemStatusFailed {
+			task.CurrentIndex = item.ItemIndex + 1
+			w.database.Save(task)
+			continue
+		}
+		// 用户主动跳过的子项
+		if item.Status == db.BatchTaskItemStatusSkipped {
 			task.CurrentIndex = item.ItemIndex + 1
 			w.database.Save(task)
 			continue

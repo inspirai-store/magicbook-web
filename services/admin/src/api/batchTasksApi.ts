@@ -75,4 +75,24 @@ export async function deleteBatchTask(
   return client.delete<{ message: string }>(`/api/admin/batch-tasks/${batchTaskId}`);
 }
 
+/**
+ * 重试单个失败子项
+ */
+export async function retryBatchTaskItem(
+  client: ApiClient,
+  batchTaskId: number,
+  itemId: number
+): Promise<unknown> {
+  return client.post(`/api/admin/batch-tasks/${batchTaskId}/items/${itemId}/retry`);
+}
 
+/**
+ * 跳过失败子项
+ */
+export async function skipBatchTaskItem(
+  client: ApiClient,
+  batchTaskId: number,
+  itemId: number
+): Promise<unknown> {
+  return client.post(`/api/admin/batch-tasks/${batchTaskId}/items/${itemId}/skip`);
+}
