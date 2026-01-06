@@ -13,10 +13,16 @@ import {
   Tag,
   Download,
   Upload,
-  CheckSquare,
-  Square
+  Check,
+  Wand2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { clsx, type ClassValue } from 'clsx';
+import { twMerge } from 'tailwind-merge';
+
+function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
 
 interface BooksPageProps {
   books: Book[];
@@ -25,6 +31,9 @@ interface BooksPageProps {
   onRefresh: () => void;
   onPublish: (bookId: number) => void;
   onDelete: (bookId: number) => void;
+  onBatchDelete?: (bookIds: number[]) => void;
+  onBatchPublish?: (bookIds: number[]) => void;
+  onBatchCheckFix?: (bookIds: number[]) => void;
   onEdit: (book: Book) => void;
 }
 
@@ -52,9 +61,12 @@ const statusConfigs: Record<string, { label: string; class: string; icon: any }>
   },
 };
 
-export function BooksPage({ books, loading, adminApi, onRefresh, onPublish, onDelete, onEdit }: BooksPageProps) {
+export function BooksPage({ books, loading, adminApi, onRefresh, onPublish, onDelete, onBatchDelete, onBatchPublish, onBatchCheckFix, onEdit }: BooksPageProps) {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [exporting, setExporting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [fixing, setFixing] = useState(false);
   const [importing, setImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -69,6 +81,54 @@ export function BooksPage({ books, loading, adminApi, onRefresh, onPublish, onDe
       setSelectedIds([]);
     } else {
       setSelectedIds(books.map(b => b.id));
+    }
+  };
+
+  const handleBatchDelete = async () => {
+    if (selectedIds.length === 0 || !onBatchDelete) return;
+    if (!confirm(`确定要删除选中的 ${selectedIds.length} 本绘本吗？此操作不可撤销。`)) return;
+    
+    setDeleting(true);
+    try {
+      await onBatchDelete(selectedIds);
+      setSelectedIds([]);
+    } catch (error) {
+      console.error('批量删除失败:', error);
+      alert('批量删除失败');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleBatchPublish = async () => {
+    if (selectedIds.length === 0 || !onBatchPublish) return;
+    if (!confirm(`确定要发布选中的 ${selectedIds.length} 本绘本吗？`)) return;
+    
+    setPublishing(true);
+    try {
+      await onBatchPublish(selectedIds);
+      setSelectedIds([]);
+    } catch (error) {
+      console.error('批量发布失败:', error);
+      alert('批量发布失败');
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const handleBatchCheckFix = async () => {
+    if (selectedIds.length === 0 || !onBatchCheckFix) return;
+    if (!confirm(`确定要对选中的 ${selectedIds.length} 本绘本执行一键修复吗？这会检查并尝试补全缺失的资源。`)) return;
+    
+    setFixing(true);
+    try {
+      await onBatchCheckFix(selectedIds);
+      setSelectedIds([]);
+    } catch (error) {
+      console.error('批量修复失败:', error);
+      alert('批量修复失败');
+    } finally {
+      setFixing(false);
     }
   };
 
@@ -138,13 +198,11 @@ export function BooksPage({ books, loading, adminApi, onRefresh, onPublish, onDe
           {books.length > 0 && (
             <button
               onClick={toggleSelectAll}
-              className="flex items-center gap-1 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50 rounded transition-colors border border-slate-100"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold text-slate-600 hover:bg-slate-100 hover:text-primary rounded-lg transition-all border border-slate-200 shadow-sm bg-white active:scale-95"
             >
-              {selectedIds.length === books.length ? (
-                <CheckSquare className="w-3 h-3 text-primary" />
-              ) : (
-                <Square className="w-3 h-3" />
-              )}
+              <div className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center transition-all ${selectedIds.length === books.length ? 'bg-primary border-primary' : 'border-slate-300'}`}>
+                {selectedIds.length === books.length && <Check className="w-2.5 h-2.5 text-white stroke-[3]" />}
+              </div>
               {selectedIds.length === books.length ? '取消全选' : '全选'}
             </button>
           )}
@@ -152,15 +210,50 @@ export function BooksPage({ books, loading, adminApi, onRefresh, onPublish, onDe
 
         <div className="flex items-center gap-1.5 ml-auto">
           {selectedIds.length > 0 && (
-            <button
-              onClick={handleExport}
-              disabled={exporting}
-              className="btn-ghost flex items-center gap-1 px-2 py-1 text-[10px] text-primary bg-primary/5 border-primary/10"
-            >
-              <Download className={`w-3 h-3 ${exporting ? 'animate-pulse' : ''}`} />
-              导出 ({selectedIds.length})
-            </button>
+            <div className="flex items-center gap-1.5 p-1 bg-slate-50 rounded-lg border border-slate-200 shadow-sm animate-in fade-in slide-in-from-right-2 duration-300">
+              <span className="text-[9px] font-black text-slate-400 px-1 uppercase tracking-wider">批量操作</span>
+              
+              <button
+                onClick={handleBatchPublish}
+                disabled={publishing}
+                className="btn-ghost flex items-center gap-1 px-2 py-1 text-[10px] text-emerald-600 bg-white border-emerald-100 hover:bg-emerald-50 hover:border-emerald-200 shadow-sm"
+              >
+                <Send className={`w-3 h-3 ${publishing ? 'animate-pulse' : ''}`} />
+                发布 ({selectedIds.length})
+              </button>
+
+              <button
+                onClick={handleBatchCheckFix}
+                disabled={fixing}
+                className="btn-ghost flex items-center gap-1 px-2 py-1 text-[10px] text-amber-600 bg-white border-amber-100 hover:bg-amber-50 hover:border-amber-200 shadow-sm"
+              >
+                <Wand2 className={`w-3 h-3 ${fixing ? 'animate-pulse' : ''}`} />
+                修复 ({selectedIds.length})
+              </button>
+
+              <button
+                onClick={handleExport}
+                disabled={exporting}
+                className="btn-ghost flex items-center gap-1 px-2 py-1 text-[10px] text-primary bg-white border-primary/10 hover:bg-primary/5 shadow-sm"
+              >
+                <Download className={`w-3 h-3 ${exporting ? 'animate-pulse' : ''}`} />
+                导出 ({selectedIds.length})
+              </button>
+
+              <div className="w-px h-4 bg-slate-200 mx-0.5" />
+
+              <button
+                onClick={handleBatchDelete}
+                disabled={deleting}
+                className="btn-ghost flex items-center gap-1 px-2 py-1 text-[10px] text-rose-600 bg-white border-rose-100 hover:bg-rose-50 hover:border-rose-200 shadow-sm"
+              >
+                <Trash2 className={`w-3 h-3 ${deleting ? 'animate-pulse' : ''}`} />
+                删除 ({selectedIds.length})
+              </button>
+            </div>
           )}
+
+          <div className="w-px h-4 bg-slate-200 mx-1" />
 
           <button
             onClick={handleImportClick}
@@ -230,19 +323,27 @@ export function BooksPage({ books, loading, adminApi, onRefresh, onPublish, onDe
                   transition={{ delay: index * 0.02 }}
                   className={`group magic-card p-2 flex flex-col h-full relative transition-all ${isSelected ? 'ring-2 ring-primary ring-inset bg-primary/5 border-primary/20' : ''}`}
                 >
-                  {/* 多选框 */}
-                  <div 
-                    onClick={() => toggleSelect(book.id)}
-                    className="absolute top-1 left-1 z-10 p-1 cursor-pointer"
-                  >
-                    {isSelected ? (
-                      <CheckSquare className="w-4 h-4 text-primary bg-white rounded shadow-sm" />
-                    ) : (
-                      <Square className="w-4 h-4 text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity" />
-                    )}
-                  </div>
+                  <div className="flex items-center gap-2.5 mb-2 relative">
+                    {/* 多选框 */}
+                    <div 
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleSelect(book.id);
+                      }}
+                      className={cn(
+                        "absolute top-0.5 right-0.5 z-10 w-5 h-5 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer shadow-sm border",
+                        isSelected 
+                          ? "bg-primary border-primary scale-100" 
+                          : "bg-white border-slate-200 opacity-0 group-hover:opacity-100 scale-75 group-hover:scale-100"
+                      )}
+                    >
+                      {isSelected ? (
+                        <Check className="w-3 h-3 text-white stroke-[3]" />
+                      ) : (
+                        <div className="w-2 h-2 rounded-full bg-slate-300" />
+                      )}
+                    </div>
 
-                  <div className="flex items-center gap-2.5 mb-2 pl-4">
                     {/* 封面图 */}
                     <div className="relative w-10 h-10 flex-shrink-0 overflow-hidden rounded-md bg-slate-100 border border-slate-200">
                       {book.cover_url || book.coverImageUrl ? (

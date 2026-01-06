@@ -97,6 +97,43 @@ export default function App() {
     }
   };
 
+  // 批量删除绘本
+  const handleBatchDelete = async (bookIds: number[]) => {
+    try {
+      await Promise.all(bookIds.map(id => adminApi.delete(`/api/admin/books/${id}`)));
+      await loadBooks();
+    } catch (error) {
+      console.error('批量删除失败:', error);
+      alert('部分绘本删除失败，请重试');
+      await loadBooks();
+    }
+  };
+
+  // 批量发布绘本
+  const handleBatchPublish = async (bookIds: number[]) => {
+    try {
+      await Promise.all(bookIds.map(id => adminApi.post(`/api/admin/books/${id}/publish`, {})));
+      await loadBooks();
+    } catch (error) {
+      console.error('批量发布失败:', error);
+      alert('部分绘本发布失败，请重试');
+      await loadBooks();
+    }
+  };
+
+  // 批量修复绘本
+  const handleBatchCheckFix = async (bookIds: number[]) => {
+    try {
+      await Promise.all(bookIds.map(id => adminApi.post(`/api/admin/books/${id}/check-fix`, {})));
+      alert('批量修复任务已提交');
+      await loadBooks();
+    } catch (error) {
+      console.error('批量修复失败:', error);
+      alert('部分绘本修复失败');
+      await loadBooks();
+    }
+  };
+
   // 创建绘本成功（直接生成模式）
   const handleCreateSuccess = () => {
     setCurrentPage('books');
@@ -126,6 +163,9 @@ export default function App() {
           onRefresh={loadBooks}
           onPublish={handlePublish}
           onDelete={handleDelete}
+          onBatchDelete={handleBatchDelete}
+          onBatchPublish={handleBatchPublish}
+          onBatchCheckFix={handleBatchCheckFix}
           onEdit={(book) => { setEditingBook(book); setCurrentPage('edit'); }}
         />
       )}
