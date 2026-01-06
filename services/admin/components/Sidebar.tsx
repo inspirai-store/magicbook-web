@@ -1,14 +1,10 @@
-import React from 'react';
 import { 
-  LayoutDashboard, 
   BookOpen, 
   PlusCircle, 
   LogOut, 
   Settings,
-  Sparkles,
   ChevronLeft,
   ChevronRight,
-  Menu,
   X,
   ListChecks,
   Users,
@@ -71,8 +67,8 @@ export function Sidebar({
           isCollapsed && !isMobile ? "flex-col gap-1" : "flex-row"
         )}>
           <div className="flex items-center gap-2 overflow-hidden">
-            <div className="w-7 h-7 bg-primary rounded-lg flex-shrink-0 flex items-center justify-center border border-primary/10">
-              <Sparkles className="text-white w-4 h-4" />
+            <div className="w-7 h-7 bg-white rounded-lg flex-shrink-0 flex items-center justify-center border border-slate-200 overflow-hidden shadow-sm">
+              <img src="/logo-192x192.png" alt="Magic Book" className="w-5 h-5 object-contain" />
             </div>
             {(!isCollapsed || isMobile) && (
               <h1 className="text-sm font-black text-slate-900 truncate tracking-tight">
@@ -113,7 +109,8 @@ export function Sidebar({
                   if (isMobile) onCloseMobile?.();
                 }}
                 className={cn(
-                  "w-full flex items-center gap-2 px-2 py-1.5 rounded-lg transition-all duration-200 group relative text-xs",
+                  "w-full flex items-center rounded-lg transition-all duration-200 group relative text-xs",
+                  isCollapsed && !isMobile ? "justify-center px-0 py-2" : "gap-2 px-2 py-1.5 justify-start",
                   isActive 
                     ? "bg-primary/5 text-primary border border-primary/20" 
                     : "text-slate-500 hover:bg-slate-100 hover:text-slate-900 border border-transparent"
@@ -121,15 +118,16 @@ export function Sidebar({
                 title={isCollapsed && !isMobile ? item.label : undefined}
               >
                 <Icon className={cn(
-                  "w-4 h-4 flex-shrink-0",
-                  isActive ? "text-primary" : "text-slate-400 group-hover:text-slate-900"
+                  "w-4 h-4 flex-shrink-0 transition-transform duration-200",
+                  isActive ? "text-primary" : "text-slate-400 group-hover:text-slate-900",
+                  isCollapsed && !isMobile ? "group-hover:scale-110" : ""
                 )} />
                 {(!isCollapsed || isMobile) && (
                   <span className="font-bold truncate">{item.label}</span>
                 )}
                 {/* 折叠时的激活指示器 */}
                 {isActive && isCollapsed && !isMobile && (
-                  <div className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-4 bg-primary rounded-r-full" />
+                  <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-primary rounded-r-full" />
                 )}
               </button>
             );
@@ -139,27 +137,29 @@ export function Sidebar({
         {/* 底部用户信息 */}
         <div className="p-1.5 mt-auto border-t border-slate-100">
           <div className={cn(
-            "bg-slate-50/50 rounded-lg p-1.5 flex items-center gap-2 flex-col md:flex-row border border-slate-100",
-            isCollapsed && !isMobile ? "flex-col" : "flex-row"
+            "rounded-lg p-1.5 flex items-center gap-2 transition-all duration-300",
+            isCollapsed && !isMobile 
+              ? "flex-col justify-center gap-3 bg-transparent border-transparent" 
+              : "flex-row bg-slate-50/50 border border-slate-100"
           )}>
-            <div className="w-6 h-6 rounded-lg bg-primary flex-shrink-0 flex items-center justify-center text-white text-[9px] font-bold border border-primary/10">
+            <div className="w-7 h-7 rounded-lg bg-primary flex-shrink-0 flex items-center justify-center text-white text-[10px] font-bold border border-primary/10 shadow-sm">
               A
             </div>
             {(!isCollapsed || isMobile) && (
               <div className="flex-1 min-w-0">
-                <p className="text-[10px] font-bold text-slate-900 truncate leading-none mb-0.5">管理员</p>
-                <p className="text-[8px] text-slate-400 truncate leading-none">admin@magic.book</p>
+                <p className="text-[11px] font-bold text-slate-900 truncate leading-tight">管理员</p>
+                <p className="text-[9px] text-slate-400 truncate leading-tight">admin@magic.book</p>
               </div>
             )}
             <button
               onClick={onLogout}
               className={cn(
-                "p-1 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50 transition-all",
-                isCollapsed && !isMobile ? "w-full flex justify-center" : ""
+                "p-1.5 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50 transition-all",
+                isCollapsed && !isMobile ? "w-7 h-7 flex items-center justify-center" : ""
               )}
               title="退出登录"
             >
-              <LogOut className="w-3 h-3" />
+              <LogOut className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
