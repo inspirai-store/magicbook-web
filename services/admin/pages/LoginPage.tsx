@@ -124,7 +124,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
 
           <div className="mt-6 pt-6 border-t border-white/5 text-center">
             <p className="text-slate-500 text-[10px] font-bold uppercase tracking-widest">
-              默认凭据: <span className="text-slate-400 font-mono bg-slate-800/50 px-1.5 py-0.5 rounded border border-slate-700">admin / admin</span>
+              请联系管理员获取凭据
             </p>
           </div>
         </div>

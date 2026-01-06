@@ -4,8 +4,7 @@
 
 global:
   env: prd
-  imagePullSecrets:
-    - name: docker-registry-secret
+  # VPC 内网镜像仓库无需认证，不配置 imagePullSecrets
 
 # 镜像配置 - 使用 VPC 内网地址
 image:
@@ -52,7 +51,7 @@ configMap:
     db: "0"  # db=0 用于生产环境
   # 存储配置（S3 兼容协议，使用阿里云 OSS）
   minio:
-    endpoint: https://s3.oss-cn-shenzhen-internal.aliyuncs.com
+    endpoint: s3.oss-cn-shenzhen-internal.aliyuncs.com
     publicEndpoint: https://yunizeni-prd.oss-cn-shenzhen.aliyuncs.com
     bucket: yunizeni-prd
     useSSL: "true"
@@ -68,6 +67,11 @@ secret:
   #   - minio-access-key: xxx
   #   - minio-secret-key: xxx
   #   - gemini-api-key: xxx
+
+# 测试 Job 镜像配置（使用 VPC 内网地址）
+test:
+  image:
+    repository: yunizeni-registry-vpc.cn-shenzhen.cr.aliyuncs.com/common/curl
 
 # HPA 在 Production 环境启用
 hpa:

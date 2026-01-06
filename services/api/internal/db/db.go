@@ -90,9 +90,9 @@ func SeedAIProviders() error {
 
 // SeedAdmin 初始化默认管理员账户
 func SeedAdmin() error {
-	// 默认管理员账户：admin/admin
+	// 默认管理员账户：admin/MagicBook@2025!Uat
 	defaultUsername := "admin"
-	defaultPassword := "admin"
+	defaultPassword := "MagicBook@2025!Uat"
 
 	// 检查是否已存在
 	var count int64
@@ -120,7 +120,7 @@ func SeedAdmin() error {
 		return err
 	}
 
-	log.Printf("✅ 默认管理员创建成功：%s/%s", defaultUsername, defaultPassword)
+	log.Printf("✅ 默认管理员创建成功：%s/[强密码]", defaultUsername)
 	return nil
 }
 
