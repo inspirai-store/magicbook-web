@@ -1,7 +1,0 @@
-<!--
-  Magic Book 自定义 TabBar
--->
-<t-tab-bar value="{{ value }}" theme="tag" split="{{ false }}" bind:change="handleChange">
-  <t-tab-bar-item icon="browse" value="gallery">绘本馆</t-tab-bar-item>
-  <t-tab-bar-item icon="user" value="my">我的</t-tab-bar-item>
-</t-tab-bar>
