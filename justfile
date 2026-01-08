@@ -84,6 +84,16 @@ tags_dir := ".tags"
     echo "  just up-local                 - 启动本地 Docker Compose 环境"
     echo "  just down-local               - 停止本地 Docker Compose 环境"
     echo ""
+    echo "📱 App 小程序命令："
+    echo "  just app-dev-weixin           - 启动微信小程序开发服务器"
+    echo "  just app-dev-toutiao          - 启动抖音小程序开发服务器"
+    echo "  just app-dev-h5               - 启动 App H5 开发服务器"
+    echo "  just app-build-weixin         - 构建微信小程序"
+    echo "  just app-build-toutiao        - 构建抖音小程序"
+    echo "  just app-build-h5             - 构建 App H5"
+    echo "  just app-test                 - 运行 App 测试"
+    echo "  just app-test-coverage        - 运行 App 测试覆盖率"
+    echo ""
     echo "🔍 运维命令："
     echo "  just status ENV               - 查看部署状态"
     echo "  just logs-api ENV             - 查看 API 日志"
@@ -1897,3 +1907,294 @@ clean:
 # 显示 Helm 升级差异
 @helm-diff ENV:
     echo "Helm diff 功能将在后续任务中实现"
+
+# ============================================================================
+# App 小程序开发命令
+# ============================================================================
+
+# 启动 App 小程序开发服务器（微信小程序）
+app-dev-weixin:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    # 检查 yarn 工具
+    if ! command -v yarn &> /dev/null; then
+        echo "❌ 错误：未找到工具 'yarn'" >&2
+        echo "💡 安装建议：" >&2
+        echo "   • npm: npm install -g yarn" >&2
+        echo "   • macOS: brew install yarn" >&2
+        exit 1
+    fi
+
+    # 检查 app 目录是否存在
+    if [[ ! -d "app" ]]; then
+        echo "❌ 错误：未找到 app 目录" >&2
+        exit 1
+    fi
+
+    echo "🚀 启动 uni-app 微信小程序开发服务器..."
+    echo "======================================================================"
+    echo ""
+    echo "💡 提示："
+    echo "   • 请使用微信开发者工具打开 app/dist/dev/mp-weixin 目录"
+    echo "   • 使用 Ctrl+C 停止开发服务器"
+    echo "   • 修改代码后会自动重新编译"
+    echo ""
+    echo "======================================================================"
+    echo ""
+
+    # 进入 app 目录并启动开发服务器
+    cd app
+    
+    # 安装依赖（如果需要）
+    if [[ ! -d "node_modules" ]]; then
+        echo "📦 安装依赖..."
+        yarn install
+    fi
+    
+    # 启动微信小程序开发服务器
+    exec yarn dev:mp-weixin
+
+# 启动 App 小程序开发服务器（抖音小程序）
+app-dev-toutiao:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    if ! command -v yarn &> /dev/null; then
+        echo "❌ 错误：未找到工具 'yarn'" >&2
+        exit 1
+    fi
+
+    if [[ ! -d "app" ]]; then
+        echo "❌ 错误：未找到 app 目录" >&2
+        exit 1
+    fi
+
+    echo "🚀 启动 uni-app 抖音小程序开发服务器..."
+    echo "======================================================================"
+    echo ""
+    echo "💡 提示："
+    echo "   • 请使用抖音开发者工具打开 app/dist/dev/mp-toutiao 目录"
+    echo "   • 使用 Ctrl+C 停止开发服务器"
+    echo ""
+    echo "======================================================================"
+    echo ""
+
+    cd app
+    
+    if [[ ! -d "node_modules" ]]; then
+        echo "📦 安装依赖..."
+        yarn install
+    fi
+    
+    exec yarn dev:mp-toutiao
+
+# 启动 App H5 开发服务器
+app-dev-h5:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    if ! command -v yarn &> /dev/null; then
+        echo "❌ 错误：未找到工具 'yarn'" >&2
+        exit 1
+    fi
+
+    if [[ ! -d "app" ]]; then
+        echo "❌ 错误：未找到 app 目录" >&2
+        exit 1
+    fi
+
+    echo "🚀 启动 uni-app H5 开发服务器..."
+    echo "======================================================================"
+    echo ""
+    echo "🌐 服务访问地址："
+    echo "   • H5 应用: http://localhost:3002"
+    echo ""
+    echo "💡 提示："
+    echo "   • 使用 Ctrl+C 停止开发服务器"
+    echo "   • 修改代码后会自动热重载"
+    echo ""
+    echo "======================================================================"
+    echo ""
+
+    cd app
+    
+    if [[ ! -d "node_modules" ]]; then
+        echo "📦 安装依赖..."
+        yarn install
+    fi
+    
+    exec yarn dev:h5
+
+# 构建 App 小程序（微信）
+app-build-weixin:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    if ! command -v yarn &> /dev/null; then
+        echo "❌ 错误：未找到工具 'yarn'" >&2
+        exit 1
+    fi
+
+    if [[ ! -d "app" ]]; then
+        echo "❌ 错误：未找到 app 目录" >&2
+        exit 1
+    fi
+
+    echo "🔨 构建 uni-app 微信小程序..."
+    echo "======================================================================"
+
+    cd app
+    
+    if [[ ! -d "node_modules" ]]; then
+        echo "📦 安装依赖..."
+        yarn install
+    fi
+    
+    if yarn build:mp-weixin; then
+        echo ""
+        echo "✅ 微信小程序构建成功！"
+        echo "📍 构建产物路径: app/dist/build/mp-weixin/"
+        
+        if [[ -d "dist/build/mp-weixin" ]]; then
+            echo "📊 构建产物大小:"
+            du -sh dist/build/mp-weixin/
+        fi
+    else
+        echo "❌ 微信小程序构建失败" >&2
+        exit 1
+    fi
+
+# 构建 App 小程序（抖音）
+app-build-toutiao:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    if ! command -v yarn &> /dev/null; then
+        echo "❌ 错误：未找到工具 'yarn'" >&2
+        exit 1
+    fi
+
+    if [[ ! -d "app" ]]; then
+        echo "❌ 错误：未找到 app 目录" >&2
+        exit 1
+    fi
+
+    echo "🔨 构建 uni-app 抖音小程序..."
+    echo "======================================================================"
+
+    cd app
+    
+    if [[ ! -d "node_modules" ]]; then
+        echo "📦 安装依赖..."
+        yarn install
+    fi
+    
+    if yarn build:mp-toutiao; then
+        echo ""
+        echo "✅ 抖音小程序构建成功！"
+        echo "📍 构建产物路径: app/dist/build/mp-toutiao/"
+        
+        if [[ -d "dist/build/mp-toutiao" ]]; then
+            echo "📊 构建产物大小:"
+            du -sh dist/build/mp-toutiao/
+        fi
+    else
+        echo "❌ 抖音小程序构建失败" >&2
+        exit 1
+    fi
+
+# 构建 App H5
+app-build-h5:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    if ! command -v yarn &> /dev/null; then
+        echo "❌ 错误：未找到工具 'yarn'" >&2
+        exit 1
+    fi
+
+    if [[ ! -d "app" ]]; then
+        echo "❌ 错误：未找到 app 目录" >&2
+        exit 1
+    fi
+
+    echo "🔨 构建 uni-app H5..."
+    echo "======================================================================"
+
+    cd app
+    
+    if [[ ! -d "node_modules" ]]; then
+        echo "📦 安装依赖..."
+        yarn install
+    fi
+    
+    if yarn build:h5; then
+        echo ""
+        echo "✅ H5 构建成功！"
+        echo "📍 构建产物路径: app/dist/build/h5/"
+        
+        if [[ -d "dist/build/h5" ]]; then
+            echo "📊 构建产物大小:"
+            du -sh dist/build/h5/
+        fi
+    else
+        echo "❌ H5 构建失败" >&2
+        exit 1
+    fi
+
+# 运行 App 测试
+app-test:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    if ! command -v yarn &> /dev/null; then
+        echo "❌ 错误：未找到工具 'yarn'" >&2
+        exit 1
+    fi
+
+    if [[ ! -d "app" ]]; then
+        echo "❌ 错误：未找到 app 目录" >&2
+        exit 1
+    fi
+
+    echo "🧪 运行 uni-app 测试..."
+    echo "======================================================================"
+
+    cd app
+    
+    if [[ ! -d "node_modules" ]]; then
+        echo "📦 安装依赖..."
+        yarn install
+    fi
+    
+    # 运行测试
+    exec yarn test
+
+# 运行 App 测试覆盖率
+app-test-coverage:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    if ! command -v yarn &> /dev/null; then
+        echo "❌ 错误：未找到工具 'yarn'" >&2
+        exit 1
+    fi
+
+    if [[ ! -d "app" ]]; then
+        echo "❌ 错误：未找到 app 目录" >&2
+        exit 1
+    fi
+
+    echo "📊 运行 uni-app 测试覆盖率..."
+    echo "======================================================================"
+
+    cd app
+    
+    if [[ ! -d "node_modules" ]]; then
+        echo "📦 安装依赖..."
+        yarn install
+    fi
+    
+    # 运行测试覆盖率
+    exec yarn test:coverage
