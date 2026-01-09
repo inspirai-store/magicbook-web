@@ -93,6 +93,7 @@ tags_dir := ".tags"
     echo "  just app-build-h5             - 构建 App H5"
     echo "  just app-test                 - 运行 App 测试"
     echo "  just app-test-coverage        - 运行 App 测试覆盖率"
+    echo "  just app-build-npm            - 使用微信 CLI 构建 npm（需开启服务端口）"
     echo ""
     echo "🔍 运维命令："
     echo "  just status ENV               - 查看部署状态"
@@ -2143,6 +2144,87 @@ app-build-h5:
         exit 1
     fi
 
+# ============================================================================
+# Go API 测试命令
+# ============================================================================
+
+# 运行 Go API 测试
+api-test *ARGS:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    if ! command -v go &> /dev/null; then
+        echo "❌ 错误：未找到工具 'go'" >&2
+        exit 1
+    fi
+
+    if [[ ! -d "services/api" ]]; then
+        echo "❌ 错误：未找到 API 服务目录 services/api" >&2
+        exit 1
+    fi
+
+    echo "🧪 运行 Go API 测试..."
+    echo "======================================================================"
+
+    cd services/api
+    go test ./... {{ARGS}}
+
+# 运行 Go API 测试（verbose 模式）
+api-test-v:
+    just api-test -v
+
+# 运行 Go API 测试覆盖率
+api-test-coverage:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    if ! command -v go &> /dev/null; then
+        echo "❌ 错误：未找到工具 'go'" >&2
+        exit 1
+    fi
+
+    if [[ ! -d "services/api" ]]; then
+        echo "❌ 错误：未找到 API 服务目录 services/api" >&2
+        exit 1
+    fi
+
+    echo "📊 运行 Go API 测试覆盖率..."
+    echo "======================================================================"
+
+    cd services/api
+
+    # 创建覆盖率输出目录
+    mkdir -p ../../debug/coverage
+
+    # 运行测试并生成覆盖率报告
+    go test ./... -coverprofile=../../debug/coverage/coverage.out -covermode=atomic
+
+    # 生成 HTML 报告
+    go tool cover -html=../../debug/coverage/coverage.out -o ../../debug/coverage/coverage.html
+
+    echo ""
+    echo "✅ 覆盖率报告已生成！"
+    echo "📍 报告路径: debug/coverage/coverage.html"
+    echo ""
+    echo "📊 覆盖率摘要:"
+    go tool cover -func=../../debug/coverage/coverage.out | tail -1
+
+# 运行指定包的测试
+api-test-pkg PKG *ARGS:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    if ! command -v go &> /dev/null; then
+        echo "❌ 错误：未找到工具 'go'" >&2
+        exit 1
+    fi
+
+    echo "🧪 运行 Go API 包测试: {{PKG}}..."
+    echo "======================================================================"
+
+    cd services/api
+    go test ./internal/{{PKG}}/... -v {{ARGS}}
+
 # 运行 App 测试
 app-test:
     #!/usr/bin/env bash
@@ -2198,3 +2280,40 @@ app-test-coverage:
     
     # 运行测试覆盖率
     exec yarn test:coverage
+
+# 使用微信开发者工具 CLI 构建 npm
+app-build-npm:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    WECHAT_CLI="/Applications/wechatwebdevtools.app/Contents/MacOS/cli"
+    APP_DIR="$(pwd)/app"
+
+    if [[ ! -f "$WECHAT_CLI" ]]; then
+        echo "❌ 错误：未找到微信开发者工具" >&2
+        echo "请安装微信开发者工具：https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html" >&2
+        exit 1
+    fi
+
+    if [[ ! -d "app" ]]; then
+        echo "❌ 错误：未找到 app 目录" >&2
+        exit 1
+    fi
+
+    echo "📦 使用微信开发者工具 CLI 构建 npm..."
+    echo "======================================================================"
+    echo "⚠️  请确保已在微信开发者工具中开启服务端口："
+    echo "   设置 → 安全设置 → 开启服务端口"
+    echo ""
+
+    if "$WECHAT_CLI" build-npm --project "$APP_DIR"; then
+        echo ""
+        echo "✅ npm 构建成功！"
+        echo "📍 构建产物路径: app/miniprogram_npm/"
+    else
+        echo "❌ npm 构建失败" >&2
+        echo "请检查：" >&2
+        echo "  1. 微信开发者工具是否已开启服务端口" >&2
+        echo "  2. app 目录是否有有效的 package.json" >&2
+        exit 1
+    fi

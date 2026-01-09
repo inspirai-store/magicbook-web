@@ -2,6 +2,7 @@
 package repository
 
 import (
+	"context"
 	"errors"
 
 	"github.com/yuni-ai/magic-book/internal/db"
@@ -53,4 +54,19 @@ func (r *UserRepository) FindByID(id uint) (*db.CUser, error) {
 		return nil, err
 	}
 	return &user, nil
+}
+
+// UserProfileAdapter 用户档案适配器（适配 ProfileHandler 接口）
+type UserProfileAdapter struct {
+	repo *UserRepository
+}
+
+// NewUserProfileAdapter 创建用户档案适配器
+func NewUserProfileAdapter(repo *UserRepository) *UserProfileAdapter {
+	return &UserProfileAdapter{repo: repo}
+}
+
+// FindByID 根据 ID 查找用户（带 context）
+func (a *UserProfileAdapter) FindByID(ctx context.Context, userID uint) (*db.CUser, error) {
+	return a.repo.FindByID(userID)
 }

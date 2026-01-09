@@ -26,6 +26,7 @@ type CUser struct {
 	Nickname  string         `gorm:"size:64" json:"nickname"`
 	AvatarURL string         `gorm:"size:512" json:"avatar_url"`
 	Phone     string         `gorm:"size:20" json:"phone"`
+	Stats     string         `gorm:"type:text" json:"stats,omitempty"` // 用户统计信息 JSON
 	CreatedAt time.Time      `json:"created_at"`
 	UpdatedAt time.Time      `json:"updated_at"`
 	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
@@ -47,6 +48,58 @@ type Favorite struct {
 // TableName 指定收藏表名
 func (Favorite) TableName() string {
 	return "favorites"
+}
+
+// Feedback 用户反馈表
+type Feedback struct {
+	ID        uint      `gorm:"primarykey" json:"id"`
+	UserID    uint      `gorm:"index;not null" json:"user_id"`                              // 关联 c_users.id
+	BookID    uint      `gorm:"index;not null" json:"book_id"`                              // 关联 books.id
+	IsLiked   bool      `gorm:"default:false" json:"is_liked"`                              // 是否喜欢
+	Tags      string    `gorm:"size:256" json:"tags"`                                       // 标签（逗号分隔）: 有趣,好看,推荐等
+	Comment   string    `gorm:"type:text" json:"comment"`                                   // 评论内容
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// TableName 指定反馈表名
+func (Feedback) TableName() string {
+	return "feedbacks"
+}
+
+// ReadingRecord 阅读记录表
+type ReadingRecord struct {
+	ID            uint      `gorm:"primarykey" json:"id"`
+	UserID        uint      `gorm:"index;not null" json:"user_id"`      // 关联 c_users.id
+	BookID        uint      `gorm:"index;not null" json:"book_id"`      // 关联 books.id
+	LastPage      int       `gorm:"default:0" json:"last_page"`         // 上次阅读到的页码
+	TotalPages    int       `gorm:"default:0" json:"total_pages"`       // 绘本总页数
+	Completed     bool      `gorm:"default:false" json:"completed"`     // 是否已完成阅读
+	ReadCount     int       `gorm:"default:0" json:"read_count"`        // 阅读次数
+	TotalDuration int64     `gorm:"default:0" json:"total_duration"`    // 总阅读时长（秒）
+	LastReadAt    time.Time `json:"last_read_at"`                       // 上次阅读时间
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}
+
+// TableName 指定阅读记录表名
+func (ReadingRecord) TableName() string {
+	return "reading_records"
+}
+
+// SearchLog 搜索日志表
+type SearchLog struct {
+	ID          uint      `gorm:"primarykey" json:"id"`
+	UserID      uint      `gorm:"index" json:"user_id"`            // 关联 c_users.id（可为 0 表示未登录用户）
+	Keyword     string    `gorm:"index;not null;size:128" json:"keyword"` // 搜索关键词
+	ResultCount int       `gorm:"default:0" json:"result_count"`   // 搜索结果数量
+	Platform    string    `gorm:"size:20" json:"platform"`         // 来源平台
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+// TableName 指定搜索日志表名
+func (SearchLog) TableName() string {
+	return "search_logs"
 }
 
 // Book 书籍元数据表（hybrid 模式：元数据在 MySQL，内容在对象存储）

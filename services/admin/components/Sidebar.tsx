@@ -1,7 +1,7 @@
-import { 
-  BookOpen, 
-  PlusCircle, 
-  LogOut, 
+import {
+  BookOpen,
+  PlusCircle,
+  LogOut,
   Settings,
   ChevronLeft,
   ChevronRight,
@@ -9,7 +9,8 @@ import {
   ListChecks,
   Users,
   Layers,
-  Tag as TagIcon
+  Tag as TagIcon,
+  Beaker
 } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -44,6 +45,7 @@ export function Sidebar({
     { id: 'tasks', label: '生成任务', icon: ListChecks },
     { id: 'batch-tasks', label: '批任务', icon: Layers },
     { id: 'tags', label: '标签管理', icon: TagIcon },
+    { id: 'api-test', label: 'API 测试', icon: Beaker },
     { id: 'ai-settings', label: 'AI 设置', icon: Settings },
   ];
 

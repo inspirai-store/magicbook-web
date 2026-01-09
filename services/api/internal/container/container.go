@@ -39,6 +39,8 @@ type Container struct {
 	SearchHandler    *handlers.SearchHandler
 	ConfigHandler    *handlers.ConfigHandler
 	BookAudioHandler *handlers.BookAudioHandler
+	BookListHandler  *handlers.BookListHandler
+	ProfileHandler   *handlers.ProfileHandler
 
 	// 中间件
 	LoginRateLimiter    *middleware.RateLimiter
@@ -139,6 +141,13 @@ func (c *Container) initHandlers() {
 	// 绘本音频 Handler
 	bookAudioSvc := repository.NewBookAudioService(c.DB, c.Config)
 	c.BookAudioHandler = handlers.NewBookAudioHandler(bookAudioSvc)
+
+	// 绘本列表 Handler（支持搜索日志记录）
+	c.BookListHandler = handlers.NewBookListHandler(searchLogRepo, c.Config)
+
+	// 用户档案 Handler（支持统计数据）
+	userProfileAdapter := repository.NewUserProfileAdapter(userRepo)
+	c.ProfileHandler = handlers.NewProfileHandler(c.StatsService, userProfileAdapter)
 }
 
 // initRateLimiters 初始化限流中间件

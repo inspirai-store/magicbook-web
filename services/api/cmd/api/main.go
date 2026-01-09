@@ -14,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/yuni-ai/magic-book/internal/ai"
 	"github.com/yuni-ai/magic-book/internal/config"
+	"github.com/yuni-ai/magic-book/internal/container"
 	"github.com/yuni-ai/magic-book/internal/db"
 	"github.com/yuni-ai/magic-book/internal/handlers"
 	"github.com/yuni-ai/magic-book/internal/middleware"
@@ -118,8 +119,12 @@ func main() {
 	r.Use(gin.Recovery())               // 恢复中间件（处理 panic）
 	r.Use(middleware.CORS())            // 跨域中间件
 
-	// 注册路由
-	routes.RegisterRoutes(r, cfg)
+	// 初始化依赖注入容器
+	c := container.New(cfg, db.DB, db.RDB)
+	log.Println("✅ 依赖注入容器初始化成功")
+
+	// 注册路由（使用容器注入的 Handler）
+	routes.RegisterRoutesWithContainer(r, cfg, c)
 
 	// 启动服务器
 	addr := fmt.Sprintf(":%d", cfg.Port)

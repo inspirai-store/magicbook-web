@@ -269,14 +269,16 @@ func RegisterRoutesWithContainer(r *gin.Engine, cfg *config.Config, c *container
 		// C 端用户信息（需要 C 端 JWT）
 		cUser := api.Group("/c/user", middleware.CAuth(cfg))
 		{
-			cUser.GET("/profile", handlers.GetCUserProfile)
+			// ===== 增强：使用 ProfileHandler 返回带统计数据的用户档案 =====
+			cUser.GET("/profile", c.ProfileHandler.GetProfile)
 			cUser.PUT("/profile", handlers.UpdateCUserProfile)
 		}
 
 		// C 端绘本路由（只读，无需登录即可浏览）
 		cBooks := api.Group("/c/books")
 		{
-			cBooks.GET("", handlers.ListPublishedBooks(cfg))
+			// ===== 增强：使用 BookListHandler 支持搜索日志记录 =====
+			cBooks.GET("", c.BookListHandler.ListPublishedBooks)
 			cBooks.GET("/:id", handlers.GetPublishedBook(cfg))
 			cBooks.GET("/:id/content", handlers.GetPublishedBookContent(cfg))
 

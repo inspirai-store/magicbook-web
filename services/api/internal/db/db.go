@@ -60,6 +60,9 @@ func AutoMigrate() error {
 		&Book{},
 		&BookVersion{},
 		&Favorite{},
+		&Feedback{},       // Phase 1: 用户反馈
+		&ReadingRecord{},  // Phase 1: 阅读记录
+		&SearchLog{},      // Phase 1: 搜索日志
 		&Tag{},
 		&BookTag{},
 		&CharacterTag{},
