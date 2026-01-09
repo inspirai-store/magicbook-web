@@ -66,7 +66,9 @@ Authorization: Bearer <token>  // 需认证的接口
 | `/api/c/favorites/check` | POST | JWT | 批量检查收藏状态 |
 | `/api/c/feedback` | POST | JWT | 提交反馈 |
 | `/api/c/feedback/book/:id` | GET | JWT | 获取绘本反馈 |
+| `/api/c/feedback/book/:id/stats` | GET | 无 | 绘本反馈统计 |
 | `/api/c/reading/history` | GET | JWT | 阅读历史 |
+| `/api/c/reading/progress/:book_id` | GET | JWT | 获取阅读进度 |
 | `/api/c/reading/progress` | POST | JWT | 更新阅读进度 |
 | `/api/c/search/hot` | GET | 无 | 热门搜索 |
 | `/api/c/config` | GET | 无 | 客户端配置 |
@@ -559,6 +561,31 @@ Authorization: Bearer <old_token>
 
 ---
 
+### 6.3 获取绘本反馈统计
+
+**GET** `/api/c/feedback/book/:id/stats`
+
+**功能**：获取绘本的反馈统计信息（公开接口，无需登录）
+
+**路径参数**：
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| id | int | 绘本 ID |
+
+**响应**：
+```json
+{
+  "code": 0,
+  "data": {
+    "total_count": 128,     // 总反馈数
+    "like_count": 115,      // 喜欢数
+    "like_rate": 0.898      // 喜欢率
+  }
+}
+```
+
+---
+
 ## 七、阅读记录 API
 
 ### 7.1 获取阅读历史
@@ -597,7 +624,47 @@ Authorization: Bearer <old_token>
 
 ---
 
-### 7.2 更新阅读进度
+### 7.2 获取阅读进度
+
+**GET** `/api/c/reading/progress/:book_id`
+
+**功能**：获取某绘本的阅读进度
+
+**路径参数**：
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| book_id | int | 绘本 ID |
+
+**响应**：
+```json
+{
+  "code": 0,
+  "data": {
+    "progress": {
+      "book_id": 101,
+      "last_page": 8,
+      "completed": false,
+      "read_count": 3,
+      "total_duration": 1800,
+      "last_read_at": "2025-01-01T12:00:00Z"
+    }
+  }
+}
+```
+
+如果未阅读过，返回：
+```json
+{
+  "code": 0,
+  "data": {
+    "progress": null
+  }
+}
+```
+
+---
+
+### 7.3 更新阅读进度
 
 **POST** `/api/c/reading/progress`
 
