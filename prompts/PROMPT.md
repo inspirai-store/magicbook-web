@@ -13,19 +13,38 @@ The Magic Book backend has completed Phase 0-10 of the API enhancement project u
 
 ## Requirements
 
-- [ ] **Route Integration**: Register all new handlers to the Gin router
-  - [ ] Add `POST /api/c/auth/wechat-login` for WeChat mini-program login
-  - [ ] Add `POST /api/c/auth/refresh` for token refresh
-  - [ ] Add `POST /api/c/favorites/check` for batch favorites check
-  - [ ] Add `POST /api/c/feedback` for creating feedback
-  - [ ] Add `GET /api/c/feedback/book/:id` for getting user's feedback on a book
-  - [ ] Add `GET /api/c/feedback/book/:id/stats` for book feedback statistics
-  - [ ] Add `POST /api/c/reading/progress` for updating reading progress
-  - [ ] Add `GET /api/c/reading/progress/:book_id` for getting reading progress
-  - [ ] Add `GET /api/c/reading/history` for reading history
-  - [ ] Add `GET /api/c/search/hot` for hot search keywords
-  - [ ] Add `GET /api/c/config` for client configuration
-  - [ ] Add `GET /api/c/books/:id/audio/:page` for page audio URL
+- [x] **Route Integration**: Register all new handlers to the Gin router ✅ COMPLETED
+  - [x] Add `POST /api/c/auth/wechat-login` for WeChat mini-program login
+  - [x] Add `POST /api/c/auth/refresh` for token refresh
+  - [x] Add `POST /api/c/favorites/check` for batch favorites check
+  - [x] Add `POST /api/c/feedback` for creating feedback
+  - [x] Add `GET /api/c/feedback/book/:id` for getting user's feedback on a book
+  - [x] Add `GET /api/c/feedback/book/:id/stats` for book feedback statistics
+  - [x] Add `POST /api/c/reading/progress` for updating reading progress
+  - [x] Add `GET /api/c/reading/progress/:book_id` for getting reading progress
+  - [x] Add `GET /api/c/reading/history` for reading history
+  - [x] Add `GET /api/c/search/hot` for hot search keywords
+  - [x] Add `GET /api/c/config` for client configuration
+  - [x] Add `GET /api/c/books/:id/audio/:page` for page audio URL
+  - Created `RegisterRoutesWithContainer()` function in `internal/routes/routes.go`
+  - All 12 new API endpoints registered with proper handlers and rate limiting middleware
+
+- [x] **Rate Limiting Application**: Apply rate limit middleware to sensitive endpoints ✅ COMPLETED
+  - [x] Login endpoints: 10 requests/minute/IP (applied to `/wechat-login`)
+  - [x] Favorites endpoints: 30 requests/minute/user (applied to `POST /favorites`)
+  - [x] Feedback endpoints: 10 requests/minute/user (applied to `POST /feedback`)
+  - [x] Search endpoints: 60 requests/minute/user (applied to `/search/hot`)
+  - Rate limiters are initialized in Container and applied as middleware
+
+- [x] **Dependency Injection Container**: Create container for handler initialization ✅ COMPLETED
+  - [x] Initialize all services with proper dependencies
+  - [x] Initialize all handlers with injected services
+  - [x] Wire up Redis, DB connections properly
+  - Created `internal/container/container.go` with Container struct
+  - Created repository adapters in `internal/repository/adapters.go`:
+    - CacheAdapter, StatsCacheAdapter, RateLimiterStore
+    - SearchLogRepository, StatsRepository, BookAudioService
+  - Created repository implementations: `user.go`, `favorite.go`, `feedback.go`, `reading.go`
 
 - [ ] **Search Log Recording**: Modify `ListPublishedBooks` to record search keywords
   - [ ] When request contains `keyword` parameter, log to `search_logs` table
@@ -34,20 +53,6 @@ The Magic Book backend has completed Phase 0-10 of the API enhancement project u
 - [ ] **User Profile Enhancement**: Modify `GetCUserProfile` to include statistics
   - [ ] Integrate `StatsService` to fetch user statistics
   - [ ] Add `stats` field to response with favorites_count, reading_count, completed_count, total_duration, feedback_count
-
-- [ ] **Rate Limiting Application**: Apply rate limit middleware to sensitive endpoints
-  - [ ] Login endpoints: 10 requests/minute/IP
-  - [ ] Favorites endpoints: 30 requests/minute/user
-  - [ ] Feedback endpoints: 10 requests/minute/user
-  - [ ] Search endpoints: 60 requests/minute/user
-
-- [x] **Dependency Injection Container**: Create container for handler initialization ✅ COMPLETED
-  - [x] Initialize all services with proper dependencies
-  - [x] Initialize all handlers with injected services
-  - [x] Wire up Redis, DB connections properly
-  - Created `internal/container/container.go` with Container struct
-  - Created repository implementations: `user.go`, `favorite.go`, `feedback.go`, `reading.go`
-  - Verified existing `adapters.go` with CacheAdapter, StatsCacheAdapter, RateLimiterStore, etc.
 
 ## Technical Specifications
 
