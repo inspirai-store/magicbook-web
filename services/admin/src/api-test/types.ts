@@ -235,6 +235,7 @@ export interface ApiTestSettings {
   autoSaveHistory: boolean;
   maxHistoryItems: number;
   jsonViewerCollapsed: boolean;
+  customApiUrl?: string;         // 自定义 API 地址（留空则使用运行时自动推断）
 }
 
 /** localStorage 存储结构 */

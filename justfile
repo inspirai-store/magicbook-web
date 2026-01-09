@@ -74,6 +74,8 @@ tags_dir := ".tags"
     echo "  just release ENV              - 一键发布（构建+推送+部署）"
     echo ""
     echo "🛠️  开发命令："
+    echo "  just config ENV               - 配置本地开发指向指定环境 API (local/test/uat/prod)"
+    echo "  just config-show              - 显示当前本地开发配置"
     echo "  just dev-api                  - 启动 API 开发服务器（前台）"
     echo "  just dev-h5                   - 启动 H5 开发服务器（前台）"
     echo "  just dev-admin                - 启动 Admin 开发服务器（前台）"
@@ -109,6 +111,8 @@ tags_dir := ".tags"
     echo "  just helm-diff ENV            - 显示 Helm 升级差异"
     echo ""
     echo "📝 示例："
+    echo "  just config test              - 本地开发指向测试环境 API"
+    echo "  just config local             - 恢复本地开发配置"
     echo "  just secret-create test       - 创建测试环境 Secret"
     echo "  just secret-valid test        - 验证测试环境 Secret"
     echo "  just build api test           - 构建测试环境的 API 镜像"
@@ -524,13 +528,9 @@ build-legacy SERVICE ENV:
             ;;
         admin)
             REPO="{{admin_repo}}"
-            case "{{ENV}}" in
-                test) API_URL="{{api_url_test}}" ;;
-                uat) API_URL="{{api_url_uat}}" ;;
-                prod) API_URL="{{api_url_prod}}" ;;
-            esac
-            BUILD_ARGS="--build-arg VITE_API_URL=$API_URL"
-            echo "📡 API URL: $API_URL"
+            # Admin 使用运行时域名推断 (book-admin.* → book-api.*)，无需构建时设置 VITE_API_URL
+            BUILD_ARGS=""
+            echo "📡 API URL: 运行时自动推断 (book-admin.* → book-api.*)"
             ;;
     esac
 
@@ -1205,6 +1205,109 @@ release ENV:
 # ============================================================================
 # 开发命令
 # ============================================================================
+
+# 配置本地开发环境指向指定环境的 API
+# 用法: just config ENV (ENV: local/test/uat/prod)
+config ENV:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    # 验证环境参数
+    if [[ ! "{{ENV}}" =~ ^(local|test|uat|prod)$ ]]; then
+        echo "❌ 错误：无效的环境参数 '{{ENV}}'" >&2
+        echo "💡 提示：环境参数必须是以下之一：" >&2
+        echo "   • local - 本地开发（使用 localhost:8080）" >&2
+        echo "   • test  - 测试环境" >&2
+        echo "   • uat   - UAT 环境" >&2
+        echo "   • prod  - 生产环境" >&2
+        echo "" >&2
+        echo "📝 示例：just config test" >&2
+        exit 1
+    fi
+
+    echo "🔧 配置本地开发环境..."
+    echo "======================================================================"
+
+    # 根据环境设置 API URL
+    case "{{ENV}}" in
+        local)
+            API_URL="http://localhost:8080"
+            # 删除 .env.local 文件，使用默认配置
+            rm -f services/admin/.env.local services/h5/.env.local
+            echo "✅ 已重置为本地开发配置"
+            echo "📡 API URL: $API_URL (默认值)"
+            echo ""
+            echo "💡 提示：已删除 .env.local 文件，将使用 config.ts 中的默认端口推断逻辑"
+            exit 0
+            ;;
+        test)
+            API_URL="{{api_url_test}}"
+            ;;
+        uat)
+            API_URL="{{api_url_uat}}"
+            ;;
+        prod)
+            API_URL="{{api_url_prod}}"
+            ;;
+    esac
+
+    echo "📡 API URL: $API_URL"
+    echo ""
+
+    # 生成 admin .env.local 文件
+    echo "📝 写入 services/admin/.env.local"
+    echo "# 本地开发环境配置 - 由 just config {{ENV}} 生成" > services/admin/.env.local
+    echo "# 生成时间: $(date '+%Y-%m-%d %H:%M:%S')" >> services/admin/.env.local
+    echo "# 目标环境: {{ENV}}" >> services/admin/.env.local
+    echo "" >> services/admin/.env.local
+    echo "VITE_API_URL=$API_URL" >> services/admin/.env.local
+
+    # 生成 h5 .env.local 文件
+    echo "📝 写入 services/h5/.env.local"
+    echo "# 本地开发环境配置 - 由 just config {{ENV}} 生成" > services/h5/.env.local
+    echo "# 生成时间: $(date '+%Y-%m-%d %H:%M:%S')" >> services/h5/.env.local
+    echo "# 目标环境: {{ENV}}" >> services/h5/.env.local
+    echo "" >> services/h5/.env.local
+    echo "VITE_API_URL=$API_URL" >> services/h5/.env.local
+
+    echo ""
+    echo "✅ 配置完成！"
+    echo ""
+    echo "🌐 当前配置："
+    echo "   • Admin API: $API_URL"
+    echo "   • H5 API:    $API_URL"
+    echo ""
+    echo "💡 提示："
+    echo "   • 重启开发服务器使配置生效: just dev-admin / just dev-h5"
+    echo "   • 恢复本地开发: just config local"
+    echo "   • .env.local 文件已添加到 .gitignore"
+
+# 显示当前配置
+config-show:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    echo "🔍 当前本地开发配置："
+    echo "======================================================================"
+
+    # 检查 admin 配置
+    echo ""
+    echo "📦 Admin 配置 (services/admin/.env.local):"
+    if [[ -f "services/admin/.env.local" ]]; then
+        cat services/admin/.env.local
+    else
+        echo "   (未配置，使用默认端口推断: localhost:8080)"
+    fi
+
+    # 检查 h5 配置
+    echo ""
+    echo "📦 H5 配置 (services/h5/.env.local):"
+    if [[ -f "services/h5/.env.local" ]]; then
+        cat services/h5/.env.local
+    else
+        echo "   (未配置，使用默认端口推断: localhost:8080)"
+    fi
+    echo ""
 
 # 启动 API 开发服务器
 dev-api:

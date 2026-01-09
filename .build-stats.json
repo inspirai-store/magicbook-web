@@ -27,6 +27,290 @@
         "deps",
         "builder"
       ]
+    },
+    {
+      "service": "api",
+      "env": "test",
+      "build_id": "1767950010",
+      "timestamp": "2026-01-09T09:13:30Z",
+      "build_time": 62,
+      "cache_hit": 0,
+      "cache_miss": 3,
+      "cache_hit_rate": 0,
+      "time_saved": 0,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
+    },
+    {
+      "service": "h5",
+      "env": "test",
+      "build_id": "1767950110",
+      "timestamp": "2026-01-09T09:15:10Z",
+      "build_time": 93,
+      "cache_hit": 0,
+      "cache_miss": 3,
+      "cache_hit_rate": 0,
+      "time_saved": 0,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
+    },
+    {
+      "service": "admin",
+      "env": "test",
+      "build_id": "1767950165",
+      "timestamp": "2026-01-09T09:16:05Z",
+      "build_time": 48,
+      "cache_hit": 0,
+      "cache_miss": 3,
+      "cache_hit_rate": 0,
+      "time_saved": 0,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
+    },
+    {
+      "service": "api",
+      "env": "test",
+      "build_id": "1767955385",
+      "timestamp": "2026-01-09T10:43:05Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "h5",
+      "env": "test",
+      "build_id": "1767955394",
+      "timestamp": "2026-01-09T10:43:14Z",
+      "build_time": 2,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "admin",
+      "env": "test",
+      "build_id": "1767955407",
+      "timestamp": "2026-01-09T10:43:27Z",
+      "build_time": 6,
+      "cache_hit": 2,
+      "cache_miss": 1,
+      "cache_hit_rate": 66,
+      "time_saved": 240,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
+    },
+    {
+      "service": "api",
+      "env": "test",
+      "build_id": "1767957459",
+      "timestamp": "2026-01-09T11:17:39Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "h5",
+      "env": "test",
+      "build_id": "1767957474",
+      "timestamp": "2026-01-09T11:17:54Z",
+      "build_time": 8,
+      "cache_hit": 2,
+      "cache_miss": 1,
+      "cache_hit_rate": 66,
+      "time_saved": 240,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
+    },
+    {
+      "service": "admin",
+      "env": "test",
+      "build_id": "1767957488",
+      "timestamp": "2026-01-09T11:18:08Z",
+      "build_time": 6,
+      "cache_hit": 2,
+      "cache_miss": 1,
+      "cache_hit_rate": 66,
+      "time_saved": 240,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
+    },
+    {
+      "service": "admin",
+      "env": "test",
+      "build_id": "1767957860",
+      "timestamp": "2026-01-09T11:24:20Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "admin",
+      "env": "test",
+      "build_id": "1767957934",
+      "timestamp": "2026-01-09T11:25:34Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "admin",
+      "env": "test",
+      "build_id": "1767957983",
+      "timestamp": "2026-01-09T11:26:23Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "api",
+      "env": "test",
+      "build_id": "1767959551",
+      "timestamp": "2026-01-09T11:52:31Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "h5",
+      "env": "test",
+      "build_id": "1767959560",
+      "timestamp": "2026-01-09T11:52:40Z",
+      "build_time": 2,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "admin",
+      "env": "test",
+      "build_id": "1767959575",
+      "timestamp": "2026-01-09T11:52:55Z",
+      "build_time": 8,
+      "cache_hit": 1,
+      "cache_miss": 2,
+      "cache_hit_rate": 33,
+      "time_saved": 120,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
+    },
+    {
+      "service": "api",
+      "env": "test",
+      "build_id": "1767959739",
+      "timestamp": "2026-01-09T11:55:39Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "h5",
+      "env": "test",
+      "build_id": "1767959748",
+      "timestamp": "2026-01-09T11:55:48Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "admin",
+      "env": "test",
+      "build_id": "1767959756",
+      "timestamp": "2026-01-09T11:55:56Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "api",
+      "env": "test",
+      "build_id": "1767960672",
+      "timestamp": "2026-01-09T12:11:12Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "h5",
+      "env": "test",
+      "build_id": "1767960681",
+      "timestamp": "2026-01-09T12:11:21Z",
+      "build_time": 2,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "admin",
+      "env": "test",
+      "build_id": "1767960694",
+      "timestamp": "2026-01-09T12:11:34Z",
+      "build_time": 6,
+      "cache_hit": 2,
+      "cache_miss": 1,
+      "cache_hit_rate": 66,
+      "time_saved": 240,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
     }
   ]
 }

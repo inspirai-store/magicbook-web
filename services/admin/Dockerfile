@@ -10,8 +10,8 @@
 # ========= Builder 阶段 =========
 FROM yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/common/node:20-alpine AS builder
 
-# 构建参数（可在构建时覆盖）
-ARG VITE_API_URL=http://localhost:8080
+# 构建参数（可在构建时覆盖，留空则使用运行时域名推断）
+ARG VITE_API_URL
 
 WORKDIR /build
 

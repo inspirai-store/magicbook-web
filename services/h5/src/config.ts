@@ -39,8 +39,15 @@ export function getApiBaseUrl(): string {
     if (inferredBackendPort) {
       return `${protocol}//${hostname}:${inferredBackendPort}`;
     }
-    
-    // 如果是通过局域网 IP 访问的（不是 localhost），使用同 IP 的 13000 端口
+
+    // 2.2 生产环境域名推断
+    // H5: book.* → book-api.* (如 book.inner.inspirai.store → book-api.inner.inspirai.store)
+    const h5DomainMatch = hostname.match(/^book\.(.+)$/);
+    if (h5DomainMatch) {
+      return `${protocol}//book-api.${h5DomainMatch[1]}`;
+    }
+
+    // 2.3 如果是通过局域网 IP 访问的（不是 localhost），使用同 IP 的 13000 端口
     if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
       return `${protocol}//${hostname}:13000`;
     }

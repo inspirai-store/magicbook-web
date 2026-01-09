@@ -25,8 +25,8 @@ RUN yarn install --frozen-lockfile
 # ========= 构建层 =========
 FROM deps AS builder
 
-# 构建参数（可在构建时覆盖）
-ARG VITE_API_URL=http://localhost:8080
+# 构建参数（可在构建时覆盖，留空则使用运行时域名推断）
+ARG VITE_API_URL
 
 # 复制 admin 源代码（排除 node_modules）
 COPY services/admin/components ./components

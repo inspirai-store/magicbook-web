@@ -24,11 +24,11 @@ SERVICES[api]="services/api"
 SERVICES[h5]="services/h5"
 SERVICES[admin]="services/admin"
 
-# 端口映射
+# 端口映射（与 config.ts 保持一致）
 declare -A PORTS
-PORTS[api]="8080"
-PORTS[h5]="5173"
-PORTS[admin]="5174"
+PORTS[api]="13000"
+PORTS[h5]="13001"
+PORTS[admin]="13002"
 
 echo "🚀 启动所有开发服务到后台..."
 echo "======================================================================"
@@ -74,7 +74,7 @@ for service in "${!SERVICES[@]}"; do
             export MINIO_BUCKET="${MINIO_BUCKET:-magicbook}"
             export JWT_SECRET="${JWT_SECRET:-your-secret-key-change-in-production}"
             export ENV="${ENV:-development}"
-            export PORT="${PORT:-8080}"
+            export PORT="${PORT:-13000}"
 
             nohup go run cmd/api/main.go > "../../$log_file" 2>&1 &
             API_PID=$!
@@ -88,14 +88,14 @@ for service in "${!SERVICES[@]}"; do
         h5)
             # H5 前端服务
             cd "$service_dir"
-            export VITE_API_URL="${VITE_API_URL:-http://localhost:8080}"
+            export VITE_API_URL="${VITE_API_URL:-http://localhost:13000}"
 
             if [[ ! -d "node_modules" ]]; then
                 echo -e "${YELLOW}   📦 首次启动，安装依赖...${NC}"
                 yarn install --frozen-lockfile > /dev/null 2>&1
             fi
 
-            nohup yarn dev > "../../$log_file" 2>&1 &
+            nohup yarn dev --port 13001 > "../../$log_file" 2>&1 &
             H5_PID=$!
             echo "$H5_PID" > "../../$pid_file"
             cd ../..
@@ -107,14 +107,14 @@ for service in "${!SERVICES[@]}"; do
         admin)
             # Admin 后台服务
             cd "$service_dir"
-            export VITE_API_URL="${VITE_API_URL:-http://localhost:8080}"
+            export VITE_API_URL="${VITE_API_URL:-http://localhost:13000}"
 
             if [[ ! -d "node_modules" ]]; then
                 echo -e "${YELLOW}   📦 首次启动，安装依赖...${NC}"
                 yarn install --frozen-lockfile > /dev/null 2>&1
             fi
 
-            nohup yarn dev > "../../$log_file" 2>&1 &
+            nohup yarn dev --port 13002 > "../../$log_file" 2>&1 &
             ADMIN_PID=$!
             echo "$ADMIN_PID" > "../../$pid_file"
             cd ../..
@@ -151,9 +151,9 @@ done
 
 echo ""
 echo "🌐 访问地址："
-echo "   • API:   http://localhost:8080"
-echo "   • H5:    http://localhost:5173"
-echo "   • Admin: http://localhost:5174"
+echo "   • API:   http://localhost:13000"
+echo "   • H5:    http://localhost:13001"
+echo "   • Admin: http://localhost:13002"
 echo ""
 echo "💡 常用命令："
 echo "   • just dev-stop           - 停止所有服务"

@@ -53,7 +53,7 @@ for service in "${!SERVICES[@]}"; do
             if ! ps -p "$pid" > /dev/null 2>&1; then
                 echo -e "${GREEN}   ✓ ${service_name} 已停止${NC}"
                 rm -f "$pid_file"
-                ((stopped_count++))
+                stopped_count=$((stopped_count + 1))
                 break
             fi
             sleep 0.5
@@ -65,11 +65,11 @@ for service in "${!SERVICES[@]}"; do
             kill -9 "$pid" 2>/dev/null || true
             rm -f "$pid_file"
             echo -e "${GREEN}   ✓ ${service_name} 已强制停止${NC}"
-            ((stopped_count++))
+            stopped_count=$((stopped_count + 1))
         fi
     else
         echo -e "${RED}   ✗ 无法停止 ${service_name} (PID: $pid)${NC}"
-        ((failed_count++))
+        failed_count=$((failed_count + 1))
     fi
 
     echo ""

@@ -21,6 +21,7 @@ const DEFAULT_SETTINGS: ApiTestSettings = {
   autoSaveHistory: true,
   maxHistoryItems: 100,
   jsonViewerCollapsed: false,
+  customApiUrl: undefined,       // 留空使用运行时自动推断
 };
 
 const DEFAULT_STORAGE: ApiTestStorage = {

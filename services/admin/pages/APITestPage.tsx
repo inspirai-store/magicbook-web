@@ -4,22 +4,26 @@
  */
 
 import { useState, useCallback, useEffect } from 'react';
-import { Beaker, Variable, History, Trash2, RefreshCw } from 'lucide-react';
+import { Beaker, Variable, History, Trash2, RefreshCw, Settings, Globe, X } from 'lucide-react';
 import { EndpointBrowser } from '../components/api-test/EndpointBrowser';
 import { RequestBuilder } from '../components/api-test/RequestBuilder';
 import { ResponseViewer } from '../components/api-test/ResponseViewer';
 import { VariablePanel } from '../components/api-test/VariablePanel';
+import { getApiBaseUrl } from '../src/config';
 import {
   EndpointDefinition,
   SessionVariable,
   TestResult,
   RequestConfig,
+  ApiTestSettings,
   executeRequest,
   mergeVariables,
   loadVariables,
   saveVariables,
   loadHistory,
   saveHistory,
+  loadSettings,
+  saveSettings,
   TestHistory,
 } from '../src/api-test';
 
@@ -42,10 +46,15 @@ export function APITestPage() {
   // 执行历史
   const [history, setHistory] = useState<TestHistory[]>([]);
 
+  // 设置
+  const [settings, setSettings] = useState<ApiTestSettings | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
+
   // 加载持久化数据
   useEffect(() => {
     setVariables(loadVariables());
     setHistory(loadHistory());
+    setSettings(loadSettings());
   }, []);
 
   // 保存变量到 localStorage
@@ -71,10 +80,11 @@ export function APITestPage() {
       // 获取认证 token
       const adminToken = localStorage.getItem('admin_token') || undefined;
 
-      // 执行请求
+      // 执行请求（使用自定义 API URL 如果设置了的话）
       const result = await executeRequest(config, variables, {
         adminToken,
-        timeout: 30000,
+        timeout: settings?.defaultTimeout || 30000,
+        customApiUrl: settings?.customApiUrl,
       });
 
       setCurrentResult(result);
@@ -123,7 +133,7 @@ export function APITestPage() {
     } finally {
       setExecuting(false);
     }
-  }, [variables]);
+  }, [variables, settings]);
 
   // 提取变量
   const handleExtractVariable = useCallback((name: string, value: string, jsonPath: string) => {
@@ -200,6 +210,22 @@ export function APITestPage() {
 
         {/* 快捷操作 */}
         <div className="flex items-center gap-2">
+          {/* 当前 API 地址显示 */}
+          <div className="flex items-center gap-1.5 px-2 py-1 bg-slate-100 rounded text-[10px] text-slate-600">
+            <Globe className="w-3 h-3" />
+            <span className="font-mono max-w-[200px] truncate" title={settings?.customApiUrl || getApiBaseUrl()}>
+              {settings?.customApiUrl || getApiBaseUrl()}
+            </span>
+          </div>
+
+          <button
+            onClick={() => setShowSettings(true)}
+            className="px-2 py-1 text-[10px] text-slate-500 hover:text-primary hover:bg-primary/10 rounded transition-colors flex items-center gap-1"
+          >
+            <Settings className="w-3 h-3" />
+            设置
+          </button>
+
           <button
             onClick={() => {
               setVariables([]);
@@ -215,6 +241,19 @@ export function APITestPage() {
           </button>
         </div>
       </div>
+
+      {/* 设置面板 */}
+      {showSettings && settings && (
+        <SettingsPanel
+          settings={settings}
+          onSave={(newSettings) => {
+            setSettings(newSettings);
+            saveSettings(newSettings);
+            setShowSettings(false);
+          }}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
 
       {/* 主内容区 */}
       <div className="flex-1 flex gap-3 min-h-0">
@@ -368,6 +407,127 @@ function HistoryPanel({ history, onRestore, onClear }: HistoryPanelProps) {
             </div>
           </button>
         ))}
+      </div>
+    </div>
+  );
+}
+
+// 设置面板组件
+interface SettingsPanelProps {
+  settings: ApiTestSettings;
+  onSave: (settings: ApiTestSettings) => void;
+  onClose: () => void;
+}
+
+function SettingsPanel({ settings, onSave, onClose }: SettingsPanelProps) {
+  const [customApiUrl, setCustomApiUrl] = useState(settings.customApiUrl || '');
+  const [defaultTimeout, setDefaultTimeout] = useState(settings.defaultTimeout);
+  const detectedUrl = getApiBaseUrl();
+
+  const handleSave = () => {
+    onSave({
+      ...settings,
+      customApiUrl: customApiUrl.trim() || undefined,
+      defaultTimeout,
+    });
+  };
+
+  const presetUrls = [
+    { label: '自动推断', value: '' },
+    { label: 'Test 环境', value: 'https://book-api.inner.inspirai.store' },
+    { label: 'UAT 环境', value: 'https://book-api.uat.yunizeni.com' },
+    { label: 'Prod 环境', value: 'https://book-api.yunizeni.com' },
+    { label: '本地开发', value: 'http://localhost:8080' },
+  ];
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+      <div className="bg-white rounded-xl shadow-2xl w-[480px] max-h-[80vh] overflow-hidden">
+        {/* 标题栏 */}
+        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Settings className="w-5 h-5 text-primary" />
+            <h2 className="text-sm font-black text-slate-900">API 测试设置</h2>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1 text-slate-400 hover:text-slate-600 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* 内容 */}
+        <div className="p-5 space-y-5">
+          {/* API 地址设置 */}
+          <div className="space-y-3">
+            <label className="block text-xs font-bold text-slate-700">
+              API 基础地址
+            </label>
+            <div className="space-y-2">
+              <input
+                type="text"
+                value={customApiUrl}
+                onChange={(e) => setCustomApiUrl(e.target.value)}
+                placeholder={`留空使用自动推断: ${detectedUrl}`}
+                className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+              />
+              <div className="flex flex-wrap gap-1.5">
+                {presetUrls.map((preset) => (
+                  <button
+                    key={preset.value}
+                    onClick={() => setCustomApiUrl(preset.value)}
+                    className={`px-2 py-1 text-[10px] rounded-md transition-colors ${
+                      customApiUrl === preset.value
+                        ? 'bg-primary text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="text-[10px] text-slate-400">
+              当前自动推断地址: <code className="bg-slate-100 px-1 rounded">{detectedUrl}</code>
+            </p>
+          </div>
+
+          {/* 超时设置 */}
+          <div className="space-y-2">
+            <label className="block text-xs font-bold text-slate-700">
+              请求超时（毫秒）
+            </label>
+            <input
+              type="number"
+              value={defaultTimeout}
+              onChange={(e) => setDefaultTimeout(Number(e.target.value))}
+              min={1000}
+              max={120000}
+              step={1000}
+              className="w-32 px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+            />
+            <p className="text-[10px] text-slate-400">
+              建议值: 30000ms (30秒)
+            </p>
+          </div>
+        </div>
+
+        {/* 底部按钮 */}
+        <div className="px-5 py-4 border-t border-slate-100 flex items-center justify-end gap-2">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+          >
+            取消
+          </button>
+          <button
+            onClick={handleSave}
+            className="px-4 py-2 text-xs text-white bg-primary hover:bg-primary/90 rounded-lg transition-colors"
+          >
+            保存设置
+          </button>
+        </div>
       </div>
     </div>
   );

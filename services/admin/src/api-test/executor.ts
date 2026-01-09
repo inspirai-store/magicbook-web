@@ -26,6 +26,7 @@ export async function executeRequest(
     timeout?: number;
     adminToken?: string;
     cUserToken?: string;
+    customApiUrl?: string;        // 自定义 API 地址（优先级最高）
   }
 ): Promise<TestResult> {
   const startTime = new Date().toISOString();
@@ -42,8 +43,8 @@ export async function executeRequest(
       throw new Error(`路径参数未填写完整: ${path}`);
     }
 
-    // 3. 构建完整 URL
-    const baseUrl = getApiBaseUrl();
+    // 3. 构建完整 URL（优先使用自定义 URL）
+    const baseUrl = options?.customApiUrl?.trim() || getApiBaseUrl();
     const queryParams = new URLSearchParams();
 
     for (const p of config.queryParams) {
@@ -156,6 +157,7 @@ export async function executeScenario(
   options?: {
     adminToken?: string;
     cUserToken?: string;
+    customApiUrl?: string;
     onStepStart?: (stepIndex: number) => void;
     onStepComplete?: (stepIndex: number, result: TestResult) => void;
     onVariableExtracted?: (name: string, value: string) => void;
@@ -225,6 +227,7 @@ export async function executeScenario(
     const result = await executeRequest(config, currentVariables, {
       adminToken: options?.adminToken,
       cUserToken,
+      customApiUrl: options?.customApiUrl,
     });
 
     result.scenarioId = scenario.id;
