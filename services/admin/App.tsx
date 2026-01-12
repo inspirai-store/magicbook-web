@@ -12,6 +12,7 @@ import { AISettingsPage } from './pages/AISettingsPage';
 import { TasksPage } from './pages/TasksPage';
 import { CharactersPage } from './pages/CharactersPage';
 import { BatchTasksPage } from './pages/BatchTasksPage';
+import { ImportTasksPage } from './pages/ImportTasksPage';
 import { TagsPage } from './pages/TagsPage';
 import { APITestPage } from './pages/APITestPage';
 import { Layout } from './components/Layout';
@@ -22,7 +23,7 @@ const adminApi = new ApiClient({
   getAccessToken: () => localStorage.getItem('admin_token'),
 });
 
-export type AdminPage = 'books' | 'create' | 'edit' | 'characters' | 'tasks' | 'batch-tasks' | 'ai-settings' | 'tags' | 'api-test';
+export type AdminPage = 'books' | 'create' | 'edit' | 'characters' | 'tasks' | 'batch-tasks' | 'import-tasks' | 'ai-settings' | 'tags' | 'api-test';
 
 export default function App() {
   const [token, setToken] = useState<string | null>(localStorage.getItem('admin_token'));
@@ -63,6 +64,13 @@ export default function App() {
       loadBooks();
     }
   }, [token]);
+
+  // 每次切换到 books 页面时刷新数据
+  useEffect(() => {
+    if (token && currentPage === 'books') {
+      loadBooks();
+    }
+  }, [currentPage]);
 
   const handleLogin = (newToken: string) => {
     localStorage.setItem('admin_token', newToken);
@@ -210,6 +218,22 @@ export default function App() {
       )}
       {currentPage === 'batch-tasks' && (
         <BatchTasksPage
+          adminApi={adminApi}
+          onViewBook={async (bookId) => {
+            let book = books.find(b => b.id === bookId);
+            if (!book) {
+              const updatedBooks = await loadBooks();
+              book = updatedBooks.find(b => b.id === bookId);
+            }
+            if (book) {
+              setEditingBook(book);
+              setCurrentPage('edit');
+            }
+          }}
+        />
+      )}
+      {currentPage === 'import-tasks' && (
+        <ImportTasksPage
           adminApi={adminApi}
           onViewBook={async (bookId) => {
             let book = books.find(b => b.id === bookId);

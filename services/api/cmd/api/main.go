@@ -95,6 +95,7 @@ func main() {
 	// 启动任务 Worker
 	var taskWorker *worker.TaskWorker
 	var batchWorker *worker.BatchWorker
+	var importWorker *worker.ImportWorker
 	if store := handlers.GetObjectStore(); store != nil {
 		taskWorker = worker.NewTaskWorker(cfg, store)
 		taskWorker.Start()
@@ -104,6 +105,11 @@ func main() {
 		batchWorker = worker.NewBatchWorker(cfg, store)
 		batchWorker.Start()
 		log.Println("✅ Batch Worker 已启动")
+
+		// 启动导入任务 Worker（依赖对象存储）
+		importWorker = worker.NewImportWorker(cfg, store)
+		importWorker.Start()
+		log.Println("✅ Import Worker 已启动")
 	} else {
 		log.Printf("⚠️  Worker 未启动（对象存储未初始化）")
 	}
@@ -156,6 +162,11 @@ func main() {
 	if batchWorker != nil {
 		batchWorker.Stop()
 		log.Println("✅ Batch Worker 已停止")
+	}
+	// 停止 Import Worker
+	if importWorker != nil {
+		importWorker.Stop()
+		log.Println("✅ Import Worker 已停止")
 	}
 
 	// 给 HTTP 服务器 5 秒时间优雅关闭

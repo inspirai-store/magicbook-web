@@ -73,6 +73,8 @@ func AutoMigrate() error {
 		&BatchTask{},
 		&BatchTaskItem{},
 		&CharacterProfile{},
+		&ImportTask{},     // 导入任务
+		&ImportTaskItem{}, // 导入任务子项
 	)
 }
 

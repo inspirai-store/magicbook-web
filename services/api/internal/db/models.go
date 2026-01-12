@@ -389,3 +389,96 @@ type CharacterProfile struct {
 func (CharacterProfile) TableName() string {
 	return "character_profiles"
 }
+
+// ================== 导入任务相关模型 ==================
+
+// ImportTask 导入任务
+type ImportTask struct {
+	ID           uint       `gorm:"primarykey" json:"id"`
+	Status       string     `gorm:"not null;default:'pending';size:20;index" json:"status"` // pending, running, completed, failed, cancelled, cleaned
+	Phase        string     `gorm:"size:20" json:"phase"`                                   // 当前阶段：parsing, processing
+
+	// 文件信息
+	ZipFilename  string     `gorm:"not null;size:256" json:"zip_filename"`   // ZIP 文件名
+	ZipSize      int64      `gorm:"default:0" json:"zip_size"`               // ZIP 文件大小（字节）
+	ZipTempKey   string     `gorm:"size:512" json:"zip_temp_key,omitempty"`  // ZIP 临时存储 Key
+
+	// 进度信息
+	TotalItems   int        `gorm:"default:0" json:"total_items"`    // 总绘本数量
+	CurrentIndex int        `gorm:"default:0" json:"current_index"`  // 当前处理索引
+	SuccessCount int        `gorm:"default:0" json:"success_count"`  // 成功数量
+	FailedCount  int        `gorm:"default:0" json:"failed_count"`   // 失败数量
+
+	// 错误信息
+	ErrorMessage string     `gorm:"type:text" json:"error_message,omitempty"` // 错误信息
+
+	// 清理信息
+	CleanedAt    *time.Time `json:"cleaned_at,omitempty"` // 清理时间
+
+	// 创建者
+	CreatorID    uint       `gorm:"not null;index" json:"creator_id"` // 创建者（管理员 ID）
+
+	// 关联
+	Items        []ImportTaskItem `gorm:"foreignKey:ImportTaskID" json:"items,omitempty"`
+
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
+}
+
+// TableName 指定导入任务表名
+func (ImportTask) TableName() string {
+	return "import_tasks"
+}
+
+// ImportTaskItem 导入任务子项
+type ImportTaskItem struct {
+	ID           uint      `gorm:"primarykey" json:"id"`
+	ImportTaskID uint      `gorm:"not null;index" json:"import_task_id"` // 关联 import_tasks.id
+	ItemIndex    int       `gorm:"not null;index" json:"item_index"`     // 在任务中的序号（0-based）
+	Status       string    `gorm:"not null;default:'pending';size:20;index" json:"status"` // pending, running, completed, failed
+
+	// 绘本信息
+	BookFolder   string    `gorm:"not null;size:256" json:"book_folder"`     // ZIP 中的文件夹路径
+	BookTitle    string    `gorm:"size:128" json:"book_title,omitempty"`     // 绘本标题（从 manifest 解析）
+
+	// 结果引用
+	BookID       *uint     `gorm:"index" json:"book_id,omitempty"` // 创建的绘本 ID
+
+	// OSS 资源追踪（用于清理）
+	UploadedKeys string    `gorm:"type:text" json:"-"` // 已上传的 OSS Key 列表（JSON 数组）
+
+	// 错误信息
+	ErrorMessage string    `gorm:"type:text" json:"error_message,omitempty"` // 错误信息
+
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+// TableName 指定导入任务子项表名
+func (ImportTaskItem) TableName() string {
+	return "import_task_items"
+}
+
+// ImportTaskStatus 导入任务状态常量
+const (
+	ImportTaskStatusPending   = "pending"   // 待处理
+	ImportTaskStatusRunning   = "running"   // 运行中
+	ImportTaskStatusCompleted = "completed" // 已完成
+	ImportTaskStatusFailed    = "failed"    // 失败
+	ImportTaskStatusCancelled = "cancelled" // 已取消
+	ImportTaskStatusCleaned   = "cleaned"   // 已清理
+)
+
+// ImportTaskPhase 导入任务阶段常量
+const (
+	ImportTaskPhaseParsing    = "parsing"    // 解析文件
+	ImportTaskPhaseProcessing = "processing" // 处理绘本
+)
+
+// ImportTaskItemStatus 导入任务子项状态常量
+const (
+	ImportTaskItemStatusPending   = "pending"   // 待处理
+	ImportTaskItemStatusRunning   = "running"   // 运行中
+	ImportTaskItemStatusCompleted = "completed" // 已完成
+	ImportTaskItemStatusFailed    = "failed"    // 失败
+)

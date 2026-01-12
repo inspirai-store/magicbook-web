@@ -454,3 +454,63 @@ export interface FeedbackListResponse {
   page_size?: number;
 }
 
+// ================== 导入任务相关类型 ==================
+
+/**
+ * ImportTaskItem 导入任务子项
+ */
+export interface ImportTaskItem {
+  id: number;
+  import_task_id: number;
+  item_index: number;
+  status: 'pending' | 'running' | 'completed' | 'failed';
+  book_folder: string;
+  book_title?: string;
+  book_id?: number;
+  error_message?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * ImportTask 导入任务
+ */
+export interface ImportTask {
+  id: number;
+  status: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled' | 'cleaned';
+  phase?: 'parsing' | 'processing';
+  zip_filename: string;
+  zip_size: number;
+  zip_temp_key?: string;
+  total_items: number;
+  current_index: number;
+  success_count: number;
+  failed_count: number;
+  error_message?: string;
+  cleaned_at?: string;
+  creator_id: number;
+  items?: ImportTaskItem[];
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * 导入任务列表响应
+ */
+export interface ImportTaskListResponse {
+  items: ImportTask[];
+  total: number;
+}
+
+/**
+ * 清理导入任务响应
+ */
+export interface CleanupImportTaskResponse {
+  message: string;
+  id: number;
+  status: string;
+  deleted_books: number;
+  deleted_oss_objects: number;
+  cleaned_at?: string;
+}
+

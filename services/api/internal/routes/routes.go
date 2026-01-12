@@ -39,7 +39,18 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config) {
 			adminBooks.POST("/:id/check-fix", handlers.CheckAndFixBook(cfg))                       // 检查并修复缺失组件
 			adminBooks.GET("/:id/export", handlers.ExportBook(cfg))                                // 导出单个绘本
 			adminBooks.POST("/export", handlers.ExportBooks(cfg))                                  // 批量导出绘本
-			adminBooks.POST("/import", handlers.ImportBooks(cfg))                                  // 导入绘本
+			adminBooks.POST("/import", handlers.ImportBooks(cfg))                                  // 导入绘本（同步方式，保留兼容）
+		}
+
+		// 导入任务路由（异步任务方式，需要管理员 JWT）
+		adminImportTasks := api.Group("/admin/import-tasks", middleware.Auth(cfg))
+		{
+			adminImportTasks.POST("", handlers.CreateImportTask(cfg))
+			adminImportTasks.GET("", handlers.ListImportTasks())
+			adminImportTasks.GET("/:id", handlers.GetImportTask())
+			adminImportTasks.POST("/:id/cancel", handlers.CancelImportTask())
+			adminImportTasks.POST("/:id/cleanup", handlers.CleanupImportTask(cfg))
+			adminImportTasks.POST("/:id/items/:item_id/retry", handlers.RetryImportTaskItem())
 		}
 
 		// GenAI 代理路由（需要管理员 JWT）
@@ -179,6 +190,17 @@ func RegisterRoutesWithContainer(r *gin.Engine, cfg *config.Config, c *container
 			adminBooks.GET("/:id/export", handlers.ExportBook(cfg))
 			adminBooks.POST("/export", handlers.ExportBooks(cfg))
 			adminBooks.POST("/import", handlers.ImportBooks(cfg))
+		}
+
+		// 导入任务路由（异步任务方式，需要管理员 JWT）
+		adminImportTasks := api.Group("/admin/import-tasks", middleware.Auth(cfg))
+		{
+			adminImportTasks.POST("", handlers.CreateImportTask(cfg))
+			adminImportTasks.GET("", handlers.ListImportTasks())
+			adminImportTasks.GET("/:id", handlers.GetImportTask())
+			adminImportTasks.POST("/:id/cancel", handlers.CancelImportTask())
+			adminImportTasks.POST("/:id/cleanup", handlers.CleanupImportTask(cfg))
+			adminImportTasks.POST("/:id/items/:item_id/retry", handlers.RetryImportTaskItem())
 		}
 
 		// GenAI 代理路由（需要管理员 JWT）

@@ -1,18 +1,17 @@
-import React, { useState, useRef } from 'react';
-import { Book, ApiClient, exportBooks, exportBook, importBooks } from '../src/core.ts';
-import { 
-  RefreshCw, 
-  Plus, 
-  BookOpen, 
-  Trash2, 
-  Edit3, 
+import React, { useState } from 'react';
+import { Book, ApiClient, exportBooks, exportBook } from '../src/core.ts';
+import {
+  RefreshCw,
+  Plus,
+  BookOpen,
+  Trash2,
+  Edit3,
   Send,
   MoreVertical,
   Clock,
   User as UserIcon,
   Tag,
   Download,
-  Upload,
   Check,
   Wand2
 } from 'lucide-react';
@@ -67,8 +66,6 @@ export function BooksPage({ books, loading, adminApi, onRefresh, onPublish, onDe
   const [deleting, setDeleting] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [fixing, setFixing] = useState(false);
-  const [importing, setImporting] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const toggleSelect = (id: number) => {
     setSelectedIds(prev => 
@@ -163,28 +160,6 @@ export function BooksPage({ books, loading, adminApi, onRefresh, onPublish, onDe
     }
   };
 
-  const handleImportClick = () => {
-    fileInputRef.current?.click();
-  };
-
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setImporting(true);
-    try {
-      const resp = await importBooks(adminApi, file);
-      alert(resp.message);
-      onRefresh();
-    } catch (error) {
-      console.error('导入失败:', error);
-      alert('导入失败');
-    } finally {
-      setImporting(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
-  };
-
   return (
     <div className="space-y-2">
       {/* 顶部标题栏 */}
@@ -254,22 +229,6 @@ export function BooksPage({ books, loading, adminApi, onRefresh, onPublish, onDe
           )}
 
           <div className="w-px h-4 bg-slate-200 mx-1" />
-
-          <button
-            onClick={handleImportClick}
-            disabled={importing}
-            className="btn-ghost flex items-center gap-1 px-2 py-1 text-[10px] text-slate-600 border-slate-200"
-          >
-            <Upload className={`w-3 h-3 ${importing ? 'animate-pulse' : ''}`} />
-            导入
-          </button>
-          <input 
-            type="file" 
-            ref={fileInputRef} 
-            onChange={handleFileChange} 
-            accept=".zip" 
-            className="hidden" 
-          />
 
           <button
             onClick={onRefresh}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/minio/minio-go/v7"
@@ -191,13 +192,35 @@ func (m *MinIOStore) EnsureBucket(ctx context.Context, bucket string) error {
 // GetPublicURL 获取对象的公开访问 URL
 // 前提：bucket 已设置公开读策略
 // 使用 publicEndpoint 生成 URL，如果未配置则使用 endpoint
+// 注意：阿里云 OSS 的 URL 格式为 <bucket>.oss-<region>.aliyuncs.com/<object>
+//       bucket 已在子域名中，不需要在路径中再加
 func (m *MinIOStore) GetPublicURL(bucket, objectKey string) string {
+	endpoint := m.publicEndpoint
+
+	// 检测是否是阿里云 OSS 格式（bucket 已在子域名中）
+	// 格式：https://<bucket>.oss-<region>.aliyuncs.com
+	isAliyunOSS := strings.Contains(endpoint, ".oss-") && strings.Contains(endpoint, ".aliyuncs.com")
+
+	// 如果 endpoint 已包含 scheme，直接使用（避免双重 https:// 问题）
+	if strings.HasPrefix(endpoint, "http://") || strings.HasPrefix(endpoint, "https://") {
+		if isAliyunOSS {
+			// 阿里云 OSS：bucket 已在子域名中，不加到路径
+			return fmt.Sprintf("%s/%s", endpoint, objectKey)
+		}
+		return fmt.Sprintf("%s/%s/%s", endpoint, bucket, objectKey)
+	}
+
+	// 否则根据 useSSL 添加 scheme
 	scheme := "http"
 	if m.useSSL {
 		scheme = "https"
 	}
+	if isAliyunOSS {
+		// 阿里云 OSS：bucket 已在子域名中，不加到路径
+		return fmt.Sprintf("%s://%s/%s", scheme, endpoint, objectKey)
+	}
 	// 返回标准的 S3 对象访问 URL，使用公开访问端点
-	return fmt.Sprintf("%s://%s/%s/%s", scheme, m.publicEndpoint, bucket, objectKey)
+	return fmt.Sprintf("%s://%s/%s/%s", scheme, endpoint, bucket, objectKey)
 }
 
 // PutObjectBatch 批量上传对象

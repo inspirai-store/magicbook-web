@@ -311,6 +311,294 @@
         "deps",
         "builder"
       ]
+    },
+    {
+      "service": "api",
+      "env": "uat",
+      "build_id": "1767960854",
+      "timestamp": "2026-01-09T12:14:14Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "h5",
+      "env": "uat",
+      "build_id": "1767960862",
+      "timestamp": "2026-01-09T12:14:22Z",
+      "build_time": 2,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "admin",
+      "env": "uat",
+      "build_id": "1767960870",
+      "timestamp": "2026-01-09T12:14:30Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "api",
+      "env": "uat",
+      "build_id": "1768202093",
+      "timestamp": "2026-01-12T07:14:53Z",
+      "build_time": 17,
+      "cache_hit": 2,
+      "cache_miss": 1,
+      "cache_hit_rate": 66,
+      "time_saved": 240,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
+    },
+    {
+      "service": "h5",
+      "env": "uat",
+      "build_id": "1768202106",
+      "timestamp": "2026-01-12T07:15:06Z",
+      "build_time": 3,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "admin",
+      "env": "uat",
+      "build_id": "1768202115",
+      "timestamp": "2026-01-12T07:15:15Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "api",
+      "env": "uat",
+      "build_id": "1768211837",
+      "timestamp": "2026-01-12T09:57:17Z",
+      "build_time": 17,
+      "cache_hit": 2,
+      "cache_miss": 1,
+      "cache_hit_rate": 66,
+      "time_saved": 240,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
+    },
+    {
+      "service": "h5",
+      "env": "uat",
+      "build_id": "1768211846",
+      "timestamp": "2026-01-12T09:57:26Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "admin",
+      "env": "uat",
+      "build_id": "1768211854",
+      "timestamp": "2026-01-12T09:57:34Z",
+      "build_time": 0,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "api",
+      "env": "uat",
+      "build_id": "1768212486",
+      "timestamp": "2026-01-12T10:08:06Z",
+      "build_time": 15,
+      "cache_hit": 2,
+      "cache_miss": 1,
+      "cache_hit_rate": 66,
+      "time_saved": 240,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
+    },
+    {
+      "service": "api",
+      "env": "uat",
+      "build_id": "1768212861",
+      "timestamp": "2026-01-12T10:14:21Z",
+      "build_time": 16,
+      "cache_hit": 2,
+      "cache_miss": 1,
+      "cache_hit_rate": 66,
+      "time_saved": 240,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
+    },
+    {
+      "service": "api",
+      "env": "uat",
+      "build_id": "1768214033",
+      "timestamp": "2026-01-12T10:33:53Z",
+      "build_time": 17,
+      "cache_hit": 2,
+      "cache_miss": 1,
+      "cache_hit_rate": 66,
+      "time_saved": 240,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
+    },
+    {
+      "service": "api",
+      "env": "uat",
+      "build_id": "1768217827",
+      "timestamp": "2026-01-12T11:37:07Z",
+      "build_time": 16,
+      "cache_hit": 2,
+      "cache_miss": 1,
+      "cache_hit_rate": 66,
+      "time_saved": 240,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
+    },
+    {
+      "service": "h5",
+      "env": "uat",
+      "build_id": "1768217837",
+      "timestamp": "2026-01-12T11:37:17Z",
+      "build_time": 2,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "admin",
+      "env": "uat",
+      "build_id": "1768217851",
+      "timestamp": "2026-01-12T11:37:31Z",
+      "build_time": 7,
+      "cache_hit": 2,
+      "cache_miss": 1,
+      "cache_hit_rate": 66,
+      "time_saved": 240,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
+    },
+    {
+      "service": "api",
+      "env": "uat",
+      "build_id": "1768218300",
+      "timestamp": "2026-01-12T11:45:00Z",
+      "build_time": 17,
+      "cache_hit": 2,
+      "cache_miss": 1,
+      "cache_hit_rate": 66,
+      "time_saved": 240,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
+    },
+    {
+      "service": "h5",
+      "env": "uat",
+      "build_id": "1768218308",
+      "timestamp": "2026-01-12T11:45:08Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "admin",
+      "env": "uat",
+      "build_id": "1768218316",
+      "timestamp": "2026-01-12T11:45:16Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "api",
+      "env": "uat",
+      "build_id": "1768218486",
+      "timestamp": "2026-01-12T11:48:06Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "h5",
+      "env": "uat",
+      "build_id": "1768218495",
+      "timestamp": "2026-01-12T11:48:15Z",
+      "build_time": 2,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "admin",
+      "env": "uat",
+      "build_id": "1768218509",
+      "timestamp": "2026-01-12T11:48:29Z",
+      "build_time": 7,
+      "cache_hit": 2,
+      "cache_miss": 1,
+      "cache_hit_rate": 66,
+      "time_saved": 240,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
     }
   ]
 }

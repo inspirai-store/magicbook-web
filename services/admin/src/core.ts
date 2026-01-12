@@ -13,4 +13,5 @@ export * from './api/charactersApi';
 export * from './api/booksApi';
 export * from './api/tagsApi';
 export * from './api/exportApi';
+export * from './api/importTasksApi';
 export * from './services/favoriteService';

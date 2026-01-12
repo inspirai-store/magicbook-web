@@ -11,9 +11,9 @@
       "created": "2026-01-09T09:13:14Z"
     },
     "build": {
-      "hash": "90106b0ab850031a8153b76baa3e1e777fd26b0cdd85a676755e146e447fadb5",
-      "tag": "yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api:build-90106b0ab850",
-      "created": "2026-01-09T09:13:28Z"
+      "hash": "ead4c9b976bff407a81d83aa671860fcd5c70ce8f19f754edd9a0e9ecc95e620",
+      "tag": "yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api:build-ead4c9b976bf",
+      "created": "2026-01-12T11:44:59Z"
     }
   },
   "h5": {
@@ -45,9 +45,9 @@
       "created": "2026-01-09T09:15:58Z"
     },
     "build": {
-      "hash": "45856d96a3385221239402cc25930a7816f4854cab0f50e7a7de22c6290511af",
-      "tag": "yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-admin:build-45856d96a338",
-      "created": "2026-01-09T12:11:33Z"
+      "hash": "23859d8cdd69c6aa3b004ae31ecddad7f675e700f8a51ee69bc33d704d579cc1",
+      "tag": "yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-admin:build-23859d8cdd69",
+      "created": "2026-01-12T11:48:28Z"
     }
   }
 }

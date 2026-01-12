@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"path"
 	"strings"
@@ -45,60 +46,53 @@ func ImportBooks(cfg *config.Config) gin.HandlerFunc {
 			return
 		}
 
-		// 收集文件夹
-		folders := make(map[string][]*zip.File)
-		for _, zf := range zr.File {
-			// ZIP 内部路径应始终使用 path 处理，强制使用正斜杠
+		// 收集所有文件和识别绘本根目录
+		allFiles := zr.File
+		bookRoots := make(map[string]bool) // 存储包含 manifest.json 的目录
+
+		// 第一遍：找出所有包含 manifest.json 的目录（这些是绘本根目录）
+		for _, zf := range allFiles {
 			cleanName := path.Clean(zf.Name)
-			dir := path.Dir(cleanName)
-			if dir == "." || dir == "/" {
-				dir = ""
+			if path.Base(cleanName) == "manifest.json" {
+				dir := path.Dir(cleanName)
+				if dir == "." {
+					dir = ""
+				}
+				bookRoots[dir] = true
 			}
-			folders[dir] = append(folders[dir], zf)
 		}
 
 		// 如果根目录下有 manifest.json，说明是单个绘本导出
-		if _, ok := folders[""]; ok {
-			hasManifest := false
-			for _, zf := range folders[""] {
-				if path.Base(zf.Name) == "manifest.json" {
-					hasManifest = true
-					break
-				}
-			}
-			if hasManifest {
-				if err := importSingleBook(c.Request.Context(), cfg, folders[""], "", creatorID); err != nil {
-					c.JSON(http.StatusInternalServerError, gin.H{"error": "导入失败: " + err.Error()})
-					return
-				}
-				c.JSON(http.StatusOK, gin.H{"message": "导入成功"})
+		if bookRoots[""] {
+			if err := importSingleBook(c.Request.Context(), cfg, allFiles, "", creatorID); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "导入失败: " + err.Error()})
 				return
 			}
+			c.JSON(http.StatusOK, gin.H{"message": "导入成功"})
+			return
 		}
 
-		// 否则，遍历每个子文件夹导入
+		// 否则，遍历每个绘本根目录导入
 		successCount := 0
 		errors := []string{}
-		for dir, files := range folders {
-			if dir == "" {
+		for bookRoot := range bookRoots {
+			if bookRoot == "" {
 				continue
 			}
-			// 检查子文件夹下是否有 manifest.json
-			hasManifest := false
-			manifestPath := path.Join(dir, "manifest.json")
-			for _, zf := range files {
-				if path.Clean(zf.Name) == manifestPath {
-					hasManifest = true
-					break
+
+			// 收集该绘本目录下的所有文件（包括子目录）
+			prefix := bookRoot + "/"
+			var bookFiles []*zip.File
+			for _, zf := range allFiles {
+				if strings.HasPrefix(zf.Name, prefix) || zf.Name == bookRoot {
+					bookFiles = append(bookFiles, zf)
 				}
 			}
 
-			if hasManifest {
-				if err := importSingleBook(c.Request.Context(), cfg, files, dir+"/", creatorID); err != nil {
-					errors = append(errors, fmt.Sprintf("文件夹 %s 导入失败: %v", dir, err))
-				} else {
-					successCount++
-				}
+			if err := importSingleBook(c.Request.Context(), cfg, bookFiles, prefix, creatorID); err != nil {
+				errors = append(errors, fmt.Sprintf("文件夹 %s 导入失败: %v", bookRoot, err))
+			} else {
+				successCount++
 			}
 		}
 
@@ -112,10 +106,13 @@ func ImportBooks(cfg *config.Config) gin.HandlerFunc {
 
 // importSingleBook 导入单个绘本逻辑
 func importSingleBook(ctx context.Context, cfg *config.Config, files []*zip.File, prefix string, creatorID uint) error {
+	log.Printf("[Import] 开始导入绘本，prefix=%s, 文件数=%d", prefix, len(files))
+
 	var manifest ExportBookManifest
 	fileMap := make(map[string]*zip.File)
 	for _, f := range files {
 		fileMap[f.Name] = f
+		log.Printf("[Import] 文件: %s", f.Name)
 	}
 
 	// 1. 读取 manifest
@@ -153,19 +150,28 @@ func importSingleBook(ctx context.Context, cfg *config.Config, files []*zip.File
 	// 3.1 封面图
 	coverFile := ""
 	for name := range fileMap {
-		if path.Base(name) == "cover.png" || path.Base(name) == "cover.jpg" || path.Base(name) == "cover.jpeg" || path.Base(name) == "cover.webp" {
+		baseName := path.Base(name)
+		if baseName == "cover.png" || baseName == "cover.jpg" || baseName == "cover.jpeg" || baseName == "cover.webp" {
 			coverFile = name
+			log.Printf("[Import] 找到封面文件: %s", name)
 			break
 		}
 	}
 	if coverFile != "" {
-		data, _ := readFileFromZip(fileMap[coverFile])
-		ext := getExtension(coverFile, "png")
-		uploads = append(uploads, storage.ObjectUpload{
-			Key:         contentKeyPrefix + "cover." + ext,
-			Data:        data,
-			ContentType: getMimeType(ext),
-		})
+		data, err := readFileFromZip(fileMap[coverFile])
+		if err != nil {
+			log.Printf("[Import] ❌ 读取封面文件失败: %v", err)
+		} else {
+			log.Printf("[Import] 封面文件大小: %d bytes", len(data))
+			ext := getExtension(coverFile, "png")
+			uploads = append(uploads, storage.ObjectUpload{
+				Key:         contentKeyPrefix + "cover." + ext,
+				Data:        data,
+				ContentType: getMimeType(ext),
+			})
+		}
+	} else {
+		log.Printf("[Import] ⚠️ 未找到封面文件")
 	}
 
 	// 3.2 遍历每一页
@@ -217,9 +223,19 @@ func importSingleBook(ctx context.Context, cfg *config.Config, files []*zip.File
 	}
 
 	// 执行批量上传
+	log.Printf("[Import] 准备上传 %d 个文件到 bucket=%s", len(uploads), cfg.MinIOBucket)
+	for _, u := range uploads {
+		log.Printf("[Import] 待上传: %s (size=%d, type=%s)", u.Key, len(u.Data), u.ContentType)
+	}
+	if objectStore == nil {
+		log.Printf("[Import] ❌ objectStore 为 nil，无法上传")
+		return fmt.Errorf("对象存储未初始化")
+	}
 	if err := objectStore.PutObjectBatch(ctx, cfg.MinIOBucket, uploads); err != nil {
+		log.Printf("[Import] ❌ 批量上传失败: %v", err)
 		return err
 	}
+	log.Printf("[Import] ✅ 批量上传成功")
 
 	// 4. 创建数据库记录
 	book := db.Book{
