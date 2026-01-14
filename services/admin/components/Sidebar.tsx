@@ -11,7 +11,8 @@ import {
   Layers,
   Tag as TagIcon,
   Beaker,
-  Upload
+  Upload,
+  Network
 } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -48,6 +49,7 @@ export function Sidebar({
     { id: 'import-tasks', label: '导入任务', icon: Upload },
     { id: 'tags', label: '标签管理', icon: TagIcon },
     { id: 'api-test', label: 'API 测试', icon: Beaker },
+    { id: 'tunnel-endpoints', label: '隧道节点', icon: Network },
     { id: 'ai-settings', label: 'AI 设置', icon: Settings },
   ];
 

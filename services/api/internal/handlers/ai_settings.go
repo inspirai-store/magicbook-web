@@ -3,22 +3,29 @@ package handlers
 import (
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/yuni-ai/magic-book/internal/ai"
 	"github.com/yuni-ai/magic-book/internal/db"
+	"gorm.io/gorm"
 )
 
 // ================== AI 提供商管理 ==================
 
 // ProviderResponse 提供商响应（隐藏 API Key 具体值）
 type ProviderResponse struct {
-	ID          uint   `json:"id"`
-	Name        string `json:"name"`
-	DisplayName string `json:"display_name"`
-	HasAPIKey   bool   `json:"has_api_key"`
-	APIBaseURL  string `json:"api_base_url"`
-	IsEnabled   bool   `json:"is_enabled"`
+	ID                uint   `json:"id"`
+	Name              string `json:"name"`
+	DisplayName       string `json:"display_name"`
+	HasAPIKey         bool   `json:"has_api_key"`
+	APIBaseURL        string `json:"api_base_url"`
+	IsEnabled         bool   `json:"is_enabled"`
+	UseTunnel         bool   `json:"use_tunnel"`
+	TunnelEndpointIDs string `json:"tunnel_endpoint_ids"`
+	LastTestAt        string `json:"last_test_at,omitempty"`
+	LastTestStatus    string `json:"last_test_status,omitempty"`
+	LastTestError     string `json:"last_test_error,omitempty"`
 }
 
 // GetAIProviders 获取所有 AI 提供商配置
@@ -34,13 +41,22 @@ func GetAIProviders() gin.HandlerFunc {
 		// 转换为响应格式（隐藏 API Key）
 		result := make([]ProviderResponse, len(providers))
 		for i, p := range providers {
+			var lastTestAt string
+			if p.LastTestAt != nil {
+				lastTestAt = p.LastTestAt.Format("2006-01-02 15:04:05")
+			}
 			result[i] = ProviderResponse{
-				ID:          p.ID,
-				Name:        p.Name,
-				DisplayName: p.DisplayName,
-				HasAPIKey:   p.HasAPIKey(),
-				APIBaseURL:  p.APIBaseURL,
-				IsEnabled:   p.IsEnabled,
+				ID:                p.ID,
+				Name:              p.Name,
+				DisplayName:       p.DisplayName,
+				HasAPIKey:         p.HasAPIKey(),
+				APIBaseURL:        p.APIBaseURL,
+				IsEnabled:         p.IsEnabled,
+				UseTunnel:         p.UseTunnel,
+				TunnelEndpointIDs: p.TunnelEndpointIDs,
+				LastTestAt:        lastTestAt,
+				LastTestStatus:    p.LastTestStatus,
+				LastTestError:     p.LastTestError,
 			}
 		}
 
@@ -50,9 +66,11 @@ func GetAIProviders() gin.HandlerFunc {
 
 // UpdateProviderRequest 更新提供商请求
 type UpdateProviderRequest struct {
-	APIKey     string `json:"api_key"`
-	APIBaseURL string `json:"api_base_url"`
-	IsEnabled  *bool  `json:"is_enabled"`
+	APIKey            string `json:"api_key"`
+	APIBaseURL        string `json:"api_base_url"`
+	IsEnabled         *bool  `json:"is_enabled"`
+	UseTunnel         *bool  `json:"use_tunnel"`
+	TunnelEndpointIDs string `json:"tunnel_endpoint_ids"`
 }
 
 // UpdateAIProvider 更新 AI 提供商配置
@@ -72,7 +90,7 @@ func UpdateAIProvider() gin.HandlerFunc {
 		}
 
 		// 更新数据库
-		updates := map[string]interface{}{}
+		updates := map[string]any{}
 		if req.APIKey != "" {
 			updates["api_key"] = req.APIKey
 		}
@@ -81,6 +99,13 @@ func UpdateAIProvider() gin.HandlerFunc {
 		}
 		if req.IsEnabled != nil {
 			updates["is_enabled"] = *req.IsEnabled
+		}
+		if req.UseTunnel != nil {
+			updates["use_tunnel"] = *req.UseTunnel
+		}
+		// TunnelEndpointIDs 允许设置为空字符串（清除配置）
+		if req.TunnelEndpointIDs != "" || req.UseTunnel != nil {
+			updates["tunnel_endpoint_ids"] = req.TunnelEndpointIDs
 		}
 
 		if len(updates) == 0 {
@@ -507,5 +532,184 @@ func GetProviderModels() gin.HandlerFunc {
 		}
 
 		c.JSON(http.StatusOK, gin.H{"models": models})
+	}
+}
+
+// ================== Provider 连接测试 ==================
+
+// TestProviderConnectionRequest 测试 Provider 连接请求
+type TestProviderConnectionRequest struct {
+	TestType string `json:"test_type"` // direct（直连）、tunnel（隧道）、all（全部）
+}
+
+// TestProviderConnectionResponse 测试 Provider 连接响应
+type TestProviderConnectionResponse struct {
+	DirectTest *ConnectionTestResult `json:"direct_test,omitempty"`
+	TunnelTest *ConnectionTestResult `json:"tunnel_test,omitempty"`
+}
+
+// ConnectionTestResult 连接测试结果
+type ConnectionTestResult struct {
+	Success bool   `json:"success"`
+	Latency int64  `json:"latency"` // 毫秒
+	Error   string `json:"error,omitempty"`
+}
+
+// TestProviderConnectionHandler 测试 Provider 连接处理器
+type TestProviderConnectionHandler struct {
+	db               *gorm.DB
+	tunnelHMACSecret string
+}
+
+// NewTestProviderConnectionHandler 创建测试 Provider 连接处理器
+func NewTestProviderConnectionHandler(database *gorm.DB, tunnelHMACSecret string) *TestProviderConnectionHandler {
+	return &TestProviderConnectionHandler{
+		db:               database,
+		tunnelHMACSecret: tunnelHMACSecret,
+	}
+}
+
+// TestProviderConnection 测试 Provider 连接
+// POST /api/admin/ai/providers/:id/test-connection
+func (h *TestProviderConnectionHandler) TestProviderConnection(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "无效的 ID"})
+		return
+	}
+
+	var provider db.AIProvider
+	if err := h.db.First(&provider, id).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			c.JSON(http.StatusNotFound, gin.H{"error": "提供商不存在"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "获取提供商失败"})
+		return
+	}
+
+	if provider.APIKey == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请先配置 API Key"})
+		return
+	}
+
+	var req TestProviderConnectionRequest
+	c.ShouldBindJSON(&req) // 可选参数
+
+	testType := req.TestType
+	if testType == "" {
+		testType = "all" // 默认测试全部
+	}
+
+	response := TestProviderConnectionResponse{}
+	now := time.Now()
+
+	// 测试直连
+	if testType == "direct" || testType == "all" {
+		result := h.testDirectConnection(c, &provider)
+		response.DirectTest = result
+	}
+
+	// 测试隧道
+	if (testType == "tunnel" || testType == "all") && provider.UseTunnel && provider.TunnelEndpointIDs != "" {
+		result := h.testTunnelConnection(c, &provider)
+		response.TunnelTest = result
+	}
+
+	// 更新测试状态
+	testStatus := "success"
+	testError := ""
+	if response.DirectTest != nil && !response.DirectTest.Success {
+		testStatus = "failed"
+		testError = response.DirectTest.Error
+	}
+	if response.TunnelTest != nil && !response.TunnelTest.Success {
+		testStatus = "failed"
+		if testError != "" {
+			testError += "; "
+		}
+		testError += "隧道: " + response.TunnelTest.Error
+	}
+
+	h.db.Model(&provider).Updates(map[string]any{
+		"last_test_at":     &now,
+		"last_test_status": testStatus,
+		"last_test_error":  testError,
+	})
+
+	c.JSON(http.StatusOK, response)
+}
+
+// testDirectConnection 测试直连
+func (h *TestProviderConnectionHandler) testDirectConnection(c *gin.Context, provider *db.AIProvider) *ConnectionTestResult {
+	start := time.Now()
+
+	var err error
+	switch provider.Name {
+	case db.AIProviderGemini:
+		p := ai.NewGeminiProvider(provider.APIKey, provider.APIBaseURL)
+		_, err = p.ListModels(c.Request.Context())
+	case db.AIProviderOpenAI:
+		p := ai.NewOpenAIProvider(provider.APIKey, provider.APIBaseURL)
+		_, err = p.ListModels(c.Request.Context())
+	default:
+		return &ConnectionTestResult{
+			Success: false,
+			Latency: time.Since(start).Milliseconds(),
+			Error:   "暂不支持该提供商的连接测试",
+		}
+	}
+
+	latency := time.Since(start).Milliseconds()
+	if err != nil {
+		return &ConnectionTestResult{
+			Success: false,
+			Latency: latency,
+			Error:   err.Error(),
+		}
+	}
+
+	return &ConnectionTestResult{
+		Success: true,
+		Latency: latency,
+	}
+}
+
+// testTunnelConnection 测试隧道连接
+func (h *TestProviderConnectionHandler) testTunnelConnection(c *gin.Context, provider *db.AIProvider) *ConnectionTestResult {
+	start := time.Now()
+
+	if h.tunnelHMACSecret == "" {
+		return &ConnectionTestResult{
+			Success: false,
+			Latency: time.Since(start).Milliseconds(),
+			Error:   "隧道 HMAC 密钥未配置",
+		}
+	}
+
+	tunnelClient, err := ai.NewTunnelClientFromDB(h.tunnelHMACSecret, provider.TunnelEndpointIDs)
+	if err != nil {
+		return &ConnectionTestResult{
+			Success: false,
+			Latency: time.Since(start).Milliseconds(),
+			Error:   "创建隧道客户端失败: " + err.Error(),
+		}
+	}
+
+	result, err := tunnelClient.TestConnection(c.Request.Context(), provider.Name)
+	latency := time.Since(start).Milliseconds()
+	if err != nil {
+		return &ConnectionTestResult{
+			Success: false,
+			Latency: latency,
+			Error:   err.Error(),
+		}
+	}
+
+	return &ConnectionTestResult{
+		Success: result.Success,
+		Latency: result.Latency,
+		Error:   result.Error,
 	}
 }

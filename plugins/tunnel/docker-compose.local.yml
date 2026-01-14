@@ -1,0 +1,34 @@
+# 本地开发用 Docker Compose
+# 使用方法: docker-compose -f docker-compose.local.yml up -d
+
+version: '3.8'
+
+services:
+  tunnel:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ai-tunnel-local
+    ports:
+      - "13010:13010"
+    environment:
+      - SERVER_ADDR=:13010
+      # 本地开发用 API Key
+      - AUTH_API_KEYS=tunnel-local-key:local:gemini|openai|claude|deepseek:10000
+      # 本地开发用 HMAC 密钥（与后端配置一致）
+      - AUTH_HMAC_SECRET=local-dev-hmac-secret-123
+      - AUTH_TIMESTAMP_TOLERANCE=300
+      # AI 提供商端点
+      - GEMINI_BASE_URL=https://generativelanguage.googleapis.com
+      - OPENAI_BASE_URL=https://api.openai.com
+      - CLAUDE_BASE_URL=https://api.anthropic.com
+      - DEEPSEEK_BASE_URL=https://api.deepseek.com
+      # 日志配置
+      - LOG_LEVEL=debug
+      - LOG_FORMAT=text
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:13010/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3

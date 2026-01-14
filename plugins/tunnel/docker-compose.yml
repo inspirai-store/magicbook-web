@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  tunnel:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ai-tunnel
+    ports:
+      - "8080:8080"
+    environment:
+      - SERVER_ADDR=:8080
+      # API Keys 格式: key:name:providers:limit（多个用逗号分隔，providers 用 | 分隔）
+      - AUTH_API_KEYS=${AUTH_API_KEYS:-tunnel-dev-key:dev:gemini|openai:1000}
+      - AUTH_HMAC_SECRET=${AUTH_HMAC_SECRET:-your-hmac-secret-change-in-production}
+      - AUTH_TIMESTAMP_TOLERANCE=300
+      # AI 提供商端点（可选覆盖）
+      - GEMINI_BASE_URL=https://generativelanguage.googleapis.com
+      - OPENAI_BASE_URL=https://api.openai.com
+      - CLAUDE_BASE_URL=https://api.anthropic.com
+      - DEEPSEEK_BASE_URL=https://api.deepseek.com
+      # 日志配置
+      - LOG_LEVEL=info
+      - LOG_FORMAT=json
+    volumes:
+      # 可选：挂载配置文件
+      # - ./config.yaml:/app/config.yaml:ro
+      - /etc/localtime:/etc/localtime:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    networks:
+      - tunnel-network
+
+networks:
+  tunnel-network:
+    driver: bridge

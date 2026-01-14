@@ -181,9 +181,19 @@ type AIProvider struct {
 	APIKey      string         `gorm:"size:512" json:"-"`                        // 加密存储的 API Key（不返回给前端）
 	APIBaseURL  string         `gorm:"size:256" json:"api_base_url"`             // 自定义 API 地址（可选）
 	IsEnabled   bool           `gorm:"default:true" json:"is_enabled"`           // 是否启用
-	CreatedAt   time.Time      `json:"created_at"`
-	UpdatedAt   time.Time      `json:"updated_at"`
-	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`
+
+	// 隧道配置
+	UseTunnel         bool   `gorm:"default:false" json:"use_tunnel"`           // 是否使用隧道
+	TunnelEndpointIDs string `gorm:"size:256" json:"tunnel_endpoint_ids"`       // 隧道节点 ID 列表（逗号分隔）
+
+	// 测试状态
+	LastTestAt     *time.Time `json:"last_test_at,omitempty"`              // 最后测试时间
+	LastTestStatus string     `gorm:"size:20" json:"last_test_status"`     // 最后测试状态: success, failed
+	LastTestError  string     `gorm:"size:512" json:"last_test_error"`     // 最后测试错误信息
+
+	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
+	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
 // TableName 指定 AI 提供商表名
@@ -252,6 +262,39 @@ const (
 	AIProviderClaude   = "claude"
 	AIProviderDeepSeek = "deepseek"
 )
+
+// ================== 隧道服务相关模型 ==================
+
+// TunnelEndpoint 隧道节点配置表
+type TunnelEndpoint struct {
+	ID       uint           `gorm:"primarykey" json:"id"`
+	Name     string         `gorm:"uniqueIndex;not null;size:64" json:"name"` // 节点名称
+	Endpoint string         `gorm:"not null;size:256" json:"endpoint"`        // 节点地址（如 https://tunnel.example.com）
+	APIKey   string         `gorm:"size:256" json:"-"`                        // 隧道认证密钥（不返回给前端）
+	Priority int            `gorm:"default:0" json:"priority"`                // 优先级（越大越优先）
+	IsEnabled bool          `gorm:"default:true" json:"is_enabled"`           // 是否启用
+	Region   string         `gorm:"size:32" json:"region"`                    // 区域标识（如：香港、日本、美国）
+
+	// 健康状态
+	IsHealthy      bool       `gorm:"default:true" json:"is_healthy"`                  // 是否健康
+	LastCheckAt    *time.Time `json:"last_check_at,omitempty"`                         // 最后检查时间
+	LastCheckError string     `gorm:"size:512" json:"last_check_error,omitempty"`      // 最后检查错误
+	FailCount      int        `gorm:"default:0" json:"fail_count"`                     // 连续失败次数
+
+	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
+	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
+}
+
+// TableName 指定隧道节点表名
+func (TunnelEndpoint) TableName() string {
+	return "tunnel_endpoints"
+}
+
+// HasAPIKey 返回是否已配置 API Key
+func (t *TunnelEndpoint) HasAPIKey() bool {
+	return t.APIKey != ""
+}
 
 // ================== 生成任务相关模型 ==================
 

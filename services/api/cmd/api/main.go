@@ -85,8 +85,8 @@ func main() {
 		log.Println("✅ 对象存储连接成功")
 	}
 
-	// 初始化 AI Service
-	if err := ai.InitGlobalService(context.Background()); err != nil {
+	// 初始化 AI Service（支持隧道配置）
+	if err := ai.InitGlobalServiceWithConfig(context.Background(), cfg.TunnelHMACSecret); err != nil {
 		log.Printf("⚠️  AI Service 初始化失败: %v (继续运行，但 AI 功能可能受限)", err)
 	} else {
 		log.Println("✅ AI Service 初始化成功")

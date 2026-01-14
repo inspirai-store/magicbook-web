@@ -5,12 +5,12 @@
 
 import React, { useState, useEffect } from 'react';
 import { ApiClient } from '../src/core.ts';
-import { 
-  Settings, 
-  Key, 
-  Check, 
-  X, 
-  RefreshCw, 
+import {
+  Settings,
+  Key,
+  Check,
+  X,
+  RefreshCw,
   Zap,
   Sparkles,
   Image,
@@ -20,7 +20,8 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  Download
+  Download,
+  Network
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -36,6 +37,19 @@ interface Provider {
   has_api_key: boolean;
   api_base_url: string;
   is_enabled: boolean;
+  use_tunnel: boolean;
+  tunnel_endpoint_ids: string;
+}
+
+// 隧道节点信息
+interface TunnelEndpoint {
+  id: number;
+  name: string;
+  endpoint: string;
+  region: string;
+  priority: number;
+  is_enabled: boolean;
+  is_healthy: boolean;
 }
 
 // 场景配置信息
@@ -91,34 +105,40 @@ export function AISettingsPage({ adminApi }: AISettingsPageProps) {
   const [sceneConfigs, setSceneConfigs] = useState<SceneConfig[]>([]);
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [providerModels, setProviderModels] = useState<Record<number, ProviderModel[]>>({}); // 每个提供商的模型列表
+  const [tunnelEndpoints, setTunnelEndpoints] = useState<TunnelEndpoint[]>([]); // 隧道节点列表
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testingScene, setTestingScene] = useState<string | null>(null); // 正在测试的场景
-  const [sceneTestResults, setSceneTestResults] = useState<Record<string, { 
-    success: boolean; 
+  const [sceneTestResults, setSceneTestResults] = useState<Record<string, {
+    success: boolean;
     message: string;
     imageDataUrl?: string;  // 图像预览 Data URL
     audioDataUrl?: string;  // 音频预览 Data URL
   }>>({}); // 每个场景的测试结果
   const [syncingProvider, setSyncingProvider] = useState<number | null>(null); // 正在同步的提供商
-  
+
   // API Key 编辑状态
   const [editingProvider, setEditingProvider] = useState<number | null>(null);
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [showApiKey, setShowApiKey] = useState(false);
 
+  // 隧道配置编辑状态
+  const [editingTunnelProvider, setEditingTunnelProvider] = useState<number | null>(null);
+
   // 加载数据
   const loadData = async () => {
     setLoading(true);
     try {
-      const [providersRes, scenesRes, modelsRes] = await Promise.all([
+      const [providersRes, scenesRes, modelsRes, tunnelsRes] = await Promise.all([
         adminApi.get<{ providers: Provider[] }>('/api/admin/ai/providers'),
         adminApi.get<{ configs: SceneConfig[] }>('/api/admin/ai/scenes'),
         adminApi.get<{ models: ModelInfo[] }>('/api/admin/ai/models'),
+        adminApi.get<{ endpoints: TunnelEndpoint[] }>('/api/admin/tunnel-endpoints'),
       ]);
       setProviders(providersRes.providers || []);
       setSceneConfigs(scenesRes.configs || []);
       setModels(modelsRes.models || []);
+      setTunnelEndpoints(tunnelsRes.endpoints || []);
       
       // 加载每个提供商的模型列表
       const providerModelMap: Record<number, ProviderModel[]> = {};
@@ -175,6 +195,35 @@ export function AISettingsPage({ adminApi }: AISettingsPageProps) {
       await loadData();
     } catch (error) {
       console.error('更新失败:', error);
+    }
+  };
+
+  // 切换隧道启用状态
+  const handleToggleTunnel = async (provider: Provider) => {
+    try {
+      await adminApi.put(`/api/admin/ai/providers/${provider.id}`, {
+        use_tunnel: !provider.use_tunnel,
+      });
+      await loadData();
+    } catch (error) {
+      console.error('更新隧道配置失败:', error);
+    }
+  };
+
+  // 更新隧道节点配置
+  const handleUpdateTunnelEndpoints = async (providerId: number, endpointIds: string) => {
+    setSaving(true);
+    try {
+      await adminApi.put(`/api/admin/ai/providers/${providerId}`, {
+        tunnel_endpoint_ids: endpointIds,
+      });
+      await loadData();
+      setEditingTunnelProvider(null);
+    } catch (error) {
+      console.error('更新隧道节点失败:', error);
+      alert('更新失败');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -508,6 +557,105 @@ export function AISettingsPage({ adminApi }: AISettingsPageProps) {
                       </motion.div>
                     )}
                   </AnimatePresence>
+
+                  {/* 隧道配置区域 */}
+                  {provider.has_api_key && (
+                    <div className="mt-3 pt-3 border-t border-slate-100/50">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Network className="w-3.5 h-3.5 text-slate-400" />
+                          <span className="text-[10px] font-bold text-slate-600">隧道转发</span>
+                          {provider.use_tunnel && (
+                            <span className="text-[9px] px-1.5 py-0.5 bg-blue-50 text-blue-600 rounded font-bold">
+                              已启用
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {/* 配置节点按钮 */}
+                          {provider.use_tunnel && tunnelEndpoints.length > 0 && (
+                            <button
+                              onClick={() => setEditingTunnelProvider(
+                                editingTunnelProvider === provider.id ? null : provider.id
+                              )}
+                              className="text-[10px] text-blue-500 hover:text-blue-600 font-bold"
+                            >
+                              {provider.tunnel_endpoint_ids
+                                ? `${provider.tunnel_endpoint_ids.split(',').length} 个节点`
+                                : '选择节点'}
+                            </button>
+                          )}
+                          {/* 隧道开关 */}
+                          <button
+                            onClick={() => handleToggleTunnel(provider)}
+                            className={`relative w-8 h-4 rounded-full transition-colors ${
+                              provider.use_tunnel ? 'bg-blue-500' : 'bg-slate-200'
+                            }`}
+                          >
+                            <div
+                              className={`absolute top-0.5 w-3 h-3 bg-white rounded-full shadow-sm transition-transform ${
+                                provider.use_tunnel ? 'translate-x-[18px]' : 'translate-x-0.5'
+                              }`}
+                            />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* 节点选择区域 */}
+                      <AnimatePresence>
+                        {editingTunnelProvider === provider.id && provider.use_tunnel && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            className="overflow-hidden"
+                          >
+                            <div className="mt-2 space-y-1.5">
+                              {tunnelEndpoints.filter(e => e.is_enabled).map((endpoint) => {
+                                const selectedIds = provider.tunnel_endpoint_ids
+                                  ? provider.tunnel_endpoint_ids.split(',').map(Number)
+                                  : [];
+                                const isSelected = selectedIds.includes(endpoint.id);
+
+                                return (
+                                  <label
+                                    key={endpoint.id}
+                                    className={`flex items-center gap-2 p-1.5 rounded-lg cursor-pointer transition-colors ${
+                                      isSelected ? 'bg-blue-50 border border-blue-200' : 'bg-slate-50 border border-transparent hover:border-slate-200'
+                                    }`}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={isSelected}
+                                      onChange={() => {
+                                        const newIds = isSelected
+                                          ? selectedIds.filter(id => id !== endpoint.id)
+                                          : [...selectedIds, endpoint.id];
+                                        handleUpdateTunnelEndpoints(provider.id, newIds.join(','));
+                                      }}
+                                      className="w-3 h-3 rounded border-slate-300 text-blue-500 focus:ring-blue-500/20"
+                                    />
+                                    <div className="flex-1 min-w-0">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="text-[10px] font-bold text-slate-700">{endpoint.name}</span>
+                                        <span className="text-[9px] text-slate-400">{endpoint.region}</span>
+                                        <div className={`w-1.5 h-1.5 rounded-full ${endpoint.is_healthy ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                                      </div>
+                                    </div>
+                                  </label>
+                                );
+                              })}
+                              {tunnelEndpoints.filter(e => e.is_enabled).length === 0 && (
+                                <p className="text-[10px] text-slate-400 text-center py-2">
+                                  暂无可用隧道节点
+                                </p>
+                              )}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  )}
                 </div>
               );
             })}

@@ -16,6 +16,7 @@ import { ImportTasksPage } from './pages/ImportTasksPage';
 import { TagsPage } from './pages/TagsPage';
 import { APITestPage } from './pages/APITestPage';
 import { Layout } from './components/Layout';
+import TunnelEndpointsPage from './src/pages/TunnelEndpointsPage';
 
 // 管理端 API 客户端（使用动态 API 地址）
 const adminApi = new ApiClient({
@@ -23,7 +24,7 @@ const adminApi = new ApiClient({
   getAccessToken: () => localStorage.getItem('admin_token'),
 });
 
-export type AdminPage = 'books' | 'create' | 'edit' | 'characters' | 'tasks' | 'batch-tasks' | 'import-tasks' | 'ai-settings' | 'tags' | 'api-test';
+export type AdminPage = 'books' | 'create' | 'edit' | 'characters' | 'tasks' | 'batch-tasks' | 'import-tasks' | 'ai-settings' | 'tags' | 'api-test' | 'tunnel-endpoints';
 
 export default function App() {
   const [token, setToken] = useState<string | null>(localStorage.getItem('admin_token'));
@@ -256,6 +257,9 @@ export default function App() {
       )}
       {currentPage === 'api-test' && (
         <APITestPage />
+      )}
+      {currentPage === 'tunnel-endpoints' && (
+        <TunnelEndpointsPage client={adminApi} />
       )}
     </Layout>
   );

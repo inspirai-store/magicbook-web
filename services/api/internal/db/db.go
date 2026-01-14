@@ -69,6 +69,7 @@ func AutoMigrate() error {
 		&AIProvider{},
 		&AISceneConfig{},
 		&AIModel{},
+		&TunnelEndpoint{}, // 隧道节点配置
 		&GenerationTask{},
 		&BatchTask{},
 		&BatchTaskItem{},

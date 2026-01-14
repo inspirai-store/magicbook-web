@@ -13,9 +13,11 @@ import (
 
 // OpenAIProvider OpenAI 提供商实现
 type OpenAIProvider struct {
-	apiKey     string
-	baseURL    string
-	httpClient *http.Client
+	apiKey       string
+	baseURL      string
+	httpClient   *http.Client
+	tunnelClient *TunnelClient // 隧道客户端（可选）
+	useTunnel    bool          // 是否使用隧道
 }
 
 // NewOpenAIProvider 创建 OpenAI Provider 实例
@@ -30,6 +32,14 @@ func NewOpenAIProvider(apiKey, baseURL string) *OpenAIProvider {
 			Timeout: 120 * time.Second,
 		},
 	}
+}
+
+// NewOpenAIProviderWithTunnel 创建带隧道的 OpenAI Provider 实例
+func NewOpenAIProviderWithTunnel(apiKey, baseURL string, tunnelClient *TunnelClient) *OpenAIProvider {
+	p := NewOpenAIProvider(apiKey, baseURL)
+	p.tunnelClient = tunnelClient
+	p.useTunnel = true
+	return p
 }
 
 // Name 返回提供商名称
@@ -278,7 +288,13 @@ func (p *OpenAIProvider) GenerateAudio(ctx context.Context, req *AudioRequest) (
 // doRequest 发送 HTTP 请求（通用）
 func (p *OpenAIProvider) doRequest(ctx context.Context, url string, payload map[string]any) ([]byte, error) {
 	payloadBytes, _ := json.Marshal(payload)
-	
+
+	// 使用隧道
+	if p.useTunnel && p.tunnelClient != nil {
+		return p.doRequestViaTunnel(ctx, url, payloadBytes)
+	}
+
+	// 直接请求
 	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(payloadBytes))
 	if err != nil {
 		return nil, NewProviderError(ProviderOpenAI, "REQUEST_BUILD_ERROR", fmt.Sprintf("构建请求失败: %v", err))
@@ -299,6 +315,31 @@ func (p *OpenAIProvider) doRequest(ctx context.Context, url string, payload map[
 	}
 
 	return respBody, nil
+}
+
+// doRequestViaTunnel 通过隧道发送请求
+func (p *OpenAIProvider) doRequestViaTunnel(ctx context.Context, url string, payload []byte) ([]byte, error) {
+	// 从完整 URL 提取路径（移除 baseURL 前缀）
+	path := url
+	if len(p.baseURL) > 0 && len(url) > len(p.baseURL) {
+		path = url[len(p.baseURL):]
+	}
+
+	headers := map[string]string{
+		"Content-Type":  "application/json",
+		"Authorization": "Bearer " + p.apiKey,
+	}
+
+	body, statusCode, err := p.tunnelClient.Forward(ctx, "openai", "POST", path, headers, payload)
+	if err != nil {
+		return nil, NewProviderError(ProviderOpenAI, "TUNNEL_ERROR", fmt.Sprintf("隧道请求失败: %v", err))
+	}
+
+	if statusCode >= 400 {
+		return nil, NewProviderError(ProviderOpenAI, fmt.Sprintf("HTTP_%d", statusCode), string(body))
+	}
+
+	return body, nil
 }
 
 // ================== 角色参考图相关方法 ==================

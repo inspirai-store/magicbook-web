@@ -32,15 +32,17 @@ type Container struct {
 	StatsService    *services.StatsService
 
 	// Handlers
-	CAuthHandler     *handlers.CAuthHandler
-	FavoriteHandler  *handlers.FavoriteHandler
-	FeedbackHandler  *handlers.FeedbackHandler
-	ReadingHandler   *handlers.ReadingHandler
-	SearchHandler    *handlers.SearchHandler
-	ConfigHandler    *handlers.ConfigHandler
-	BookAudioHandler *handlers.BookAudioHandler
-	BookListHandler  *handlers.BookListHandler
-	ProfileHandler   *handlers.ProfileHandler
+	CAuthHandler                  *handlers.CAuthHandler
+	FavoriteHandler               *handlers.FavoriteHandler
+	FeedbackHandler               *handlers.FeedbackHandler
+	ReadingHandler                *handlers.ReadingHandler
+	SearchHandler                 *handlers.SearchHandler
+	ConfigHandler                 *handlers.ConfigHandler
+	BookAudioHandler              *handlers.BookAudioHandler
+	BookListHandler               *handlers.BookListHandler
+	ProfileHandler                *handlers.ProfileHandler
+	TunnelEndpointHandler         *handlers.TunnelEndpointHandler
+	TestProviderConnectionHandler *handlers.TestProviderConnectionHandler
 
 	// 中间件
 	LoginRateLimiter    *middleware.RateLimiter
@@ -148,6 +150,13 @@ func (c *Container) initHandlers() {
 	// 用户档案 Handler（支持统计数据）
 	userProfileAdapter := repository.NewUserProfileAdapter(userRepo)
 	c.ProfileHandler = handlers.NewProfileHandler(c.StatsService, userProfileAdapter)
+
+	// 隧道节点管理 Handler
+	tunnelHMACSecret := getEnv("TUNNEL_HMAC_SECRET", "")
+	c.TunnelEndpointHandler = handlers.NewTunnelEndpointHandler(c.DB, tunnelHMACSecret)
+
+	// Provider 连接测试 Handler
+	c.TestProviderConnectionHandler = handlers.NewTestProviderConnectionHandler(c.DB, tunnelHMACSecret)
 }
 
 // initRateLimiters 初始化限流中间件

@@ -1,0 +1,65 @@
+# AI 隧道服务配置示例
+# 复制此文件为 config.yaml 并修改配置
+
+server:
+  addr: ":8080"
+  read_timeout: 30s
+  write_timeout: 180s   # AI 响应可能较慢，设置较长超时
+  idle_timeout: 60s
+
+auth:
+  # API Keys 配置
+  api_keys:
+    - key: "your-tunnel-api-key-1"
+      name: "magic-book-prod"
+      allowed_providers: ["gemini", "openai"]
+      rate_limit: 1000   # 每分钟请求数
+
+    - key: "your-tunnel-api-key-2"
+      name: "magic-book-test"
+      allowed_providers: ["gemini"]
+      rate_limit: 100
+
+  # HMAC 签名密钥（重要：生产环境必须修改）
+  hmac_secret: "your-hmac-secret-change-in-production"
+
+  # 时间戳容忍度（秒），防止重放攻击
+  timestamp_tolerance: 300
+
+# AI 提供商端点配置
+endpoints:
+  gemini:
+    base_url: "https://generativelanguage.googleapis.com"
+    timeout: 120s
+    retry:
+      max_attempts: 3
+      initial_delay: 1s
+      max_delay: 10s
+
+  openai:
+    base_url: "https://api.openai.com"
+    timeout: 120s
+    retry:
+      max_attempts: 3
+      initial_delay: 1s
+      max_delay: 10s
+
+  claude:
+    base_url: "https://api.anthropic.com"
+    timeout: 120s
+    retry:
+      max_attempts: 3
+      initial_delay: 1s
+      max_delay: 10s
+
+  deepseek:
+    base_url: "https://api.deepseek.com"
+    timeout: 120s
+    retry:
+      max_attempts: 3
+      initial_delay: 1s
+      max_delay: 10s
+
+log:
+  level: "info"    # debug, info, warn, error
+  format: "json"   # json, text

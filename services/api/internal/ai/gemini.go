@@ -14,9 +14,11 @@ import (
 
 // GeminiProvider Google Gemini AI 提供商实现
 type GeminiProvider struct {
-	apiKey     string
-	baseURL    string
-	httpClient *http.Client
+	apiKey       string
+	baseURL      string
+	httpClient   *http.Client
+	tunnelClient *TunnelClient // 隧道客户端（可选）
+	useTunnel    bool          // 是否使用隧道
 }
 
 // NewGeminiProvider 创建 Gemini Provider 实例
@@ -31,6 +33,14 @@ func NewGeminiProvider(apiKey, baseURL string) *GeminiProvider {
 			Timeout: 120 * time.Second, // AI 生成可能需要较长时间
 		},
 	}
+}
+
+// NewGeminiProviderWithTunnel 创建带隧道的 Gemini Provider 实例
+func NewGeminiProviderWithTunnel(apiKey, baseURL string, tunnelClient *TunnelClient) *GeminiProvider {
+	p := NewGeminiProvider(apiKey, baseURL)
+	p.tunnelClient = tunnelClient
+	p.useTunnel = true
+	return p
 }
 
 // Name 返回提供商名称
@@ -603,13 +613,19 @@ func containsLower(s, substr string) bool {
 
 // ================== 辅助方法 ==================
 
-// doRequest 发送 HTTP 请求
+// doRequest 发送 HTTP 请求（支持隧道）
 func (p *GeminiProvider) doRequest(ctx context.Context, url string, payload any) ([]byte, error) {
 	payloadBytes, err := json.Marshal(payload)
 	if err != nil {
 		return nil, NewProviderError(ProviderGemini, "MARSHAL_ERROR", fmt.Sprintf("序列化请求失败: %v", err))
 	}
 
+	// 使用隧道
+	if p.useTunnel && p.tunnelClient != nil {
+		return p.doRequestViaTunnel(ctx, url, payloadBytes)
+	}
+
+	// 直接请求
 	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(payloadBytes))
 	if err != nil {
 		return nil, NewProviderError(ProviderGemini, "REQUEST_ERROR", fmt.Sprintf("创建请求失败: %v", err))
@@ -625,6 +641,30 @@ func (p *GeminiProvider) doRequest(ctx context.Context, url string, payload any)
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, NewProviderError(ProviderGemini, "READ_ERROR", fmt.Sprintf("读取响应失败: %v", err))
+	}
+
+	return body, nil
+}
+
+// doRequestViaTunnel 通过隧道发送请求
+func (p *GeminiProvider) doRequestViaTunnel(ctx context.Context, url string, payload []byte) ([]byte, error) {
+	// 从完整 URL 提取路径（移除 baseURL 前缀）
+	path := url
+	if len(p.baseURL) > 0 && len(url) > len(p.baseURL) {
+		path = url[len(p.baseURL):]
+	}
+
+	headers := map[string]string{
+		"Content-Type": "application/json",
+	}
+
+	body, statusCode, err := p.tunnelClient.Forward(ctx, "gemini", "POST", path, headers, payload)
+	if err != nil {
+		return nil, NewProviderError(ProviderGemini, "TUNNEL_ERROR", fmt.Sprintf("隧道请求失败: %v", err))
+	}
+
+	if statusCode >= 400 {
+		return nil, NewProviderError(ProviderGemini, fmt.Sprintf("HTTP_%d", statusCode), string(body))
 	}
 
 	return body, nil

@@ -74,6 +74,9 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config) {
 			adminAI.GET("/models", handlers.GetAvailableModels())
 		}
 
+		// 隧道节点管理路由（需要管理员 JWT）
+		// 注：旧版路由不支持隧道功能，请使用 RegisterRoutesWithContainer
+
 		// 生成任务路由（需要管理员 JWT）
 		adminTasks := api.Group("/admin/tasks", middleware.Auth(cfg))
 		{
@@ -218,10 +221,23 @@ func RegisterRoutesWithContainer(r *gin.Engine, cfg *config.Config, c *container
 			adminAI.PUT("/providers/:id", handlers.UpdateAIProvider())
 			adminAI.POST("/providers/:id/sync-models", handlers.SyncProviderModels())
 			adminAI.GET("/providers/:id/models", handlers.GetProviderModels())
+			adminAI.POST("/providers/:id/test-connection", c.TestProviderConnectionHandler.TestProviderConnection) // Provider 连接测试
 			adminAI.GET("/scenes", handlers.GetAISceneConfigs())
 			adminAI.PUT("/scenes/:scene", handlers.UpdateAISceneConfig())
 			adminAI.POST("/test", handlers.TestAIConnection())
 			adminAI.GET("/models", handlers.GetAvailableModels())
+		}
+
+		// 隧道节点管理路由（需要管理员 JWT）
+		adminTunnels := api.Group("/admin/tunnel-endpoints", middleware.Auth(cfg))
+		{
+			adminTunnels.GET("", c.TunnelEndpointHandler.ListTunnelEndpoints)
+			adminTunnels.POST("", c.TunnelEndpointHandler.CreateTunnelEndpoint)
+			adminTunnels.GET("/:id", c.TunnelEndpointHandler.GetTunnelEndpoint)
+			adminTunnels.PUT("/:id", c.TunnelEndpointHandler.UpdateTunnelEndpoint)
+			adminTunnels.DELETE("/:id", c.TunnelEndpointHandler.DeleteTunnelEndpoint)
+			adminTunnels.POST("/:id/test", c.TunnelEndpointHandler.TestTunnelEndpoint)
+			adminTunnels.PUT("/batch", c.TunnelEndpointHandler.BatchUpdateTunnelEndpoints)
 		}
 
 		// 生成任务路由（需要管理员 JWT）

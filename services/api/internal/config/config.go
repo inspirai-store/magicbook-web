@@ -9,20 +9,21 @@ import (
 
 // Config 应用配置
 type Config struct {
-	Env                string
-	Port               int
-	MySQLDSN           string
-	RedisAddr          string
-	RedisPassword      string
-	RedisDB            int    // Redis 数据库编号（0-15）
-	JWTSecret          string
-	MinIOEndpoint      string // MinIO API 端点（用于上传、管理操作）
+	Env                 string
+	Port                int
+	MySQLDSN            string
+	RedisAddr           string
+	RedisPassword       string
+	RedisDB             int    // Redis 数据库编号（0-15）
+	JWTSecret           string
+	MinIOEndpoint       string // MinIO API 端点（用于上传、管理操作）
 	MinIOPublicEndpoint string // MinIO 公开访问端点（用于生成公开 URL，可为空则使用 MinIOEndpoint）
-	MinIOAccessKey     string
-	MinIOSecretKey     string
-	MinIOBucket        string
-	MinIOUseSSL        bool
-	GenAIKey           string
+	MinIOAccessKey      string
+	MinIOSecretKey      string
+	MinIOBucket         string
+	MinIOUseSSL         bool
+	GenAIKey            string
+	TunnelHMACSecret    string // 隧道 HMAC 签名密钥
 }
 
 // Load 从环境变量加载配置
@@ -42,6 +43,7 @@ func Load() (*Config, error) {
 		MinIOBucket:        getEnv("MINIO_BUCKET", "magicbook"),
 		MinIOUseSSL:        getEnvBool("MINIO_USE_SSL", false),
 		GenAIKey:           getEnv("GEMINI_API_KEY", ""),
+		TunnelHMACSecret:   getEnv("TUNNEL_HMAC_SECRET", ""),
 	}
 
 	// 生产环境必须配置 JWT_SECRET
@@ -82,6 +84,9 @@ func (c *Config) Print() {
 
 	// GEMINI_API_KEY（字段名为 GenAIKey）
 	log.Printf("GEMINI_API_KEY=%s", maskString(c.GenAIKey))
+
+	// 隧道配置
+	log.Printf("TUNNEL_HMAC_SECRET=%s", maskString(c.TunnelHMACSecret))
 	log.Println("=============================================")
 }
 

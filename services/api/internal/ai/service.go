@@ -15,10 +15,11 @@ import (
 
 // Service AI 服务统一调度层
 type Service struct {
-	providers map[ProviderName]Provider // 已注册的 provider
-	mu        sync.RWMutex              // 读写锁
-	rdb       *redis.Client             // Redis 客户端（用于缓存配置）
-	database  *gorm.DB                  // 数据库连接
+	providers      map[ProviderName]Provider // 已注册的 provider
+	mu             sync.RWMutex              // 读写锁
+	rdb            *redis.Client             // Redis 客户端（用于缓存配置）
+	database       *gorm.DB                  // 数据库连接
+	tunnelHMACSecret string                  // 隧道 HMAC 签名密钥
 }
 
 // 配置缓存 key 前缀
@@ -35,6 +36,23 @@ func NewService() *Service {
 		rdb:       db.RDB,
 		database:  db.DB,
 	}
+}
+
+// NewServiceWithConfig 创建带配置的 AI Service 实例
+func NewServiceWithConfig(tunnelHMACSecret string) *Service {
+	return &Service{
+		providers:        make(map[ProviderName]Provider),
+		rdb:              db.RDB,
+		database:         db.DB,
+		tunnelHMACSecret: tunnelHMACSecret,
+	}
+}
+
+// SetTunnelHMACSecret 设置隧道 HMAC 密钥
+func (s *Service) SetTunnelHMACSecret(secret string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.tunnelHMACSecret = secret
 }
 
 // RegisterProvider 注册 Provider
@@ -85,12 +103,34 @@ func (s *Service) InitProviders(ctx context.Context) error {
 			continue // 跳过未配置 API Key 的提供商
 		}
 
+		// 检查是否启用隧道模式
+		var tunnelClient *TunnelClient
+		if p.UseTunnel && p.TunnelEndpointIDs != "" && s.tunnelHMACSecret != "" {
+			var err error
+			tunnelClient, err = NewTunnelClientFromDB(s.tunnelHMACSecret, p.TunnelEndpointIDs)
+			if err != nil {
+				// 隧道初始化失败，记录错误但继续（降级为直连模式）
+				fmt.Printf("警告: 提供商 %s 隧道初始化失败，降级为直连模式: %v\n", p.Name, err)
+				tunnelClient = nil
+			}
+		}
+
 		switch p.Name {
 		case db.AIProviderGemini:
-			provider := NewGeminiProvider(p.APIKey, p.APIBaseURL)
+			var provider *GeminiProvider
+			if tunnelClient != nil {
+				provider = NewGeminiProviderWithTunnel(p.APIKey, p.APIBaseURL, tunnelClient)
+			} else {
+				provider = NewGeminiProvider(p.APIKey, p.APIBaseURL)
+			}
 			s.RegisterProvider(provider)
 		case db.AIProviderOpenAI:
-			provider := NewOpenAIProvider(p.APIKey, p.APIBaseURL)
+			var provider *OpenAIProvider
+			if tunnelClient != nil {
+				provider = NewOpenAIProviderWithTunnel(p.APIKey, p.APIBaseURL, tunnelClient)
+			} else {
+				provider = NewOpenAIProvider(p.APIKey, p.APIBaseURL)
+			}
 			s.RegisterProvider(provider)
 		// TODO: 添加其他提供商
 		// case db.AIProviderClaude:
@@ -428,6 +468,15 @@ func GetService() *Service {
 // InitGlobalService 初始化全局 AI Service
 func InitGlobalService(ctx context.Context) error {
 	service := GetService()
+	return service.InitProviders(ctx)
+}
+
+// InitGlobalServiceWithConfig 使用配置初始化全局 AI Service
+func InitGlobalServiceWithConfig(ctx context.Context, tunnelHMACSecret string) error {
+	service := GetService()
+	if tunnelHMACSecret != "" {
+		service.SetTunnelHMACSecret(tunnelHMACSecret)
+	}
 	return service.InitProviders(ctx)
 }
 
