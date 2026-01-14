@@ -85,6 +85,13 @@ spec:
             secretKeyRef:
               name: {{ include "magic-book.fullname" $ }}
               key: jwt-secret
+        # Tunnel HMAC Secret（用于 AI 隧道代理签名）
+        - name: TUNNEL_HMAC_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "magic-book.fullname" $ }}
+              key: tunnel-hmac-secret
+              optional: true
         # MinIO
         - name: MINIO_ENDPOINT
           valueFrom:

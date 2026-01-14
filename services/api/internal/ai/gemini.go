@@ -502,22 +502,37 @@ func (p *GeminiProvider) GenerateStory(ctx context.Context, req *StoryRequest) (
 
 // ListModels 获取 Gemini 可用模型列表
 func (p *GeminiProvider) ListModels(ctx context.Context) ([]ModelInfo, error) {
-	url := fmt.Sprintf("%s/models?key=%s", p.baseURL, p.apiKey)
+	path := fmt.Sprintf("/models?key=%s", p.apiKey)
+	url := fmt.Sprintf("%s%s", p.baseURL, path)
 
-	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
-	if err != nil {
-		return nil, NewProviderError(ProviderGemini, "REQUEST_ERROR", fmt.Sprintf("创建请求失败: %v", err))
-	}
+	var body []byte
+	var err error
 
-	resp, err := p.httpClient.Do(req)
-	if err != nil {
-		return nil, NewProviderError(ProviderGemini, "NETWORK_ERROR", fmt.Sprintf("网络请求失败: %v", err))
-	}
-	defer resp.Body.Close()
+	// 使用隧道
+	if p.useTunnel && p.tunnelClient != nil {
+		// 隧道 path 需要包含 /v1beta 前缀
+		tunnelPath := fmt.Sprintf("/v1beta/models?key=%s", p.apiKey)
+		body, _, err = p.tunnelClient.Forward(ctx, "gemini", "GET", tunnelPath, nil, nil)
+		if err != nil {
+			return nil, NewProviderError(ProviderGemini, "TUNNEL_ERROR", fmt.Sprintf("隧道请求失败: %v", err))
+		}
+	} else {
+		// 直接请求
+		req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+		if err != nil {
+			return nil, NewProviderError(ProviderGemini, "REQUEST_ERROR", fmt.Sprintf("创建请求失败: %v", err))
+		}
 
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, NewProviderError(ProviderGemini, "READ_ERROR", fmt.Sprintf("读取响应失败: %v", err))
+		resp, err := p.httpClient.Do(req)
+		if err != nil {
+			return nil, NewProviderError(ProviderGemini, "NETWORK_ERROR", fmt.Sprintf("网络请求失败: %v", err))
+		}
+		defer resp.Body.Close()
+
+		body, err = io.ReadAll(resp.Body)
+		if err != nil {
+			return nil, NewProviderError(ProviderGemini, "READ_ERROR", fmt.Sprintf("读取响应失败: %v", err))
+		}
 	}
 
 	// 解析响应
@@ -649,9 +664,12 @@ func (p *GeminiProvider) doRequest(ctx context.Context, url string, payload any)
 // doRequestViaTunnel 通过隧道发送请求
 func (p *GeminiProvider) doRequestViaTunnel(ctx context.Context, url string, payload []byte) ([]byte, error) {
 	// 从完整 URL 提取路径（移除 baseURL 前缀）
+	// 注意：baseURL 包含 /v1beta，但隧道服务的 base_url 不包含
+	// 所以需要保留 /v1beta 前缀
 	path := url
-	if len(p.baseURL) > 0 && len(url) > len(p.baseURL) {
-		path = url[len(p.baseURL):]
+	baseWithoutVersion := "https://generativelanguage.googleapis.com"
+	if len(baseWithoutVersion) > 0 && len(url) > len(baseWithoutVersion) {
+		path = url[len(baseWithoutVersion):]
 	}
 
 	headers := map[string]string{

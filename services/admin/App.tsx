@@ -17,6 +17,7 @@ import { TagsPage } from './pages/TagsPage';
 import { APITestPage } from './pages/APITestPage';
 import { Layout } from './components/Layout';
 import TunnelEndpointsPage from './src/pages/TunnelEndpointsPage';
+import { ToastProvider, ToastContainer } from './src/components/Toast';
 
 // 管理端 API 客户端（使用动态 API 地址）
 const adminApi = new ApiClient({
@@ -156,11 +157,18 @@ export default function App() {
   };
 
   if (!token) {
-    return <LoginPage onLogin={handleLogin} />;
+    return (
+      <ToastProvider>
+        <ToastContainer />
+        <LoginPage onLogin={handleLogin} />
+      </ToastProvider>
+    );
   }
 
   return (
-    <Layout 
+    <ToastProvider>
+      <ToastContainer />
+      <Layout 
       currentPage={currentPage} 
       onPageChange={setCurrentPage} 
       onLogout={handleLogout}
@@ -262,5 +270,6 @@ export default function App() {
         <TunnelEndpointsPage client={adminApi} />
       )}
     </Layout>
+    </ToastProvider>
   );
 }

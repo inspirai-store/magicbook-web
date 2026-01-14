@@ -55,6 +55,13 @@ func (s *Service) SetTunnelHMACSecret(secret string) {
 	s.tunnelHMACSecret = secret
 }
 
+// GetTunnelHMACSecret 获取隧道 HMAC 密钥
+func (s *Service) GetTunnelHMACSecret() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.tunnelHMACSecret
+}
+
 // RegisterProvider 注册 Provider
 func (s *Service) RegisterProvider(provider Provider) {
 	s.mu.Lock()

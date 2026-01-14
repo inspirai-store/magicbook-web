@@ -447,18 +447,37 @@ func SyncProviderModels() gin.HandlerFunc {
 			return
 		}
 
+	// 检查是否使用隧道
+	var tunnelClient *ai.TunnelClient
+	if provider.UseTunnel && provider.TunnelEndpointIDs != "" {
+		hmacSecret := ai.GetService().GetTunnelHMACSecret()
+		if hmacSecret != "" {
+			tunnelClient, _ = ai.NewTunnelClientFromDB(hmacSecret, provider.TunnelEndpointIDs)
+		}
+	}
+
 	// 根据提供商类型调用对应的 ListModels API
 	var models []ai.ModelInfo
 	switch provider.Name {
 	case db.AIProviderGemini:
-		geminiProvider := ai.NewGeminiProvider(provider.APIKey, provider.APIBaseURL)
+		var geminiProvider *ai.GeminiProvider
+		if tunnelClient != nil {
+			geminiProvider = ai.NewGeminiProviderWithTunnel(provider.APIKey, provider.APIBaseURL, tunnelClient)
+		} else {
+			geminiProvider = ai.NewGeminiProvider(provider.APIKey, provider.APIBaseURL)
+		}
 		models, err = geminiProvider.ListModels(c.Request.Context())
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "同步失败: " + err.Error()})
 			return
 		}
 	case db.AIProviderOpenAI:
-		openaiProvider := ai.NewOpenAIProvider(provider.APIKey, provider.APIBaseURL)
+		var openaiProvider *ai.OpenAIProvider
+		if tunnelClient != nil {
+			openaiProvider = ai.NewOpenAIProviderWithTunnel(provider.APIKey, provider.APIBaseURL, tunnelClient)
+		} else {
+			openaiProvider = ai.NewOpenAIProvider(provider.APIKey, provider.APIBaseURL)
+		}
 		models, err = openaiProvider.ListModels(c.Request.Context())
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "同步失败: " + err.Error()})

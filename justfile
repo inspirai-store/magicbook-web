@@ -55,7 +55,7 @@ tags_dir := ".tags"
     echo ""
     echo "🔖 版本管理："
     echo "  just get-version              - 获取 Git 版本号"
-    echo "  just service-tag SERVICE      - 计算并更新服务版本号"
+    echo "  just image-tag SERVICE ENV    - 生成镜像标签（基于内容 hash）"
     echo ""
     echo "🔐 Secret 管理："
     echo "  just secret-create ENV        - 创建环境 Secret (ENV: test/uat)"
@@ -133,11 +133,13 @@ tags_dir := ".tags"
 get-version:
     @./scripts/get_git_version.sh
 
-# 计算并更新服务版本号
-service-tag SERVICE:
+# 生成镜像标签（基于内容 hash，类似 Bazel content-addressable 方式）
+# 格式: {ver}-{env}-{date}-{content_hash[:8]}
+# 示例: 0.1.0-test-20260114-a6a0995c
+image-tag SERVICE ENV:
     #!/usr/bin/env bash
     set -euo pipefail
-    
+
     # 验证服务参数
     if [[ ! "{{SERVICE}}" =~ ^(api|h5|admin)$ ]]; then
         echo "❌ 错误：无效的服务参数 '{{SERVICE}}'" >&2
@@ -146,11 +148,43 @@ service-tag SERVICE:
         echo "   • h5    - React H5 前端服务" >&2
         echo "   • admin - React 管理后台服务" >&2
         echo "" >&2
-        echo "📝 示例：just service-tag api" >&2
+        echo "📝 示例：just image-tag api test" >&2
         exit 1
     fi
-    
-    ./scripts/update_service_tag.sh {{SERVICE}}
+
+    # 验证环境参数
+    if [[ ! "{{ENV}}" =~ ^(test|uat|prod)$ ]]; then
+        echo "❌ 错误：无效的环境参数 '{{ENV}}'" >&2
+        echo "💡 提示：环境参数必须是以下之一：" >&2
+        echo "   • test  - 测试环境" >&2
+        echo "   • uat   - 用户验收测试环境" >&2
+        echo "   • prod  - 生产环境" >&2
+        echo "" >&2
+        echo "📝 示例：just image-tag api test" >&2
+        exit 1
+    fi
+
+    TAG=$(./scripts/get_image_tag.sh {{SERVICE}} {{ENV}})
+    echo "📌 镜像标签: $TAG"
+    echo ""
+    echo "💡 标签格式说明："
+    echo "   {ver}-{env}-{date}-{content_hash[:8]}"
+    echo "   • ver: Git 版本号"
+    echo "   • env: 环境标识"
+    echo "   • date: 构建日期 (YYYYMMDD)"
+    echo "   • content_hash: 服务目录内容 hash 的前 8 位"
+
+# [废弃] 旧的递增版本号命令，保留用于兼容
+# 新系统使用 image-tag 命令，基于内容 hash 生成标签
+service-tag SERVICE:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "⚠️  警告：service-tag 命令已废弃" >&2
+    echo "💡 请使用新命令：just image-tag {{SERVICE}} <ENV>" >&2
+    echo "" >&2
+    echo "📝 新的标签格式：{ver}-{env}-{date}-{content_hash[:8]}" >&2
+    echo "📝 示例：just image-tag api test" >&2
+    exit 1
 
 # ============================================================================
 # 构建命令（占位符，将在后续任务中实现）
@@ -502,13 +536,9 @@ build-legacy SERVICE ENV:
     echo "🔄 使用传统方式构建 {{SERVICE}} 服务 (环境: {{ENV}})..."
     echo "⚠️  注意：传统构建不使用分层缓存，构建时间较长"
 
-    # 获取 Git 版本号
-    GIT_VERSION=$(./scripts/get_git_version.sh)
-    echo "📌 Git 版本: $GIT_VERSION"
-
-    # 更新服务 tag
-    SERVICE_TAG=$(./scripts/update_service_tag.sh {{SERVICE}})
-    echo "📌 服务版本: $SERVICE_TAG"
+    # 生成镜像标签（基于内容 hash）
+    IMAGE_TAG=$(./scripts/get_image_tag.sh {{SERVICE}} {{ENV}})
+    echo "📌 镜像标签: $IMAGE_TAG (基于内容 hash)"
 
     # 根据服务选择镜像仓库和构建参数
     case "{{SERVICE}}" in
@@ -534,9 +564,9 @@ build-legacy SERVICE ENV:
             ;;
     esac
 
-    # 构建镜像标签
-    IMAGE_TAG="${REPO}:${GIT_VERSION}-{{ENV}}-${SERVICE_TAG}"
-    echo "🏷️  镜像标签: $IMAGE_TAG"
+    # 构建完整镜像标签
+    FULL_IMAGE_TAG="${REPO}:${IMAGE_TAG}"
+    echo "🏷️  完整镜像标签: $FULL_IMAGE_TAG"
 
     # 启用 Docker BuildKit
     export DOCKER_BUILDKIT=1
@@ -546,11 +576,11 @@ build-legacy SERVICE ENV:
     if docker build \
         -f services/{{SERVICE}}/Dockerfile \
         $BUILD_ARGS \
-        -t "$IMAGE_TAG" \
+        -t "$FULL_IMAGE_TAG" \
         .; then
         echo ""
         echo "✅ 传统构建完成！"
-        echo "📦 镜像: $IMAGE_TAG"
+        echo "📦 镜像: $FULL_IMAGE_TAG"
         docker images "$REPO" | head -2 || true
     else
         echo "❌ 传统构建失败" >&2
@@ -590,11 +620,10 @@ build-all ENV:
         
         if just build "$service" "{{ENV}}"; then
             echo "✅ $service 服务镜像构建成功"
-            
-            # 获取构建的镜像信息
-            GIT_VERSION=$(./scripts/get_git_version.sh)
-            SERVICE_TAG=$(cat .tags/$service 2>/dev/null || echo "unknown")
-            
+
+            # 获取构建的镜像信息（基于内容 hash）
+            TAG=$(./scripts/get_image_tag.sh "$service" "{{ENV}}")
+
             case "$service" in
                 api)
                     REPO="{{api_repo}}"
@@ -606,8 +635,8 @@ build-all ENV:
                     REPO="{{admin_repo}}"
                     ;;
             esac
-            
-            IMAGE_TAG="${REPO}:${GIT_VERSION}-{{ENV}}-${SERVICE_TAG}"
+
+            IMAGE_TAG="${REPO}:${TAG}"
             built_images+=("$IMAGE_TAG")
         else
             echo "❌ $service 服务镜像构建失败"
@@ -678,9 +707,8 @@ push SERVICE ENV:
     echo "📤 开始推送 {{SERVICE}} 服务的 Docker 镜像 (环境: {{ENV}})..."
     echo "======================================================================"
 
-    # 获取版本号
-    GIT_VERSION=$(./scripts/get_git_version.sh)
-    SERVICE_TAG=$(cat .tags/{{SERVICE}} 2>/dev/null || echo "unknown")
+    # 生成镜像标签（基于内容 hash）
+    TAG=$(./scripts/get_image_tag.sh {{SERVICE}} {{ENV}})
 
     # 根据服务选择镜像仓库
     case "{{SERVICE}}" in
@@ -695,13 +723,12 @@ push SERVICE ENV:
             ;;
     esac
 
-    # 构建镜像标签
-    IMAGE_TAG="${REPO}:${GIT_VERSION}-{{ENV}}-${SERVICE_TAG}"
+    # 构建完整镜像标签
+    IMAGE_TAG="${REPO}:${TAG}"
 
     echo "📌 推送信息："
-    echo "   Git 版本: $GIT_VERSION"
-    echo "   服务版本: $SERVICE_TAG"
-    echo "   镜像标签: $IMAGE_TAG"
+    echo "   镜像标签: $TAG (基于内容 hash)"
+    echo "   完整路径: $IMAGE_TAG"
     echo ""
 
     # 检查镜像是否存在
@@ -761,9 +788,8 @@ push-all ENV:
         if just push "$service" "{{ENV}}"; then
             echo "✅ $service 服务镜像推送成功"
 
-            # 记录推送的镜像
-            GIT_VERSION=$(./scripts/get_git_version.sh)
-            SERVICE_TAG=$(cat .tags/$service 2>/dev/null || echo "unknown")
+            # 记录推送的镜像（基于内容 hash）
+            TAG=$(./scripts/get_image_tag.sh "$service" "{{ENV}}")
 
             case "$service" in
                 api)
@@ -777,7 +803,7 @@ push-all ENV:
                     ;;
             esac
 
-            IMAGE_TAG="${REPO}:${GIT_VERSION}-{{ENV}}-${SERVICE_TAG}"
+            IMAGE_TAG="${REPO}:${TAG}"
             pushed_images+=("$IMAGE_TAG")
         else
             echo "❌ $service 服务镜像推送失败"
@@ -848,18 +874,12 @@ deploy ENV:
     echo "配置文件: $VALUES_FILE"
     echo ""
 
-    # 获取最新的镜像标签
-    GIT_VERSION=$(./scripts/get_git_version.sh)
-    API_TAG=$(cat .tags/api 2>/dev/null || echo "unknown")
-    H5_TAG=$(cat .tags/h5 2>/dev/null || echo "unknown")
-    ADMIN_TAG=$(cat .tags/admin 2>/dev/null || echo "unknown")
+    # 生成镜像标签（基于内容 hash，类似 Bazel content-addressable 方式）
+    IMAGE_API_TAG=$(./scripts/get_image_tag.sh api {{ENV}})
+    IMAGE_H5_TAG=$(./scripts/get_image_tag.sh h5 {{ENV}})
+    IMAGE_ADMIN_TAG=$(./scripts/get_image_tag.sh admin {{ENV}})
 
-    # 构建镜像标签
-    IMAGE_API_TAG="${GIT_VERSION}-{{ENV}}-${API_TAG}"
-    IMAGE_H5_TAG="${GIT_VERSION}-{{ENV}}-${H5_TAG}"
-    IMAGE_ADMIN_TAG="${GIT_VERSION}-{{ENV}}-${ADMIN_TAG}"
-
-    echo "📌 使用镜像标签："
+    echo "📌 使用镜像标签（基于内容 hash）："
     echo "   API:   $IMAGE_API_TAG"
     echo "   H5:    $IMAGE_H5_TAG"
     echo "   Admin: $IMAGE_ADMIN_TAG"
@@ -999,18 +1019,12 @@ release ENV:
     echo "⚠️  使用 --force 参数强制升级，可能会中断正在进行的操作"
     echo ""
 
-    # 获取最新的镜像标签
-    GIT_VERSION=$(./scripts/get_git_version.sh)
-    API_TAG=$(cat .tags/api 2>/dev/null || echo "unknown")
-    H5_TAG=$(cat .tags/h5 2>/dev/null || echo "unknown")
-    ADMIN_TAG=$(cat .tags/admin 2>/dev/null || echo "unknown")
+    # 生成镜像标签（基于内容 hash，类似 Bazel content-addressable 方式）
+    IMAGE_API_TAG=$(./scripts/get_image_tag.sh api {{ENV}})
+    IMAGE_H5_TAG=$(./scripts/get_image_tag.sh h5 {{ENV}})
+    IMAGE_ADMIN_TAG=$(./scripts/get_image_tag.sh admin {{ENV}})
 
-    # 构建镜像标签
-    IMAGE_API_TAG="${GIT_VERSION}-{{ENV}}-${API_TAG}"
-    IMAGE_H5_TAG="${GIT_VERSION}-{{ENV}}-${H5_TAG}"
-    IMAGE_ADMIN_TAG="${GIT_VERSION}-{{ENV}}-${ADMIN_TAG}"
-
-    echo "📌 使用镜像标签："
+    echo "📌 使用镜像标签（基于内容 hash）："
     echo "   API:   $IMAGE_API_TAG"
     echo "   H5:    $IMAGE_H5_TAG"
     echo "   Admin: $IMAGE_ADMIN_TAG"
@@ -1806,7 +1820,7 @@ _validate-service SERVICE:
         echo "   • h5    - React H5 前端服务" >&2
         echo "   • admin - React 管理后台服务" >&2
         echo "" >&2
-        echo "📝 示例：just service-tag api" >&2
+        echo "📝 示例：just image-tag api test" >&2
         exit 1
     fi
 

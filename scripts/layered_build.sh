@@ -8,7 +8,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LAYER_HASH_SCRIPT="$SCRIPT_DIR/layer_hash.sh"
-SERVICE_TAG_SCRIPT="$SCRIPT_DIR/update_service_tag.sh"
+IMAGE_TAG_SCRIPT="$SCRIPT_DIR/get_image_tag.sh"
 GIT_VERSION_SCRIPT="$SCRIPT_DIR/get_git_version.sh"
 LAYER_CACHE_FILE="$(pwd)/.layer-cache.json"
 
@@ -36,7 +36,7 @@ if [[ ! "$ENV" =~ ^(test|uat|prod)$ ]]; then
 fi
 
 # 检查必要的脚本
-for script in "$LAYER_HASH_SCRIPT" "$SERVICE_TAG_SCRIPT" "$GIT_VERSION_SCRIPT"; do
+for script in "$LAYER_HASH_SCRIPT" "$IMAGE_TAG_SCRIPT" "$GIT_VERSION_SCRIPT"; do
     if [ ! -x "$script" ]; then
         echo "错误：找不到或无法执行脚本 $script" >&2
         exit 1
@@ -112,9 +112,9 @@ init_layer_cache
 GIT_VERSION=$("$GIT_VERSION_SCRIPT")
 echo "📌 Git 版本: $GIT_VERSION"
 
-# 更新服务版本号
-SERVICE_TAG=$("$SERVICE_TAG_SCRIPT" "$SERVICE")
-echo "📌 服务版本: $SERVICE_TAG"
+# 生成镜像标签（基于内容 hash，类似 Bazel content-addressable 方式）
+IMAGE_TAG=$("$IMAGE_TAG_SCRIPT" "$SERVICE" "$ENV")
+echo "📌 镜像标签: $IMAGE_TAG (基于内容 hash)"
 
 # 设置镜像仓库
 case "$SERVICE" in
@@ -130,7 +130,7 @@ case "$SERVICE" in
 esac
 
 # 最终镜像标签
-FINAL_TAG="${REPO}:${GIT_VERSION}-${ENV}-${SERVICE_TAG}"
+FINAL_TAG="${REPO}:${IMAGE_TAG}"
 echo "🏷️  最终镜像标签: $FINAL_TAG"
 
 # 计算各层级的 hash

@@ -4,6 +4,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { ApiClient } from '../../api/client';
+import { useToast, Toast } from '../../components/Toast';
 import {
   TunnelEndpoint,
   listTunnelEndpoints,
@@ -31,9 +32,10 @@ interface EditModalProps {
   endpoint?: TunnelEndpoint;
   onSave: (data: CreateTunnelEndpointRequest | UpdateTunnelEndpointRequest) => Promise<void>;
   onClose: () => void;
+  toast: Toast;
 }
 
-const EditModal: React.FC<EditModalProps> = ({ endpoint, onSave, onClose }) => {
+const EditModal: React.FC<EditModalProps> = ({ endpoint, onSave, onClose, toast }) => {
   const [formData, setFormData] = useState({
     name: endpoint?.name || '',
     endpoint: endpoint?.endpoint || '',
@@ -47,11 +49,11 @@ const EditModal: React.FC<EditModalProps> = ({ endpoint, onSave, onClose }) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name || !formData.endpoint) {
-      alert('请填写名称和地址');
+      toast.warning('请填写名称和地址');
       return;
     }
     if (!endpoint && !formData.api_key) {
-      alert('请填写 API Key');
+      toast.warning('请填写 API Key');
       return;
     }
 
@@ -68,10 +70,11 @@ const EditModal: React.FC<EditModalProps> = ({ endpoint, onSave, onClose }) => {
         data.api_key = formData.api_key;
       }
       await onSave(data);
+      toast.success('保存成功');
       onClose();
     } catch (error) {
       console.error('保存失败:', error);
-      alert('保存失败');
+      toast.error('保存失败');
     } finally {
       setSaving(false);
     }
@@ -205,6 +208,7 @@ const EditModal: React.FC<EditModalProps> = ({ endpoint, onSave, onClose }) => {
 };
 
 export const TunnelEndpointsPage: React.FC<TunnelEndpointsPageProps> = ({ client }) => {
+  const toast = useToast();
   const [endpoints, setEndpoints] = useState<TunnelEndpoint[]>([]);
   const [loading, setLoading] = useState(false);
   const [editModalVisible, setEditModalVisible] = useState(false);
@@ -256,10 +260,11 @@ export const TunnelEndpointsPage: React.FC<TunnelEndpointsPageProps> = ({ client
     if (!confirm('确定要删除此节点吗？')) return;
     try {
       await deleteTunnelEndpoint(client, id);
+      toast.success('删除成功');
       await loadEndpoints();
     } catch (error) {
       console.error('删除失败:', error);
-      alert('删除失败');
+      toast.error('删除失败');
     }
   };
 
@@ -269,14 +274,14 @@ export const TunnelEndpointsPage: React.FC<TunnelEndpointsPageProps> = ({ client
     try {
       const result = await testTunnelEndpoint(client, id);
       if (result.success) {
-        alert(`测试成功！延迟: ${result.latency}ms`);
+        toast.success(`测试成功！延迟: ${result.latency}ms`);
       } else {
-        alert(`测试失败: ${result.error}`);
+        toast.error(`测试失败: ${result.error}`);
       }
       await loadEndpoints();
     } catch (error) {
       console.error('测试失败:', error);
-      alert('测试失败');
+      toast.error('测试失败');
     } finally {
       setTestingId(null);
     }
@@ -285,7 +290,7 @@ export const TunnelEndpointsPage: React.FC<TunnelEndpointsPageProps> = ({ client
   // 批量启用/禁用
   const handleBatchUpdate = async (isEnabled: boolean) => {
     if (selectedIds.length === 0) {
-      alert('请先选择节点');
+      toast.warning('请先选择节点');
       return;
     }
     try {
@@ -293,11 +298,12 @@ export const TunnelEndpointsPage: React.FC<TunnelEndpointsPageProps> = ({ client
         ids: selectedIds,
         is_enabled: isEnabled,
       });
+      toast.success(`批量${isEnabled ? '启用' : '禁用'}成功`);
       setSelectedIds([]);
       await loadEndpoints();
     } catch (error) {
       console.error('批量更新失败:', error);
-      alert('批量更新失败');
+      toast.error('批量更新失败');
     }
   };
 
@@ -504,6 +510,7 @@ export const TunnelEndpointsPage: React.FC<TunnelEndpointsPageProps> = ({ client
             setEditModalVisible(false);
             setEditingEndpoint(undefined);
           }}
+          toast={toast}
         />
       )}
     </div>
