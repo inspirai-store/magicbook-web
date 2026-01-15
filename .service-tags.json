@@ -1,14 +1,14 @@
 {
   "api": {
-    "last_hash": "a6a0995cea93ff20051d25cd14e95d6c7fb3ef39f4f81e1976526947c0286767",
+    "last_hash": "9313831ef5e116e25e02a97c3e36f552a603661feb93a91fe3754f15cd3630a8",
     "version": 15
   },
   "h5": {
-    "last_hash": "9fe1e63d2745a83ed8ab6d9ada68d62f5506a49127aa0278a1918fa871431e1e",
+    "last_hash": "615c6020455e55049efba33065de511c9f09cbb61509dbd9cf5d9bdf1ba72546",
     "version": 7
   },
   "admin": {
-    "last_hash": "f74cb46b7ddfc23135135004278a29e22a7554648c970b1af30c7a0adfdecab6",
+    "last_hash": "4f0804f2288024b1a36f43147f024173763dbb021ad6507ebd4f65fe68395d5d",
     "version": 15
   }
 }

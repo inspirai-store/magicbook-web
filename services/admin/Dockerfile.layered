@@ -33,6 +33,7 @@ COPY services/admin/components ./components
 COPY services/admin/pages ./pages
 COPY services/admin/utils ./utils
 COPY services/admin/src ./src
+COPY services/admin/public ./public
 COPY services/admin/App.tsx ./
 COPY services/admin/index.tsx ./
 COPY services/admin/index.css ./
