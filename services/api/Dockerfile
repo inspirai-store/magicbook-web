@@ -32,8 +32,8 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
 # ========= Runtime 阶段 =========
 FROM yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/common/alpine:3.19 AS runtime
 
-# 安装运行时依赖
-RUN apk add --no-cache ca-certificates tzdata
+# 安装运行时依赖（包括 ffmpeg 用于音频转换）
+RUN apk add --no-cache ca-certificates tzdata ffmpeg
 
 # 设置时区
 ENV TZ=Asia/Shanghai
