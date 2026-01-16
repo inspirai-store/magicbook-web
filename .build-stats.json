@@ -803,6 +803,178 @@
       "cache_hit_rate": 100,
       "time_saved": 360,
       "layers_rebuilt": []
+    },
+    {
+      "service": "api",
+      "env": "uat",
+      "build_id": "1768555782",
+      "timestamp": "2026-01-16T09:29:42Z",
+      "build_time": 17,
+      "cache_hit": 2,
+      "cache_miss": 1,
+      "cache_hit_rate": 66,
+      "time_saved": 240,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
+    },
+    {
+      "service": "h5",
+      "env": "uat",
+      "build_id": "1768555794",
+      "timestamp": "2026-01-16T09:29:54Z",
+      "build_time": 2,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "admin",
+      "env": "uat",
+      "build_id": "1768555806",
+      "timestamp": "2026-01-16T09:30:06Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "api",
+      "env": "uat",
+      "build_id": "1768556350",
+      "timestamp": "2026-01-16T09:39:10Z",
+      "build_time": 16,
+      "cache_hit": 0,
+      "cache_miss": 3,
+      "cache_hit_rate": 0,
+      "time_saved": 0,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
+    },
+    {
+      "service": "api",
+      "env": "uat",
+      "build_id": "1768556936",
+      "timestamp": "2026-01-16T09:48:56Z",
+      "build_time": 15,
+      "cache_hit": 2,
+      "cache_miss": 1,
+      "cache_hit_rate": 66,
+      "time_saved": 240,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
+    },
+    {
+      "service": "h5",
+      "env": "uat",
+      "build_id": "1768556949",
+      "timestamp": "2026-01-16T09:49:09Z",
+      "build_time": 2,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "admin",
+      "env": "uat",
+      "build_id": "1768556960",
+      "timestamp": "2026-01-16T09:49:20Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "api",
+      "env": "uat",
+      "build_id": "1768556995",
+      "timestamp": "2026-01-16T09:49:55Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "h5",
+      "env": "uat",
+      "build_id": "1768557007",
+      "timestamp": "2026-01-16T09:50:07Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "admin",
+      "env": "uat",
+      "build_id": "1768557019",
+      "timestamp": "2026-01-16T09:50:19Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "api",
+      "env": "uat",
+      "build_id": "1768558467",
+      "timestamp": "2026-01-16T10:14:27Z",
+      "build_time": 16,
+      "cache_hit": 2,
+      "cache_miss": 1,
+      "cache_hit_rate": 66,
+      "time_saved": 240,
+      "layers_rebuilt": [
+        "base",
+        "deps",
+        "builder"
+      ]
+    },
+    {
+      "service": "h5",
+      "env": "uat",
+      "build_id": "1768558479",
+      "timestamp": "2026-01-16T10:14:39Z",
+      "build_time": 2,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
+    },
+    {
+      "service": "admin",
+      "env": "uat",
+      "build_id": "1768558491",
+      "timestamp": "2026-01-16T10:14:51Z",
+      "build_time": 1,
+      "cache_hit": 3,
+      "cache_miss": 0,
+      "cache_hit_rate": 100,
+      "time_saved": 360,
+      "layers_rebuilt": []
     }
   ]
 }

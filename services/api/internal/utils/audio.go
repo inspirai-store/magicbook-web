@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strings"
 )
 
 // ConvertPCMToMP3 将 PCM 音频转换为 MP3 格式
@@ -57,6 +58,12 @@ func ConvertPCMToMP3(pcmData []byte) ([]byte, error) {
 }
 
 // IsPCMFormat 检查 MIME 类型是否为 PCM 格式
+// 支持带参数的 MIME 类型，如 "audio/L16;codec=pcm;rate=24000"
 func IsPCMFormat(mimeType string) bool {
-	return mimeType == "audio/pcm" || mimeType == "audio/l16" || mimeType == "audio/L16"
+	// 转换为小写并提取主类型（去掉参数）
+	lower := strings.ToLower(mimeType)
+	mainType := strings.Split(lower, ";")[0]
+	mainType = strings.TrimSpace(mainType)
+
+	return mainType == "audio/pcm" || mainType == "audio/l16"
 }

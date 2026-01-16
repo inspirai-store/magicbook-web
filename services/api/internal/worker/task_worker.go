@@ -513,21 +513,29 @@ func (w *TaskWorker) uploadContent(ctx context.Context, partial *PartialResult) 
 		if audioCn, ok := page["audioDataCn"].(string); ok && strings.HasPrefix(audioCn, "data:") {
 			audioData, mimeType, err := decodeBase64Data(audioCn)
 			if err == nil {
-				// 如果是 PCM 格式，转换为 MP3
+				// 如果是 PCM 格式，必须转换为 MP3（小程序不支持 PCM）
 				if utils.IsPCMFormat(mimeType) {
-					if mp3Data, convErr := utils.ConvertPCMToMP3(audioData); convErr == nil {
+					mp3Data, convErr := utils.ConvertPCMToMP3(audioData)
+					if convErr != nil {
+						log.Printf("❌ 中文音频 PCM→MP3 转换失败，跳过上传: %v", convErr)
+					} else {
 						audioData = mp3Data
 						mimeType = "audio/mpeg"
-					} else {
-						log.Printf("⚠️ 中文音频 PCM→MP3 转换失败，使用原格式: %v", convErr)
+						ext := getFileExtension(mimeType)
+						uploads = append(uploads, storage.ObjectUpload{
+							Key:         fmt.Sprintf("%spage-%d-audio-cn.%s", contentKeyPrefix, pageNum, ext),
+							Data:        audioData,
+							ContentType: mimeType,
+						})
 					}
+				} else {
+					ext := getFileExtension(mimeType)
+					uploads = append(uploads, storage.ObjectUpload{
+						Key:         fmt.Sprintf("%spage-%d-audio-cn.%s", contentKeyPrefix, pageNum, ext),
+						Data:        audioData,
+						ContentType: mimeType,
+					})
 				}
-				ext := getFileExtension(mimeType)
-				uploads = append(uploads, storage.ObjectUpload{
-					Key:         fmt.Sprintf("%spage-%d-audio-cn.%s", contentKeyPrefix, pageNum, ext),
-					Data:        audioData,
-					ContentType: mimeType,
-				})
 			}
 		}
 
@@ -535,21 +543,29 @@ func (w *TaskWorker) uploadContent(ctx context.Context, partial *PartialResult) 
 		if audioEn, ok := page["audioDataEn"].(string); ok && strings.HasPrefix(audioEn, "data:") {
 			audioData, mimeType, err := decodeBase64Data(audioEn)
 			if err == nil {
-				// 如果是 PCM 格式，转换为 MP3
+				// 如果是 PCM 格式，必须转换为 MP3（小程序不支持 PCM）
 				if utils.IsPCMFormat(mimeType) {
-					if mp3Data, convErr := utils.ConvertPCMToMP3(audioData); convErr == nil {
+					mp3Data, convErr := utils.ConvertPCMToMP3(audioData)
+					if convErr != nil {
+						log.Printf("❌ 英文音频 PCM→MP3 转换失败，跳过上传: %v", convErr)
+					} else {
 						audioData = mp3Data
 						mimeType = "audio/mpeg"
-					} else {
-						log.Printf("⚠️ 英文音频 PCM→MP3 转换失败，使用原格式: %v", convErr)
+						ext := getFileExtension(mimeType)
+						uploads = append(uploads, storage.ObjectUpload{
+							Key:         fmt.Sprintf("%spage-%d-audio-en.%s", contentKeyPrefix, pageNum, ext),
+							Data:        audioData,
+							ContentType: mimeType,
+						})
 					}
+				} else {
+					ext := getFileExtension(mimeType)
+					uploads = append(uploads, storage.ObjectUpload{
+						Key:         fmt.Sprintf("%spage-%d-audio-en.%s", contentKeyPrefix, pageNum, ext),
+						Data:        audioData,
+						ContentType: mimeType,
+					})
 				}
-				ext := getFileExtension(mimeType)
-				uploads = append(uploads, storage.ObjectUpload{
-					Key:         fmt.Sprintf("%spage-%d-audio-en.%s", contentKeyPrefix, pageNum, ext),
-					Data:        audioData,
-					ContentType: mimeType,
-				})
 			}
 		}
 	}
@@ -871,7 +887,13 @@ func decodeBase64Data(dataURL string) ([]byte, string, error) {
 
 // getFileExtension 根据 MIME 类型获取文件扩展名
 func getFileExtension(mimeType string) string {
-	switch mimeType {
+	// 提取主 MIME 类型（去掉参数如 ;codec=pcm;rate=24000）
+	mainType := strings.ToLower(mimeType)
+	if idx := strings.Index(mainType, ";"); idx != -1 {
+		mainType = strings.TrimSpace(mainType[:idx])
+	}
+
+	switch mainType {
 	case "image/png":
 		return "png"
 	case "image/jpeg", "image/jpg":

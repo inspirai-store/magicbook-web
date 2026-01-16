@@ -3,17 +3,17 @@
     "base": {
       "hash": "61d2f5f2f9e4858a243d018d8a20dc5993cb1847",
       "tag": "yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api:base-61d2f5f2f9e4",
-      "created": "2026-01-15T07:35:15Z"
+      "created": "2026-01-16T09:38:54Z"
     },
     "deps": {
       "hash": "18035835769d9e4e4a9551e040b3bfcbf4738667",
       "tag": "yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api:deps-18035835769d",
-      "created": "2026-01-09T09:13:14Z"
+      "created": "2026-01-16T09:38:55Z"
     },
     "build": {
-      "hash": "1cefe515940b367b28cdd131c0ddc6bfae5b43f00d1f4cff9f6fd3c752306e8a",
-      "tag": "yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api:build-1cefe515940b",
-      "created": "2026-01-15T07:35:30Z"
+      "hash": "89652ddc0aa3b937df26cc2ff193055abd6b5dfdb1796db279ab336235fba0b0",
+      "tag": "yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api:build-89652ddc0aa3",
+      "created": "2026-01-16T10:14:26Z"
     }
   },
   "h5": {

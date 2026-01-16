@@ -312,7 +312,13 @@ func decodeBase64Data(dataURL string) ([]byte, string, error) {
 
 // getFileExtension 根据 MIME 类型获取文件扩展名
 func getFileExtension(mimeType string) string {
-	switch mimeType {
+	// 提取主 MIME 类型（去掉参数如 ;codec=pcm;rate=24000）
+	mainType := strings.ToLower(mimeType)
+	if idx := strings.Index(mainType, ";"); idx != -1 {
+		mainType = strings.TrimSpace(mainType[:idx])
+	}
+
+	switch mainType {
 	case "image/png":
 		return "png"
 	case "image/jpeg", "image/jpg":
@@ -678,8 +684,33 @@ func RegeneratePageContent(cfg *config.Config) gin.HandlerFunc {
 			// 重新生成音频
 			text := req.Prompt
 			if text == "" {
-				c.JSON(http.StatusBadRequest, gin.H{"error": "文本内容不能为空"})
-				return
+				// 尝试从 page JSON 读取文本
+				store2, ok := objectStore.(interface {
+					GetObject(ctx context.Context, bucket, objectKey string) ([]byte, error)
+				})
+				if ok {
+					pageKey := fmt.Sprintf("%spage-%d.json", book.ContentKey, pageNum)
+					pageData, err := store2.GetObject(ctx, cfg.MinIOBucket, pageKey)
+					if err == nil {
+						var pageJSON map[string]interface{}
+						if json.Unmarshal(pageData, &pageJSON) == nil {
+							textField := "textCn"
+							if req.ContentType == "audio_en" {
+								textField = "textEn"
+							}
+							if t, ok := pageJSON[textField].(string); ok && t != "" {
+								text = t
+								log.Printf("✅ 从 page JSON 读取到 %s 文本: %s", textField, text[:min(50, len(text))])
+							}
+						}
+					} else {
+						log.Printf("⚠️ 读取 page JSON 失败: %v", err)
+					}
+				}
+				if text == "" {
+					c.JSON(http.StatusBadRequest, gin.H{"error": "文本内容不能为空，请在请求中提供 prompt 参数或确保 page JSON 中包含文本"})
+					return
+				}
 			}
 
 			voice := req.Voice
@@ -704,16 +735,19 @@ func RegeneratePageContent(cfg *config.Config) gin.HandlerFunc {
 			// 保存到对象存储
 			audioData, _ := base64.StdEncoding.DecodeString(audioResp.AudioBase64)
 			mimeType := audioResp.MimeType
+			log.Printf("🎵 音频生成完成，MIME 类型: %s, 数据大小: %d bytes", mimeType, len(audioData))
 
-			// 如果是 PCM 格式，转换为 MP3
+			// 如果是 PCM 格式，必须转换为 MP3（小程序不支持 PCM）
 			if utils.IsPCMFormat(mimeType) {
-				if mp3Data, convErr := utils.ConvertPCMToMP3(audioData); convErr == nil {
-					audioData = mp3Data
-					mimeType = "audio/mpeg"
-					log.Printf("✅ 单页音频 PCM→MP3 转换成功")
-				} else {
-					log.Printf("⚠️ 单页音频 PCM→MP3 转换失败，使用原格式: %v", convErr)
+				mp3Data, convErr := utils.ConvertPCMToMP3(audioData)
+				if convErr != nil {
+					log.Printf("❌ 单页音频 PCM→MP3 转换失败: %v", convErr)
+					c.JSON(http.StatusInternalServerError, gin.H{"error": "音频转换失败，请确保服务器已安装 ffmpeg: " + convErr.Error()})
+					return
 				}
+				audioData = mp3Data
+				mimeType = "audio/mpeg"
+				log.Printf("✅ 单页音频 PCM→MP3 转换成功")
 			}
 
 			ext := getFileExtension(mimeType)
@@ -1030,6 +1064,7 @@ func fixPageComponents(ctx context.Context, cfg *config.Config, book *db.Book, s
 		for _, ext := range audioExtensions {
 			audioKey := fmt.Sprintf("%spage-%d-audio-cn.%s", book.ContentKey, i, ext)
 			exists, _ := store2.ObjectExists(ctx, cfg.MinIOBucket, audioKey)
+			log.Printf("🔍 检查中文音频 (第 %d 页): %s, 存在=%v", i, audioKey, exists)
 			if exists {
 				audioCnExists = true
 				break
@@ -1038,7 +1073,10 @@ func fixPageComponents(ctx context.Context, cfg *config.Config, book *db.Book, s
 
 		if !audioCnExists {
 			// 生成中文音频
-			if textCn, ok := pageJSON["textCn"].(string); ok && textCn != "" {
+			textCn, hasCn := pageJSON["textCn"].(string)
+			log.Printf("📝 第 %d 页中文文本: hasCn=%v, textCn=%q", i, hasCn, textCn)
+			if hasCn && textCn != "" {
+				log.Printf("🎤 开始生成中文音频 (第 %d 页)...", i)
 				audioResp, err := aiSvc.GenerateAudio(ctx, &ai.AudioRequest{
 					Text:  textCn,
 					Voice: "Kore",
@@ -1047,23 +1085,32 @@ func fixPageComponents(ctx context.Context, cfg *config.Config, book *db.Book, s
 					audioData, _ := base64.StdEncoding.DecodeString(audioResp.AudioBase64)
 					mimeType := audioResp.MimeType
 
-					// 如果是 PCM 格式，转换为 MP3
+					// 如果是 PCM 格式，必须转换为 MP3（小程序不支持 PCM）
 					if utils.IsPCMFormat(mimeType) {
-						if mp3Data, convErr := utils.ConvertPCMToMP3(audioData); convErr == nil {
+						mp3Data, convErr := utils.ConvertPCMToMP3(audioData)
+						if convErr != nil {
+							log.Printf("❌ 修复中文音频 PCM→MP3 转换失败 (第 %d 页): %v", i, convErr)
+							errors = append(errors, fmt.Sprintf("第 %d 页：中文音频转换失败", i))
+						} else {
 							audioData = mp3Data
 							mimeType = "audio/mpeg"
 							log.Printf("✅ 修复中文音频 PCM→MP3 转换成功 (第 %d 页)", i)
-						} else {
-							log.Printf("⚠️ 修复中文音频 PCM→MP3 转换失败 (第 %d 页): %v", i, convErr)
+							ext := getFileExtension(mimeType)
+							audioKey := fmt.Sprintf("%spage-%d-audio-cn.%s", book.ContentKey, i, ext)
+							if err := store.PutObject(ctx, cfg.MinIOBucket, audioKey, audioData, mimeType); err == nil {
+								*fixedItems = append(*fixedItems, fmt.Sprintf("page_%d_audio_cn", i))
+							} else {
+								errors = append(errors, fmt.Sprintf("第 %d 页：保存中文音频失败", i))
+							}
 						}
-					}
-
-					ext := getFileExtension(mimeType)
-					audioKey := fmt.Sprintf("%spage-%d-audio-cn.%s", book.ContentKey, i, ext)
-					if err := store.PutObject(ctx, cfg.MinIOBucket, audioKey, audioData, mimeType); err == nil {
-						*fixedItems = append(*fixedItems, fmt.Sprintf("page_%d_audio_cn", i))
 					} else {
-						errors = append(errors, fmt.Sprintf("第 %d 页：保存中文音频失败", i))
+						ext := getFileExtension(mimeType)
+						audioKey := fmt.Sprintf("%spage-%d-audio-cn.%s", book.ContentKey, i, ext)
+						if err := store.PutObject(ctx, cfg.MinIOBucket, audioKey, audioData, mimeType); err == nil {
+							*fixedItems = append(*fixedItems, fmt.Sprintf("page_%d_audio_cn", i))
+						} else {
+							errors = append(errors, fmt.Sprintf("第 %d 页：保存中文音频失败", i))
+						}
 					}
 				} else {
 					errors = append(errors, fmt.Sprintf("第 %d 页：生成中文音频失败", i))
@@ -1093,23 +1140,32 @@ func fixPageComponents(ctx context.Context, cfg *config.Config, book *db.Book, s
 					audioData, _ := base64.StdEncoding.DecodeString(audioResp.AudioBase64)
 					mimeType := audioResp.MimeType
 
-					// 如果是 PCM 格式，转换为 MP3
+					// 如果是 PCM 格式，必须转换为 MP3（小程序不支持 PCM）
 					if utils.IsPCMFormat(mimeType) {
-						if mp3Data, convErr := utils.ConvertPCMToMP3(audioData); convErr == nil {
+						mp3Data, convErr := utils.ConvertPCMToMP3(audioData)
+						if convErr != nil {
+							log.Printf("❌ 修复英文音频 PCM→MP3 转换失败 (第 %d 页): %v", i, convErr)
+							errors = append(errors, fmt.Sprintf("第 %d 页：英文音频转换失败", i))
+						} else {
 							audioData = mp3Data
 							mimeType = "audio/mpeg"
 							log.Printf("✅ 修复英文音频 PCM→MP3 转换成功 (第 %d 页)", i)
-						} else {
-							log.Printf("⚠️ 修复英文音频 PCM→MP3 转换失败 (第 %d 页): %v", i, convErr)
+							ext := getFileExtension(mimeType)
+							audioKey := fmt.Sprintf("%spage-%d-audio-en.%s", book.ContentKey, i, ext)
+							if err := store.PutObject(ctx, cfg.MinIOBucket, audioKey, audioData, mimeType); err == nil {
+								*fixedItems = append(*fixedItems, fmt.Sprintf("page_%d_audio_en", i))
+							} else {
+								errors = append(errors, fmt.Sprintf("第 %d 页：保存英文音频失败", i))
+							}
 						}
-					}
-
-					ext := getFileExtension(mimeType)
-					audioKey := fmt.Sprintf("%spage-%d-audio-en.%s", book.ContentKey, i, ext)
-					if err := store.PutObject(ctx, cfg.MinIOBucket, audioKey, audioData, mimeType); err == nil {
-						*fixedItems = append(*fixedItems, fmt.Sprintf("page_%d_audio_en", i))
 					} else {
-						errors = append(errors, fmt.Sprintf("第 %d 页：保存英文音频失败", i))
+						ext := getFileExtension(mimeType)
+						audioKey := fmt.Sprintf("%spage-%d-audio-en.%s", book.ContentKey, i, ext)
+						if err := store.PutObject(ctx, cfg.MinIOBucket, audioKey, audioData, mimeType); err == nil {
+							*fixedItems = append(*fixedItems, fmt.Sprintf("page_%d_audio_en", i))
+						} else {
+							errors = append(errors, fmt.Sprintf("第 %d 页：保存英文音频失败", i))
+						}
 					}
 				} else {
 					errors = append(errors, fmt.Sprintf("第 %d 页：生成英文音频失败", i))
