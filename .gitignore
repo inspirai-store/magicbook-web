@@ -31,6 +31,9 @@ debug/pids
 # 版本管理临时文件
 .tags/
 
+# Playwright MCP
+.playwright-mcp/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
