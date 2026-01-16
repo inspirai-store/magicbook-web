@@ -35,6 +35,13 @@ if [[ ! "$ENV" =~ ^(test|uat|prod)$ ]]; then
     exit 1
 fi
 
+# API URL 映射（用于 H5 构建）
+declare -A API_URLS=(
+    ["test"]="https://book-api.inner.inspirai.store"
+    ["uat"]="https://book-api.uat.yunizeni.com"
+    ["prod"]="https://book-api.yunizeni.com"
+)
+
 # 检查必要的脚本
 for script in "$LAYER_HASH_SCRIPT" "$IMAGE_TAG_SCRIPT" "$GIT_VERSION_SCRIPT"; do
     if [ ! -x "$script" ]; then
@@ -129,6 +136,14 @@ case "$SERVICE" in
         ;;
 esac
 
+# 设置服务特定的构建参数
+BUILD_ARGS=""
+if [[ "$SERVICE" == "h5" ]]; then
+    API_URL="${API_URLS[$ENV]}"
+    BUILD_ARGS="--build-arg VITE_API_URL=$API_URL"
+    echo "📡 API URL: $API_URL"
+fi
+
 # 最终镜像标签
 FINAL_TAG="${REPO}:${IMAGE_TAG}"
 echo "🏷️  最终镜像标签: $FINAL_TAG"
@@ -167,7 +182,7 @@ echo "📦 检查基础层缓存..."
 if [[ "$FORCE_REBUILD" == "--force-rebuild" ]]; then
     echo "   🔨 强制重建基础层"
     CACHE_MISS=$((CACHE_MISS + 1))
-    docker build --target base -t "$BASE_TAG" -f "services/$SERVICE/Dockerfile.layered" .
+    docker build $BUILD_ARGS --target base -t "$BASE_TAG" -f "services/$SERVICE/Dockerfile.layered" .
     update_layer_cache "$SERVICE" "base" "$BASE_HASH" "$BASE_TAG"
 elif image_exists "$BASE_TAG"; then
     echo "   ✅ 使用基础层缓存"
@@ -175,7 +190,7 @@ elif image_exists "$BASE_TAG"; then
 else
     echo "   🔨 构建基础层"
     CACHE_MISS=$((CACHE_MISS + 1))
-    docker build --target base -t "$BASE_TAG" -f "services/$SERVICE/Dockerfile.layered" .
+    docker build $BUILD_ARGS --target base -t "$BASE_TAG" -f "services/$SERVICE/Dockerfile.layered" .
     update_layer_cache "$SERVICE" "base" "$BASE_HASH" "$BASE_TAG"
 fi
 
@@ -185,7 +200,7 @@ echo "📦 检查依赖层缓存..."
 if [[ "$FORCE_REBUILD" == "--force-rebuild" ]]; then
     echo "   🔨 强制重建依赖层"
     CACHE_MISS=$((CACHE_MISS + 1))
-    docker build --target deps -t "$DEPS_TAG" -f "services/$SERVICE/Dockerfile.layered" .
+    docker build $BUILD_ARGS --target deps -t "$DEPS_TAG" -f "services/$SERVICE/Dockerfile.layered" .
     update_layer_cache "$SERVICE" "deps" "$DEPS_HASH" "$DEPS_TAG"
 elif image_exists "$DEPS_TAG"; then
     echo "   ✅ 使用依赖层缓存"
@@ -193,7 +208,7 @@ elif image_exists "$DEPS_TAG"; then
 else
     echo "   🔨 构建依赖层"
     CACHE_MISS=$((CACHE_MISS + 1))
-    docker build --target deps -t "$DEPS_TAG" -f "services/$SERVICE/Dockerfile.layered" .
+    docker build $BUILD_ARGS --target deps -t "$DEPS_TAG" -f "services/$SERVICE/Dockerfile.layered" .
     update_layer_cache "$SERVICE" "deps" "$DEPS_HASH" "$DEPS_TAG"
 fi
 
@@ -203,7 +218,7 @@ echo "📦 检查构建层缓存..."
 if [[ "$FORCE_REBUILD" == "--force-rebuild" ]]; then
     echo "   🔨 强制重建构建层"
     CACHE_MISS=$((CACHE_MISS + 1))
-    docker build --target builder -t "$BUILD_TAG" -f "services/$SERVICE/Dockerfile.layered" .
+    docker build $BUILD_ARGS --target builder -t "$BUILD_TAG" -f "services/$SERVICE/Dockerfile.layered" .
     update_layer_cache "$SERVICE" "build" "$BUILD_HASH" "$BUILD_TAG"
 elif image_exists "$BUILD_TAG"; then
     echo "   ✅ 使用构建层缓存"
@@ -211,14 +226,14 @@ elif image_exists "$BUILD_TAG"; then
 else
     echo "   🔨 构建构建层"
     CACHE_MISS=$((CACHE_MISS + 1))
-    docker build --target builder -t "$BUILD_TAG" -f "services/$SERVICE/Dockerfile.layered" .
+    docker build $BUILD_ARGS --target builder -t "$BUILD_TAG" -f "services/$SERVICE/Dockerfile.layered" .
     update_layer_cache "$SERVICE" "build" "$BUILD_HASH" "$BUILD_TAG"
 fi
 
 # 构建最终运行时镜像
 echo ""
 echo "📦 构建最终运行时镜像..."
-docker build -t "$FINAL_TAG" -f "services/$SERVICE/Dockerfile.layered" .
+docker build $BUILD_ARGS -t "$FINAL_TAG" -f "services/$SERVICE/Dockerfile.layered" .
 
 BUILD_END_TIME=$(date +%s)
 BUILD_DURATION=$((BUILD_END_TIME - BUILD_START_TIME))

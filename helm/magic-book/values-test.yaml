@@ -44,9 +44,9 @@ configMap:
     db: "1"  # db=1 用于 test 环境隔离
   minio:
     endpoint: minio-api.dev-services.svc.cluster.local:9000
-    publicEndpoint: minio.dev.inspirai.store  # 公开访问地址
+    publicEndpoint: https://minio.dev.inspirai.store  # 公开访问地址（HTTPS）
     bucket: magicbook
-    useSSL: "false"
+    useSSL: "false"  # 内部连接不需要 SSL
 
 # Dev 环境 Secret（建议使用预创建的 Secret）
 secret:
