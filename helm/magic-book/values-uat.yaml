@@ -67,6 +67,8 @@ secret:
   #   - minio-access-key: xxx
   #   - minio-secret-key: xxx
   #   - gemini-api-key: xxx
+  #   - wechat-mini-app-id: wxd34b09e8db73be25
+  #   - wechat-mini-app-secret: 31e7d401f1e4abc7a8b054d18326a140
 
 # 测试 Job 镜像配置（使用 VPC 内网地址）
 test:

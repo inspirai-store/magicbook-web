@@ -58,10 +58,11 @@ tags_dir := ".tags"
     echo "  just image-tag SERVICE ENV    - 生成镜像标签（基于内容 hash）"
     echo ""
     echo "🔐 Secret 管理："
-    echo "  just secret-create ENV        - 创建环境 Secret (ENV: test/uat)"
+    echo "  just secret-create ENV        - 创建环境 Secret (ENV: test/uat/prod)"
     echo "  just secret-valid ENV         - 验证 Secret 是否存在"
     echo "  just secret-show ENV          - 查看 Secret 详细内容"
     echo "  just secret-delete ENV        - 删除 Secret"
+    echo "  just secret-wechat ENV ID SECRET - 快速更新微信小程序凭据"
     echo ""
     echo "🚀 部署命令："
     echo "  just push SERVICE ENV         - 推送镜像到远程仓库"
@@ -113,8 +114,9 @@ tags_dir := ".tags"
     echo "📝 示例："
     echo "  just config test              - 本地开发指向测试环境 API"
     echo "  just config local             - 恢复本地开发配置"
-    echo "  just secret-create test       - 创建测试环境 Secret"
+    echo "  just secret-create test       - 创建测试环境 Secret（交互式）"
     echo "  just secret-valid test        - 验证测试环境 Secret"
+    echo "  just secret-wechat uat wxXXX secretXXX - 更新 UAT 微信凭据"
     echo "  just build api test           - 构建测试环境的 API 镜像"
     echo "  just deploy test              - 部署到测试环境（自动检查）"
     echo "  just deploy-force test        - 强制部署到测试环境"
@@ -1215,6 +1217,373 @@ release ENV:
     echo "✅ 卸载完成！"
     echo ""
     echo "💡 重新部署: just deploy {{ENV}}"
+
+# ============================================================================
+# Secret 管理
+# ============================================================================
+
+# 创建环境 Secret
+# 用法: just secret-create ENV
+# 支持环境变量预设或交互式输入
+secret-create ENV:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    # 验证环境参数
+    if [[ ! "{{ENV}}" =~ ^(test|uat|prod)$ ]]; then
+        echo "❌ 错误：无效的环境参数 '{{ENV}}'" >&2
+        echo "💡 提示：环境参数必须是以下之一：" >&2
+        echo "   • test  - 测试环境" >&2
+        echo "   • uat   - UAT 环境" >&2
+        echo "   • prod  - 生产环境" >&2
+        exit 1
+    fi
+
+    # 根据环境设置 context 和命名空间
+    case "{{ENV}}" in
+        test)
+            CONTEXT="{{context_test}}"
+            NAMESPACE="yuni-ai-test"
+            ;;
+        uat)
+            CONTEXT="{{context_uat}}"
+            NAMESPACE="yuni-magic-uat"
+            ;;
+        prod)
+            CONTEXT="{{context_prod}}"
+            NAMESPACE="yuni-magic-prd"
+            ;;
+    esac
+
+    SECRET_NAME="magic-book"
+
+    echo "🔐 创建 K8s Secret..."
+    echo "======================================================================"
+    echo "环境: {{ENV}}"
+    echo "集群: $CONTEXT"
+    echo "命名空间: $NAMESPACE"
+    echo "Secret 名称: $SECRET_NAME"
+    echo ""
+
+    # 提示用户可以通过环境变量预设值
+    echo "💡 提示：可通过环境变量预设值，避免交互输入"
+    echo "   示例："
+    echo "   MYSQL_DSN='...' JWT_SECRET='...' just secret-create {{ENV}}"
+    echo ""
+
+    # 读取或提示输入各项配置
+    # MySQL DSN
+    if [[ -z "${MYSQL_DSN:-}" ]]; then
+        echo -n "MySQL DSN (例如 user:pass@tcp(host:3306)/db): "
+        read -r MYSQL_DSN
+    fi
+
+    # Redis 密码
+    if [[ -z "${REDIS_PASSWORD:-}" ]]; then
+        echo -n "Redis 密码 (可为空): "
+        read -r REDIS_PASSWORD
+    fi
+
+    # JWT Secret
+    if [[ -z "${JWT_SECRET:-}" ]]; then
+        echo -n "JWT Secret: "
+        read -r JWT_SECRET
+    fi
+
+    # MinIO/OSS Access Key
+    if [[ -z "${MINIO_ACCESS_KEY:-}" ]]; then
+        echo -n "MinIO/OSS Access Key: "
+        read -r MINIO_ACCESS_KEY
+    fi
+
+    # MinIO/OSS Secret Key
+    if [[ -z "${MINIO_SECRET_KEY:-}" ]]; then
+        echo -n "MinIO/OSS Secret Key: "
+        read -r MINIO_SECRET_KEY
+    fi
+
+    # Gemini API Key（可选）
+    if [[ -z "${GEMINI_API_KEY:-}" ]]; then
+        echo -n "Gemini API Key (可选，直接回车跳过): "
+        read -r GEMINI_API_KEY
+    fi
+
+    # WeChat Mini App ID（可选）
+    if [[ -z "${WECHAT_MINI_APP_ID:-}" ]]; then
+        echo -n "微信小程序 AppID (可选，直接回车跳过): "
+        read -r WECHAT_MINI_APP_ID
+    fi
+
+    # WeChat Mini App Secret（可选）
+    if [[ -z "${WECHAT_MINI_APP_SECRET:-}" ]]; then
+        echo -n "微信小程序 AppSecret (可选，直接回车跳过): "
+        read -r WECHAT_MINI_APP_SECRET
+    fi
+
+    echo ""
+    echo "📝 正在创建 Secret..."
+
+    # 构建 kubectl 命令（使用数组避免引号问题）
+    CMD=(kubectl --context "$CONTEXT" -n "$NAMESPACE" create secret generic "$SECRET_NAME")
+    CMD+=(--from-literal=mysql-dsn="$MYSQL_DSN")
+    CMD+=(--from-literal=redis-password="$REDIS_PASSWORD")
+    CMD+=(--from-literal=jwt-secret="$JWT_SECRET")
+    CMD+=(--from-literal=minio-access-key="$MINIO_ACCESS_KEY")
+    CMD+=(--from-literal=minio-secret-key="$MINIO_SECRET_KEY")
+
+    # 可选项
+    if [[ -n "$GEMINI_API_KEY" ]]; then
+        CMD+=(--from-literal=gemini-api-key="$GEMINI_API_KEY")
+    fi
+    if [[ -n "$WECHAT_MINI_APP_ID" ]]; then
+        CMD+=(--from-literal=wechat-mini-app-id="$WECHAT_MINI_APP_ID")
+    fi
+    if [[ -n "$WECHAT_MINI_APP_SECRET" ]]; then
+        CMD+=(--from-literal=wechat-mini-app-secret="$WECHAT_MINI_APP_SECRET")
+    fi
+
+    CMD+=(--dry-run=client -o yaml)
+
+    # 使用 kubectl apply 实现 upsert
+    if "${CMD[@]}" | kubectl --context "$CONTEXT" apply -f -; then
+        echo ""
+        echo "✅ Secret 创建/更新成功！"
+        echo ""
+        echo "📊 Secret 状态："
+        kubectl --context "$CONTEXT" -n "$NAMESPACE" get secret "$SECRET_NAME" -o wide
+    else
+        echo ""
+        echo "❌ Secret 创建失败" >&2
+        exit 1
+    fi
+
+# 验证 Secret 是否存在
+secret-valid ENV:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    # 验证环境参数
+    if [[ ! "{{ENV}}" =~ ^(test|uat|prod)$ ]]; then
+        echo "❌ 错误：无效的环境参数 '{{ENV}}'" >&2
+        exit 1
+    fi
+
+    case "{{ENV}}" in
+        test)
+            CONTEXT="{{context_test}}"
+            NAMESPACE="yuni-ai-test"
+            ;;
+        uat)
+            CONTEXT="{{context_uat}}"
+            NAMESPACE="yuni-magic-uat"
+            ;;
+        prod)
+            CONTEXT="{{context_prod}}"
+            NAMESPACE="yuni-magic-prd"
+            ;;
+    esac
+
+    SECRET_NAME="magic-book"
+
+    echo "🔍 验证 Secret..."
+    echo "======================================================================"
+    echo "环境: {{ENV}}"
+    echo "集群: $CONTEXT"
+    echo "命名空间: $NAMESPACE"
+    echo ""
+
+    if kubectl --context "$CONTEXT" -n "$NAMESPACE" get secret "$SECRET_NAME" &>/dev/null; then
+        echo "✅ Secret '$SECRET_NAME' 存在"
+        echo ""
+        echo "📊 Secret 详情："
+        kubectl --context "$CONTEXT" -n "$NAMESPACE" get secret "$SECRET_NAME" -o wide
+        echo ""
+        echo "📋 包含的 Key："
+        kubectl --context "$CONTEXT" -n "$NAMESPACE" get secret "$SECRET_NAME" -o jsonpath='{.data}' | tr ',' '\n' | sed 's/[{}"]//g' | cut -d':' -f1 | sed 's/^/   • /'
+    else
+        echo "❌ Secret '$SECRET_NAME' 不存在" >&2
+        echo ""
+        echo "💡 创建 Secret: just secret-create {{ENV}}"
+        exit 1
+    fi
+
+# 查看 Secret 详细内容（需要确认）
+secret-show ENV:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    # 验证环境参数
+    if [[ ! "{{ENV}}" =~ ^(test|uat|prod)$ ]]; then
+        echo "❌ 错误：无效的环境参数 '{{ENV}}'" >&2
+        exit 1
+    fi
+
+    case "{{ENV}}" in
+        test)
+            CONTEXT="{{context_test}}"
+            NAMESPACE="yuni-ai-test"
+            ;;
+        uat)
+            CONTEXT="{{context_uat}}"
+            NAMESPACE="yuni-magic-uat"
+            ;;
+        prod)
+            CONTEXT="{{context_prod}}"
+            NAMESPACE="yuni-magic-prd"
+            ;;
+    esac
+
+    SECRET_NAME="magic-book"
+
+    echo "⚠️  警告：即将显示敏感信息！"
+    echo "======================================================================"
+    echo "环境: {{ENV}}"
+    echo "命名空间: $NAMESPACE"
+    echo ""
+    echo -n "确认显示 Secret 内容？(y/N): "
+    read -r confirm
+
+    if [[ "$confirm" != "y" && "$confirm" != "Y" ]]; then
+        echo "已取消"
+        exit 0
+    fi
+
+    echo ""
+    echo "🔐 Secret 内容："
+    echo "======================================================================"
+
+    # 获取并解码所有 key（使用 jq 和 base64 解码）
+    kubectl --context "$CONTEXT" -n "$NAMESPACE" get secret "$SECRET_NAME" -o json | \
+        jq -r '.data | to_entries[] | "\(.key):\(.value)"' | while IFS=: read -r key value; do
+            decoded=$(echo "$value" | base64 -d 2>/dev/null || echo "(解码失败)")
+            # 对敏感字段进行部分遮盖
+            case "$key" in
+                *secret*|*password*|*key*)
+                    if [[ ${#decoded} -gt 8 ]]; then
+                        masked="${decoded:0:4}****${decoded: -4}"
+                    else
+                        masked="****"
+                    fi
+                    echo "$key: $masked"
+                    ;;
+                *)
+                    echo "$key: $decoded"
+                    ;;
+            esac
+        done
+
+# 删除 Secret
+secret-delete ENV:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    # 验证环境参数
+    if [[ ! "{{ENV}}" =~ ^(test|uat|prod)$ ]]; then
+        echo "❌ 错误：无效的环境参数 '{{ENV}}'" >&2
+        exit 1
+    fi
+
+    case "{{ENV}}" in
+        test)
+            CONTEXT="{{context_test}}"
+            NAMESPACE="yuni-ai-test"
+            ;;
+        uat)
+            CONTEXT="{{context_uat}}"
+            NAMESPACE="yuni-magic-uat"
+            ;;
+        prod)
+            CONTEXT="{{context_prod}}"
+            NAMESPACE="yuni-magic-prd"
+            ;;
+    esac
+
+    SECRET_NAME="magic-book"
+
+    echo "⚠️  警告：即将删除 Secret！"
+    echo "======================================================================"
+    echo "环境: {{ENV}}"
+    echo "命名空间: $NAMESPACE"
+    echo "Secret: $SECRET_NAME"
+    echo ""
+
+    # 检查是否存在
+    if ! kubectl --context "$CONTEXT" -n "$NAMESPACE" get secret "$SECRET_NAME" &>/dev/null; then
+        echo "ℹ️  Secret '$SECRET_NAME' 不存在，无需删除"
+        exit 0
+    fi
+
+    echo -n "确认删除？(y/N): "
+    read -r confirm
+
+    if [[ "$confirm" != "y" && "$confirm" != "Y" ]]; then
+        echo "已取消"
+        exit 0
+    fi
+
+    if kubectl --context "$CONTEXT" -n "$NAMESPACE" delete secret "$SECRET_NAME"; then
+        echo ""
+        echo "✅ Secret 已删除"
+    else
+        echo ""
+        echo "❌ 删除失败" >&2
+        exit 1
+    fi
+
+# 快速更新微信小程序凭据
+# 用法: just secret-wechat ENV APP_ID APP_SECRET
+secret-wechat ENV APP_ID APP_SECRET:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    # 验证环境参数
+    if [[ ! "{{ENV}}" =~ ^(test|uat|prod)$ ]]; then
+        echo "❌ 错误：无效的环境参数 '{{ENV}}'" >&2
+        exit 1
+    fi
+
+    case "{{ENV}}" in
+        test)
+            CONTEXT="{{context_test}}"
+            NAMESPACE="yuni-ai-test"
+            ;;
+        uat)
+            CONTEXT="{{context_uat}}"
+            NAMESPACE="yuni-magic-uat"
+            ;;
+        prod)
+            CONTEXT="{{context_prod}}"
+            NAMESPACE="yuni-magic-prd"
+            ;;
+    esac
+
+    SECRET_NAME="magic-book"
+
+    echo "🔐 更新微信小程序凭据..."
+    echo "======================================================================"
+    echo "环境: {{ENV}}"
+    echo "AppID: {{APP_ID}}"
+    echo ""
+
+    # 检查 Secret 是否存在
+    if ! kubectl --context "$CONTEXT" -n "$NAMESPACE" get secret "$SECRET_NAME" &>/dev/null; then
+        echo "❌ Secret '$SECRET_NAME' 不存在" >&2
+        echo "💡 请先创建完整 Secret: just secret-create {{ENV}}"
+        exit 1
+    fi
+
+    # 使用 kubectl patch 更新单个字段
+    APP_ID_B64=$(echo -n "{{APP_ID}}" | base64)
+    APP_SECRET_B64=$(echo -n "{{APP_SECRET}}" | base64)
+
+    kubectl --context "$CONTEXT" -n "$NAMESPACE" patch secret "$SECRET_NAME" \
+        -p "{\"data\":{\"wechat-mini-app-id\":\"$APP_ID_B64\",\"wechat-mini-app-secret\":\"$APP_SECRET_B64\"}}"
+
+    echo ""
+    echo "✅ 微信凭据更新成功！"
+    echo ""
+    echo "💡 提示：需要重启 Pod 使配置生效"
+    echo "   kubectl --context $CONTEXT -n $NAMESPACE rollout restart deployment magic-book-api"
 
 # ============================================================================
 # 开发命令

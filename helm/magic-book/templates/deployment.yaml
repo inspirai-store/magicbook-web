@@ -129,6 +129,19 @@ spec:
             secretKeyRef:
               name: {{ include "magic-book.fullname" $ }}
               key: gemini-api-key
+        # WeChat Mini Program（微信小程序登录）
+        - name: WECHAT_MINI_APP_ID
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "magic-book.fullname" $ }}
+              key: wechat-mini-app-id
+              optional: true
+        - name: WECHAT_MINI_APP_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "magic-book.fullname" $ }}
+              key: wechat-mini-app-secret
+              optional: true
         {{- end }}
         resources:
           {{- toYaml (index $.Values.resources $service) | nindent 10 }}

@@ -178,7 +178,9 @@ func NewCAuthHandler(
 
 // WechatLoginRequest 微信登录请求
 type WechatLoginRequest struct {
-	Code string `json:"code" binding:"required"`
+	Code      string `json:"code" binding:"required"`
+	Nickname  string `json:"nickname"`   // 可选：用户昵称（从前端授权获取）
+	AvatarURL string `json:"avatar_url"` // 可选：头像 URL（从前端授权获取）
 }
 
 // WechatLogin 微信小程序登录
@@ -219,11 +221,16 @@ func (h *CAuthHandler) WechatLogin(c *gin.Context) {
 	if err != nil {
 		if errors.Is(err, interfaces.ErrUserNotFound) {
 			// 创建新用户
+			nickname := req.Nickname
+			if nickname == "" {
+				nickname = "微信用户"
+			}
 			user = &db.CUser{
-				OpenID:   result.OpenID,
-				UnionID:  result.UnionID,
-				Platform: "wechat_mini",
-				Nickname: "微信用户",
+				OpenID:    result.OpenID,
+				UnionID:   result.UnionID,
+				Platform:  "wechat_mini",
+				Nickname:  nickname,
+				AvatarURL: req.AvatarURL,
 			}
 			if err := h.userRepo.Create(user); err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{"error": "创建用户失败"})
@@ -232,6 +239,20 @@ func (h *CAuthHandler) WechatLogin(c *gin.Context) {
 		} else {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "查询用户失败"})
 			return
+		}
+	} else {
+		// 用户已存在，更新昵称和头像（如果前端有传）
+		needUpdate := false
+		if req.Nickname != "" && req.Nickname != user.Nickname {
+			user.Nickname = req.Nickname
+			needUpdate = true
+		}
+		if req.AvatarURL != "" && req.AvatarURL != user.AvatarURL {
+			user.AvatarURL = req.AvatarURL
+			needUpdate = true
+		}
+		if needUpdate {
+			_ = h.userRepo.Update(user)
 		}
 	}
 
