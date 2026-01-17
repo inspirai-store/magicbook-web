@@ -667,9 +667,21 @@ func RegeneratePageContent(cfg *config.Config) gin.HandlerFunc {
 
 			// 保存到对象存储
 			imageData, _ := base64.StdEncoding.DecodeString(imageResp.ImageBase64)
-			ext := getFileExtension(imageResp.MimeType)
+			mimeType := imageResp.MimeType
+
+			// 压缩图片到 200KB 以下
+			compressedData, compressedMime, compressErr := utils.CompressImageWithDefaults(imageData, mimeType)
+			if compressErr != nil {
+				log.Printf("⚠️ 图片压缩失败，使用原始图片: %v", compressErr)
+			} else {
+				imageData = compressedData
+				mimeType = compressedMime
+				log.Printf("✅ 图片压缩完成: %d KB → %d KB", len(imageResp.ImageBase64)*3/4/1024, len(imageData)/1024)
+			}
+
+			ext := getFileExtension(mimeType)
 			imageKey := fmt.Sprintf("%spage-%d-image.%s", book.ContentKey, pageNum, ext)
-			if err := objectStore.PutObject(ctx, cfg.MinIOBucket, imageKey, imageData, imageResp.MimeType); err != nil {
+			if err := objectStore.PutObject(ctx, cfg.MinIOBucket, imageKey, imageData, mimeType); err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{"error": "保存图片失败: " + err.Error()})
 				return
 			}
@@ -985,10 +997,21 @@ func generateCoverImage(ctx context.Context, cfg *config.Config, book *db.Book, 
 	if err != nil {
 		return "", fmt.Errorf("解码封面图失败: %w", err)
 	}
+	mimeType := imageResp.MimeType
 
-	ext := getFileExtension(imageResp.MimeType)
+	// 压缩封面图到 200KB 以下
+	compressedData, compressedMime, compressErr := utils.CompressImageWithDefaults(imageData, mimeType)
+	if compressErr != nil {
+		log.Printf("⚠️ 封面图压缩失败，使用原始图片: %v", compressErr)
+	} else {
+		imageData = compressedData
+		mimeType = compressedMime
+		log.Printf("✅ 封面图压缩完成: %d KB → %d KB", len(imageResp.ImageBase64)*3/4/1024, len(imageData)/1024)
+	}
+
+	ext := getFileExtension(mimeType)
 	coverKey := fmt.Sprintf("%scover.%s", book.ContentKey, ext)
-	if err := store.PutObject(ctx, cfg.MinIOBucket, coverKey, imageData, imageResp.MimeType); err != nil {
+	if err := store.PutObject(ctx, cfg.MinIOBucket, coverKey, imageData, mimeType); err != nil {
 		return "", fmt.Errorf("保存封面图失败: %w", err)
 	}
 
@@ -1046,9 +1069,21 @@ func fixPageComponents(ctx context.Context, cfg *config.Config, book *db.Book, s
 				})
 				if err == nil {
 					imageData, _ := base64.StdEncoding.DecodeString(imageResp.ImageBase64)
-					ext := getFileExtension(imageResp.MimeType)
+					mimeType := imageResp.MimeType
+
+					// 压缩图片到 200KB 以下
+					compressedData, compressedMime, compressErr := utils.CompressImageWithDefaults(imageData, mimeType)
+					if compressErr != nil {
+						log.Printf("⚠️ 第 %d 页图片压缩失败，使用原始图片: %v", i, compressErr)
+					} else {
+						imageData = compressedData
+						mimeType = compressedMime
+						log.Printf("✅ 第 %d 页图片压缩完成: %d KB → %d KB", i, len(imageResp.ImageBase64)*3/4/1024, len(imageData)/1024)
+					}
+
+					ext := getFileExtension(mimeType)
 					imageKey := fmt.Sprintf("%spage-%d-image.%s", book.ContentKey, i, ext)
-					if err := store.PutObject(ctx, cfg.MinIOBucket, imageKey, imageData, imageResp.MimeType); err == nil {
+					if err := store.PutObject(ctx, cfg.MinIOBucket, imageKey, imageData, mimeType); err == nil {
 						*fixedItems = append(*fixedItems, fmt.Sprintf("page_%d_image", i))
 					} else {
 						errors = append(errors, fmt.Sprintf("第 %d 页：保存图片失败", i))
