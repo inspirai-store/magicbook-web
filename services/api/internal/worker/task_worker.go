@@ -462,6 +462,16 @@ func (w *TaskWorker) uploadContent(ctx context.Context, partial *PartialResult) 
 	if partial.CoverUrl != "" && strings.HasPrefix(partial.CoverUrl, "data:") {
 		coverData, mimeType, err := decodeBase64Data(partial.CoverUrl)
 		if err == nil {
+			// 压缩封面图到 200KB 以下
+			compressedData, compressedMime, compressErr := utils.CompressImageWithDefaults(coverData, mimeType)
+			if compressErr != nil {
+				log.Printf("⚠️ 封面图压缩失败，使用原始图片: %v", compressErr)
+			} else {
+				coverData = compressedData
+				mimeType = compressedMime
+				log.Printf("✅ 封面图压缩完成: %d KB", len(coverData)/1024)
+			}
+
 			ext := getFileExtension(mimeType)
 			coverKey := fmt.Sprintf("%scover.%s", contentKeyPrefix, ext)
 			uploads = append(uploads, storage.ObjectUpload{
@@ -500,6 +510,16 @@ func (w *TaskWorker) uploadContent(ctx context.Context, partial *PartialResult) 
 		if imageURL, ok := page["imageUrl"].(string); ok && strings.HasPrefix(imageURL, "data:") {
 			imageData, mimeType, err := decodeBase64Data(imageURL)
 			if err == nil {
+				// 压缩图片到 200KB 以下
+				compressedData, compressedMime, compressErr := utils.CompressImageWithDefaults(imageData, mimeType)
+				if compressErr != nil {
+					log.Printf("⚠️ 第 %d 页图片压缩失败，使用原始图片: %v", pageNum, compressErr)
+				} else {
+					imageData = compressedData
+					mimeType = compressedMime
+					log.Printf("✅ 第 %d 页图片压缩完成: %d KB", pageNum, len(imageData)/1024)
+				}
+
 				ext := getFileExtension(mimeType)
 				uploads = append(uploads, storage.ObjectUpload{
 					Key:         fmt.Sprintf("%spage-%d-image.%s", contentKeyPrefix, pageNum, ext),
