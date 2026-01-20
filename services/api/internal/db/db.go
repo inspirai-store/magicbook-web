@@ -69,13 +69,15 @@ func AutoMigrate() error {
 		&AIProvider{},
 		&AISceneConfig{},
 		&AIModel{},
-		&TunnelEndpoint{}, // 隧道节点配置
+		&TunnelEndpoint{},          // 隧道节点配置
 		&GenerationTask{},
 		&BatchTask{},
 		&BatchTaskItem{},
 		&CharacterProfile{},
-		&ImportTask{},     // 导入任务
-		&ImportTaskItem{}, // 导入任务子项
+		&ImportTask{},              // 导入任务
+		&ImportTaskItem{},          // 导入任务子项
+		&PromptTemplate{},          // 提示词模板
+		&PromptTemplateVersion{},   // 提示词模板版本历史
 	)
 }
 
@@ -86,6 +88,7 @@ func SeedAIProviders() error {
 		{Name: AIProviderOpenAI, DisplayName: "OpenAI", IsEnabled: false},
 		{Name: AIProviderClaude, DisplayName: "Anthropic Claude", IsEnabled: false},
 		{Name: AIProviderDeepSeek, DisplayName: "DeepSeek", IsEnabled: false},
+		{Name: AIProviderQwen, DisplayName: "阿里千问", IsEnabled: false},
 	}
 	for _, p := range providers {
 		// 使用 FirstOrCreate 避免重复插入
@@ -147,5 +150,75 @@ func SeedAISceneConfigs() error {
 		// 使用 FirstOrCreate 避免重复插入
 		DB.Where("scene = ? AND provider_id = ?", c.Scene, c.ProviderID).FirstOrCreate(&c)
 	}
+	return nil
+}
+
+// SeedPromptTemplates 初始化默认提示词模板
+func SeedPromptTemplates() error {
+	// 默认故事生成模板（通用）
+	storyTemplate := `请为 {{.age}} 岁的儿童创作一个 {{.pageCount}} 页的中英双语绘本故事。
+
+【故事设定】
+- 核心主题：{{.theme}}
+{{if .storyType}}- 故事类型：{{.storyType}}{{end}}
+{{if .emotionTone}}- 情感基调：{{.emotionTone}}{{end}}
+{{if .eduTheme}}- 教育价值：{{.eduTheme}}{{end}}
+
+【角色与场景】
+{{if .characterType}}- 主角类型：{{.characterType}}{{end}}
+{{if .sceneSetting}}- 场景环境：{{.sceneSetting}}{{end}}
+{{if .interests}}- 额外元素：{{.interests}}{{end}}
+
+【创作要求】
+1. 故事结构完整，有清晰的开头、发展、高潮和结尾
+2. 语言简洁生动，适合儿童理解和阅读
+3. 每页 2-3 句话，富有节奏感和画面感
+4. 自然融入教育主题，不要说教
+5. 角色形象鲜明可爱，场景描写生动
+
+【输出要求】
+1. title: 故事标题（简短有趣）
+2. summary: 故事梗概（2-3 句话，适合 H5 展示和搜索）
+3. coverPrompt: 封面图生成提示词（英文，详细描述封面场景、主角形象、画风）
+4. pages: 为每一页提供：
+   - textCn: 中文故事内容（2-3 句）
+   - textEn: 对应的英文翻译（简单易懂）
+   - imagePrompt: 该页插图的详细英文描述（用于 AI 绘画，包含角色动作、表情、场景细节）
+
+请按指定的 JSON 格式输出。`
+
+	// 默认变量定义
+	storyVariables := `[
+		{"key":"age","label":"目标年龄","type":"text","required":true,"default":"5"},
+		{"key":"pageCount","label":"页数","type":"text","required":true,"default":"8"},
+		{"key":"theme","label":"核心主题","type":"text","required":true},
+		{"key":"storyType","label":"故事类型","type":"select","options":["adventure","education","bedtime","fable"],"required":false},
+		{"key":"emotionTone","label":"情感基调","type":"select","options":["warm","brave","funny","inspiring"],"required":false},
+		{"key":"eduTheme","label":"教育主题","type":"select","options":["kindness","honesty","courage","sharing"],"required":false},
+		{"key":"characterType","label":"角色类型","type":"select","options":["animal","human","fantasy","robot"],"required":false},
+		{"key":"sceneSetting","label":"场景设定","type":"select","options":["forest","city","space","ocean","magic"],"required":false},
+		{"key":"interests","label":"额外元素","type":"text","required":false}
+	]`
+
+	templates := []PromptTemplate{
+		{
+			ProviderName: "default",
+			Scene:        AISceneText,
+			FunctionKey:  PromptFuncStoryGeneration,
+			Name:         "默认故事生成模板",
+			Template:     storyTemplate,
+			Variables:    storyVariables,
+			IsActive:     true,
+			Version:      1,
+		},
+	}
+
+	for _, t := range templates {
+		// 使用 FirstOrCreate 避免重复插入
+		DB.Where("provider_name = ? AND scene = ? AND function_key = ?",
+			t.ProviderName, t.Scene, t.FunctionKey).FirstOrCreate(&t)
+	}
+
+	log.Println("✅ 默认提示词模板初始化完成")
 	return nil
 }

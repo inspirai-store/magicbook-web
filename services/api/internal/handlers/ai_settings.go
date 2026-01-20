@@ -66,11 +66,11 @@ func GetAIProviders() gin.HandlerFunc {
 
 // UpdateProviderRequest 更新提供商请求
 type UpdateProviderRequest struct {
-	APIKey            string `json:"api_key"`
-	APIBaseURL        string `json:"api_base_url"`
-	IsEnabled         *bool  `json:"is_enabled"`
-	UseTunnel         *bool  `json:"use_tunnel"`
-	TunnelEndpointIDs string `json:"tunnel_endpoint_ids"`
+	APIKey            string  `json:"api_key"`
+	APIBaseURL        *string `json:"api_base_url"` // 使用指针：nil=不更新，""=清空(使用默认地址)
+	IsEnabled         *bool   `json:"is_enabled"`
+	UseTunnel         *bool   `json:"use_tunnel"`
+	TunnelEndpointIDs string  `json:"tunnel_endpoint_ids"`
 }
 
 // UpdateAIProvider 更新 AI 提供商配置
@@ -94,8 +94,8 @@ func UpdateAIProvider() gin.HandlerFunc {
 		if req.APIKey != "" {
 			updates["api_key"] = req.APIKey
 		}
-		if req.APIBaseURL != "" {
-			updates["api_base_url"] = req.APIBaseURL
+		if req.APIBaseURL != nil {
+			updates["api_base_url"] = *req.APIBaseURL // 允许设置为空字符串（使用默认地址）
 		}
 		if req.IsEnabled != nil {
 			updates["is_enabled"] = *req.IsEnabled
@@ -425,7 +425,7 @@ func getDefaultModels(scene string) []ModelInfo {
 	return filtered
 }
 
-// SyncProviderModels 同步提供商模型列表
+// SyncProviderModels 同步提供商模型列表（增量同步，不删除旧数据）
 func SyncProviderModels() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		idStr := c.Param("id")
@@ -447,88 +447,120 @@ func SyncProviderModels() gin.HandlerFunc {
 			return
 		}
 
-	// 检查是否使用隧道
-	var tunnelClient *ai.TunnelClient
-	if provider.UseTunnel && provider.TunnelEndpointIDs != "" {
-		hmacSecret := ai.GetService().GetTunnelHMACSecret()
-		if hmacSecret != "" {
-			tunnelClient, _ = ai.NewTunnelClientFromDB(hmacSecret, provider.TunnelEndpointIDs)
-		}
-	}
-
-	// 根据提供商类型调用对应的 ListModels API
-	var models []ai.ModelInfo
-	switch provider.Name {
-	case db.AIProviderGemini:
-		var geminiProvider *ai.GeminiProvider
-		if tunnelClient != nil {
-			geminiProvider = ai.NewGeminiProviderWithTunnel(provider.APIKey, provider.APIBaseURL, tunnelClient)
-		} else {
-			geminiProvider = ai.NewGeminiProvider(provider.APIKey, provider.APIBaseURL)
-		}
-		models, err = geminiProvider.ListModels(c.Request.Context())
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "同步失败: " + err.Error()})
-			return
-		}
-	case db.AIProviderOpenAI:
-		var openaiProvider *ai.OpenAIProvider
-		if tunnelClient != nil {
-			openaiProvider = ai.NewOpenAIProviderWithTunnel(provider.APIKey, provider.APIBaseURL, tunnelClient)
-		} else {
-			openaiProvider = ai.NewOpenAIProvider(provider.APIKey, provider.APIBaseURL)
-		}
-		models, err = openaiProvider.ListModels(c.Request.Context())
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "同步失败: " + err.Error()})
-			return
-		}
-	default:
-		c.JSON(http.StatusBadRequest, gin.H{"error": "暂不支持该提供商的模型同步"})
-		return
-	}
-
-		// 删除旧的模型记录
-		if err := db.DB.Where("provider_id = ?", providerID).Delete(&db.AIModel{}).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "清理旧数据失败"})
-			return
-		}
-
-		// 为每个模型创建三个场景的记录（text、image、audio）
-		// 用户可以自由选择任何模型用于任何场景
-		allScenes := []string{"text", "image", "audio"}
-		dbModels := make([]db.AIModel, 0, len(models)*3)
-		for _, m := range models {
-			for _, scene := range allScenes {
-				dbModels = append(dbModels, db.AIModel{
-					ProviderID:  uint(providerID),
-					ModelID:     m.ModelID,
-					DisplayName: m.DisplayName,
-					Description: m.Description,
-					Scene:       scene,
-					InputLimit:  m.InputLimit,
-					OutputLimit: m.OutputLimit,
-					IsAvailable: true,
-				})
+		// 检查是否使用隧道
+		var tunnelClient *ai.TunnelClient
+		if provider.UseTunnel && provider.TunnelEndpointIDs != "" {
+			hmacSecret := ai.GetService().GetTunnelHMACSecret()
+			if hmacSecret != "" {
+				tunnelClient, _ = ai.NewTunnelClientFromDB(hmacSecret, provider.TunnelEndpointIDs)
 			}
 		}
 
-		if len(dbModels) > 0 {
-			if err := db.DB.Create(&dbModels).Error; err != nil {
+		// 根据提供商类型调用对应的 ListModels API
+		var models []ai.ModelInfo
+		switch provider.Name {
+		case db.AIProviderGemini:
+			var geminiProvider *ai.GeminiProvider
+			if tunnelClient != nil {
+				geminiProvider = ai.NewGeminiProviderWithTunnel(provider.APIKey, provider.APIBaseURL, tunnelClient)
+			} else {
+				geminiProvider = ai.NewGeminiProvider(provider.APIKey, provider.APIBaseURL)
+			}
+			models, err = geminiProvider.ListModels(c.Request.Context())
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "同步失败: " + err.Error()})
+				return
+			}
+		case db.AIProviderOpenAI:
+			var openaiProvider *ai.OpenAIProvider
+			if tunnelClient != nil {
+				openaiProvider = ai.NewOpenAIProviderWithTunnel(provider.APIKey, provider.APIBaseURL, tunnelClient)
+			} else {
+				openaiProvider = ai.NewOpenAIProvider(provider.APIKey, provider.APIBaseURL)
+			}
+			models, err = openaiProvider.ListModels(c.Request.Context())
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "同步失败: " + err.Error()})
+				return
+			}
+		case db.AIProviderQwen:
+			var qwenProvider *ai.QwenProvider
+			if tunnelClient != nil {
+				qwenProvider = ai.NewQwenProvider(provider.APIKey, provider.APIBaseURL, tunnelClient)
+			} else {
+				qwenProvider = ai.NewQwenProvider(provider.APIKey, provider.APIBaseURL, nil)
+			}
+			models, err = qwenProvider.ListModels(c.Request.Context())
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "同步失败: " + err.Error()})
+				return
+			}
+		default:
+			c.JSON(http.StatusBadRequest, gin.H{"error": "暂不支持该提供商的模型同步"})
+			return
+		}
+
+		// 获取已存在的模型记录（用于增量同步）
+		var existingModels []db.AIModel
+		db.DB.Where("provider_id = ?", providerID).Find(&existingModels)
+
+		// 构建已存在模型的索引（key: model_id + scene）
+		existingMap := make(map[string]bool)
+		for _, m := range existingModels {
+			key := m.ModelID + ":" + m.Scene
+			existingMap[key] = true
+		}
+
+		// 增量添加新模型（同步的模型默认未激活）
+		allScenes := []string{"text", "image", "audio"}
+		newModels := make([]db.AIModel, 0)
+		newCount := 0
+		for _, m := range models {
+			for _, scene := range allScenes {
+				key := m.ModelID + ":" + scene
+				if !existingMap[key] {
+					newModels = append(newModels, db.AIModel{
+						ProviderID:  uint(providerID),
+						ModelID:     m.ModelID,
+						DisplayName: m.DisplayName,
+						Description: m.Description,
+						Scene:       scene,
+						InputLimit:  m.InputLimit,
+						OutputLimit: m.OutputLimit,
+						IsAvailable: false, // 同步的模型默认未激活
+						IsSynced:    true,  // 标记为 API 同步
+					})
+				}
+			}
+			// 检查是否有任一场景是新增的
+			for _, scene := range allScenes {
+				key := m.ModelID + ":" + scene
+				if !existingMap[key] {
+					newCount++
+					break
+				}
+			}
+		}
+
+		if len(newModels) > 0 {
+			if err := db.DB.Create(&newModels).Error; err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{"error": "保存模型失败"})
 				return
 			}
 		}
 
 		c.JSON(http.StatusOK, gin.H{
-			"message":      "同步成功",
-			"models_count": len(models),
-			"models":       models,
+			"message":        "同步成功",
+			"total_count":    len(models),
+			"new_count":      newCount,
+			"existing_count": len(models) - newCount,
+			"models":         models,
 		})
 	}
 }
 
 // GetProviderModels 获取指定提供商的模型列表
+// 支持参数：scene=text|image|audio, status=all|active|inactive（默认 all）
 func GetProviderModels() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		idStr := c.Param("id")
@@ -538,14 +570,25 @@ func GetProviderModels() gin.HandlerFunc {
 			return
 		}
 		scene := c.Query("scene")
+		status := c.Query("status") // all, active, inactive
 
-		query := db.DB.Where("provider_id = ? AND is_available = ?", providerID, true)
+		query := db.DB.Where("provider_id = ?", providerID)
+
+		// 状态筛选
+		switch status {
+		case "active":
+			query = query.Where("is_available = ?", true)
+		case "inactive":
+			query = query.Where("is_available = ?", false)
+			// "all" 或空值返回所有
+		}
+
 		if scene != "" {
 			query = query.Where("scene = ?", scene)
 		}
 
 		var models []db.AIModel
-		if err := query.Find(&models).Error; err != nil {
+		if err := query.Order("is_available DESC, model_id ASC").Find(&models).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "获取模型列表失败"})
 			return
 		}
@@ -730,5 +773,197 @@ func (h *TestProviderConnectionHandler) testTunnelConnection(c *gin.Context, pro
 		Success: result.Success,
 		Latency: result.Latency,
 		Error:   result.Error,
+	}
+}
+
+// ================== 模型管理接口 ==================
+
+// AddModelRequest 手动添加模型请求
+type AddModelRequest struct {
+	ModelID     string `json:"model_id" binding:"required"`
+	DisplayName string `json:"display_name"`
+	Description string `json:"description"`
+	Scene       string `json:"scene"` // text, image, audio；不传则添加到所有场景
+}
+
+// AddProviderModel 手动添加模型
+// POST /api/admin/ai/providers/:id/models
+func AddProviderModel() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		idStr := c.Param("id")
+		providerID, err := strconv.ParseUint(idStr, 10, 32)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "无效的提供商 ID"})
+			return
+		}
+
+		// 检查提供商是否存在
+		var provider db.AIProvider
+		if err := db.DB.First(&provider, providerID).Error; err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "提供商不存在"})
+			return
+		}
+
+		var req AddModelRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+
+		displayName := req.DisplayName
+		if displayName == "" {
+			displayName = req.ModelID
+		}
+
+		// 确定要添加的场景
+		scenes := []string{}
+		if req.Scene != "" {
+			if req.Scene != "text" && req.Scene != "image" && req.Scene != "audio" {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "无效的场景类型"})
+				return
+			}
+			scenes = []string{req.Scene}
+		} else {
+			// 不指定场景则添加到所有场景
+			scenes = []string{"text", "image", "audio"}
+		}
+
+		// 检查模型是否已存在（按 provider_id + model_id + scene 判断）
+		var existingCount int64
+		db.DB.Model(&db.AIModel{}).Where("provider_id = ? AND model_id = ? AND scene IN ?", providerID, req.ModelID, scenes).Count(&existingCount)
+		if existingCount > 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "模型已存在"})
+			return
+		}
+
+		// 创建模型记录（手动添加的模型默认激活）
+		models := make([]db.AIModel, 0, len(scenes))
+		for _, scene := range scenes {
+			models = append(models, db.AIModel{
+				ProviderID:  uint(providerID),
+				ModelID:     req.ModelID,
+				DisplayName: displayName,
+				Description: req.Description,
+				Scene:       scene,
+				IsAvailable: true,  // 手动添加默认激活
+				IsSynced:    false, // 手动添加
+			})
+		}
+
+		if err := db.DB.Create(&models).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "创建失败"})
+			return
+		}
+
+		c.JSON(http.StatusOK, gin.H{
+			"message": "添加成功",
+			"models":  models,
+		})
+	}
+}
+
+// ToggleModelRequest 切换模型激活状态请求
+type ToggleModelRequest struct {
+	IsAvailable bool   `json:"is_available"`
+	Scene       string `json:"scene"` // 可选，指定场景；不传则切换所有场景
+}
+
+// ToggleProviderModel 切换模型激活状态
+// PUT /api/admin/ai/providers/:id/models/:model_id/toggle
+func ToggleProviderModel() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		idStr := c.Param("id")
+		providerID, err := strconv.ParseUint(idStr, 10, 32)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "无效的提供商 ID"})
+			return
+		}
+
+		modelID := c.Param("model_id")
+		if modelID == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "模型 ID 不能为空"})
+			return
+		}
+
+		var req ToggleModelRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+
+		// 构建查询条件
+		query := db.DB.Model(&db.AIModel{}).Where("provider_id = ? AND model_id = ?", providerID, modelID)
+		if req.Scene != "" {
+			if req.Scene != "text" && req.Scene != "image" && req.Scene != "audio" {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "无效的场景类型"})
+				return
+			}
+			query = query.Where("scene = ?", req.Scene)
+		}
+
+		// 更新激活状态
+		result := query.Update("is_available", req.IsAvailable)
+		if result.Error != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "更新失败"})
+			return
+		}
+
+		if result.RowsAffected == 0 {
+			c.JSON(http.StatusNotFound, gin.H{"error": "模型不存在"})
+			return
+		}
+
+		c.JSON(http.StatusOK, gin.H{
+			"message":       "更新成功",
+			"rows_affected": result.RowsAffected,
+		})
+	}
+}
+
+// DeleteProviderModel 删除模型
+// DELETE /api/admin/ai/providers/:id/models/:model_id
+func DeleteProviderModel() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		idStr := c.Param("id")
+		providerID, err := strconv.ParseUint(idStr, 10, 32)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "无效的提供商 ID"})
+			return
+		}
+
+		modelID := c.Param("model_id")
+		if modelID == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "模型 ID 不能为空"})
+			return
+		}
+
+		scene := c.Query("scene") // 可选，指定场景；不传则删除所有场景
+
+		// 构建查询条件
+		query := db.DB.Where("provider_id = ? AND model_id = ?", providerID, modelID)
+		if scene != "" {
+			if scene != "text" && scene != "image" && scene != "audio" {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "无效的场景类型"})
+				return
+			}
+			query = query.Where("scene = ?", scene)
+		}
+
+		// 删除模型
+		result := query.Delete(&db.AIModel{})
+		if result.Error != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "删除失败"})
+			return
+		}
+
+		if result.RowsAffected == 0 {
+			c.JSON(http.StatusNotFound, gin.H{"error": "模型不存在"})
+			return
+		}
+
+		c.JSON(http.StatusOK, gin.H{
+			"message":       "删除成功",
+			"rows_affected": result.RowsAffected,
+		})
 	}
 }

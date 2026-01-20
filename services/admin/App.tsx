@@ -9,6 +9,7 @@ import { LoginPage } from './pages/LoginPage';
 import { BooksPage } from './pages/BooksPage';
 import { CreateBookPage } from './pages/CreateBookPage';
 import { AISettingsPage } from './pages/AISettingsPage';
+import { PromptTemplatesPage } from './pages/PromptTemplatesPage';
 import { TasksPage } from './pages/TasksPage';
 import { CharactersPage } from './pages/CharactersPage';
 import { BatchTasksPage } from './pages/BatchTasksPage';
@@ -25,7 +26,7 @@ const adminApi = new ApiClient({
   getAccessToken: () => localStorage.getItem('admin_token'),
 });
 
-export type AdminPage = 'books' | 'create' | 'edit' | 'characters' | 'tasks' | 'batch-tasks' | 'import-tasks' | 'ai-settings' | 'tags' | 'api-test' | 'tunnel-endpoints';
+export type AdminPage = 'books' | 'create' | 'edit' | 'characters' | 'tasks' | 'batch-tasks' | 'import-tasks' | 'ai-settings' | 'prompt-templates' | 'tags' | 'api-test' | 'tunnel-endpoints';
 
 export default function App() {
   const [token, setToken] = useState<string | null>(localStorage.getItem('admin_token'));
@@ -259,6 +260,9 @@ export default function App() {
       )}
       {currentPage === 'ai-settings' && (
         <AISettingsPage adminApi={adminApi} />
+      )}
+      {currentPage === 'prompt-templates' && (
+        <PromptTemplatesPage adminApi={adminApi} />
       )}
       {currentPage === 'tags' && (
         <TagsPage adminApi={adminApi} />

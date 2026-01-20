@@ -14,14 +14,14 @@ import (
 
 // TunnelEndpointHandler 隧道节点管理处理器
 type TunnelEndpointHandler struct {
-	db             *gorm.DB
+	db               *gorm.DB
 	tunnelHMACSecret string
 }
 
 // NewTunnelEndpointHandler 创建隧道节点处理器
 func NewTunnelEndpointHandler(database *gorm.DB, tunnelHMACSecret string) *TunnelEndpointHandler {
 	return &TunnelEndpointHandler{
-		db:             database,
+		db:               database,
 		tunnelHMACSecret: tunnelHMACSecret,
 	}
 }
@@ -34,7 +34,7 @@ func (h *TunnelEndpointHandler) ListTunnelEndpoints(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "获取隧道节点列表失败"})
 		return
 	}
-	c.JSON(http.StatusOK, endpoints)
+	c.JSON(http.StatusOK, gin.H{"endpoints": endpoints})
 }
 
 // GetTunnelEndpoint 获取单个隧道节点

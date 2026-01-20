@@ -139,6 +139,9 @@ func (s *Service) InitProviders(ctx context.Context) error {
 				provider = NewOpenAIProvider(p.APIKey, p.APIBaseURL)
 			}
 			s.RegisterProvider(provider)
+		case db.AIProviderQwen:
+			provider := NewQwenProvider(p.APIKey, p.APIBaseURL, tunnelClient)
+			s.RegisterProvider(provider)
 		// TODO: 添加其他提供商
 		// case db.AIProviderClaude:
 		// case db.AIProviderDeepSeek:

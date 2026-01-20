@@ -66,8 +66,11 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config) {
 		{
 			adminAI.GET("/providers", handlers.GetAIProviders())
 			adminAI.PUT("/providers/:id", handlers.UpdateAIProvider())
-			adminAI.POST("/providers/:id/sync-models", handlers.SyncProviderModels()) // 同步模型列表
-			adminAI.GET("/providers/:id/models", handlers.GetProviderModels())        // 获取提供商模型
+			adminAI.POST("/providers/:id/sync-models", handlers.SyncProviderModels())           // 同步模型列表
+			adminAI.GET("/providers/:id/models", handlers.GetProviderModels())                  // 获取提供商模型
+			adminAI.POST("/providers/:id/models", handlers.AddProviderModel())                  // 手动添加模型
+			adminAI.PUT("/providers/:id/models/:model_id/toggle", handlers.ToggleProviderModel()) // 切换模型激活
+			adminAI.DELETE("/providers/:id/models/:model_id", handlers.DeleteProviderModel())   // 删除模型
 			adminAI.GET("/scenes", handlers.GetAISceneConfigs())
 			adminAI.PUT("/scenes/:scene", handlers.UpdateAISceneConfig())
 			adminAI.POST("/test", handlers.TestAIConnection())
@@ -221,11 +224,26 @@ func RegisterRoutesWithContainer(r *gin.Engine, cfg *config.Config, c *container
 			adminAI.PUT("/providers/:id", handlers.UpdateAIProvider())
 			adminAI.POST("/providers/:id/sync-models", handlers.SyncProviderModels())
 			adminAI.GET("/providers/:id/models", handlers.GetProviderModels())
+			adminAI.POST("/providers/:id/models", handlers.AddProviderModel())                    // 手动添加模型
+			adminAI.PUT("/providers/:id/models/:model_id/toggle", handlers.ToggleProviderModel()) // 切换模型激活
+			adminAI.DELETE("/providers/:id/models/:model_id", handlers.DeleteProviderModel())     // 删除模型
 			adminAI.POST("/providers/:id/test-connection", c.TestProviderConnectionHandler.TestProviderConnection) // Provider 连接测试
 			adminAI.GET("/scenes", handlers.GetAISceneConfigs())
 			adminAI.PUT("/scenes/:scene", handlers.UpdateAISceneConfig())
 			adminAI.POST("/test", handlers.TestAIConnection())
 			adminAI.GET("/models", handlers.GetAvailableModels())
+
+			// 提示词模板管理路由
+			templateHandler := handlers.NewPromptTemplateHandler()
+			adminAI.GET("/templates", templateHandler.ListPromptTemplates)
+			adminAI.POST("/templates", templateHandler.CreatePromptTemplate)
+			adminAI.GET("/templates/builtin-maps", templateHandler.GetBuiltinMaps)
+			adminAI.POST("/templates/render", templateHandler.RenderPromptTemplate)
+			adminAI.GET("/templates/:id", templateHandler.GetPromptTemplate)
+			adminAI.PUT("/templates/:id", templateHandler.UpdatePromptTemplate)
+			adminAI.DELETE("/templates/:id", templateHandler.DeletePromptTemplate)
+			adminAI.GET("/templates/:id/versions", templateHandler.ListTemplateVersions)
+			adminAI.POST("/templates/:id/rollback", templateHandler.RollbackTemplate)
 		}
 
 		// 隧道节点管理路由（需要管理员 JWT）

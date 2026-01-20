@@ -21,6 +21,7 @@ const (
 	ProviderOpenAI   ProviderName = "openai"
 	ProviderClaude   ProviderName = "claude"
 	ProviderDeepSeek ProviderName = "deepseek"
+	ProviderQwen     ProviderName = "qwen" // 阿里千问
 )
 
 // Provider AI 提供商接口

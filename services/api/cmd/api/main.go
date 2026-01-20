@@ -62,6 +62,10 @@ func main() {
 		if err := db.SeedAISceneConfigs(); err != nil {
 			log.Printf("⚠️  AI 场景配置初始化失败: %v", err)
 		}
+		// 初始化默认提示词模板
+		if err := db.SeedPromptTemplates(); err != nil {
+			log.Printf("⚠️  提示词模板初始化失败: %v", err)
+		}
 		log.Println("✅ AI 配置初始化完成")
 
 		// 保持原行为：仅在非 production 环境创建默认管理员（避免线上出现 admin/admin）
