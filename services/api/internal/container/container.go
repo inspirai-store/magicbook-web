@@ -6,11 +6,13 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+	"github.com/yuni-ai/magic-book/internal/ai"
 	"github.com/yuni-ai/magic-book/internal/config"
 	"github.com/yuni-ai/magic-book/internal/handlers"
 	"github.com/yuni-ai/magic-book/internal/middleware"
 	"github.com/yuni-ai/magic-book/internal/repository"
 	"github.com/yuni-ai/magic-book/internal/services"
+	"github.com/yuni-ai/magic-book/internal/storage"
 	"gorm.io/gorm"
 )
 
@@ -21,8 +23,9 @@ type Container struct {
 	Config *config.Config
 
 	// 基础设施
-	DB    *gorm.DB
-	Redis *redis.Client
+	DB          *gorm.DB
+	Redis       *redis.Client
+	ObjectStore storage.ObjectStore // 对象存储
 
 	// 服务
 	CacheService    *services.CacheService
@@ -43,6 +46,9 @@ type Container struct {
 	ProfileHandler                *handlers.ProfileHandler
 	TunnelEndpointHandler         *handlers.TunnelEndpointHandler
 	TestProviderConnectionHandler *handlers.TestProviderConnectionHandler
+	ModelTestHandler              *handlers.ModelTestHandler
+	VoiceCloneHandler             *handlers.VoiceCloneHandler  // 声音复刻
+	TTSStreamHandler              *handlers.TTSStreamHandler   // 流式 TTS
 
 	// 中间件
 	LoginRateLimiter    *middleware.RateLimiter
@@ -57,6 +63,27 @@ func New(cfg *config.Config, db *gorm.DB, redisClient *redis.Client) *Container 
 		Config: cfg,
 		DB:     db,
 		Redis:  redisClient,
+	}
+
+	// 初始化服务
+	c.initServices()
+
+	// 初始化 Handlers
+	c.initHandlers()
+
+	// 初始化限流中间件
+	c.initRateLimiters()
+
+	return c
+}
+
+// NewWithObjectStore 创建带对象存储的依赖注入容器
+func NewWithObjectStore(cfg *config.Config, db *gorm.DB, redisClient *redis.Client, objectStore storage.ObjectStore) *Container {
+	c := &Container{
+		Config:      cfg,
+		DB:          db,
+		Redis:       redisClient,
+		ObjectStore: objectStore,
 	}
 
 	// 初始化服务
@@ -157,6 +184,18 @@ func (c *Container) initHandlers() {
 
 	// Provider 连接测试 Handler
 	c.TestProviderConnectionHandler = handlers.NewTestProviderConnectionHandler(c.DB, tunnelHMACSecret)
+
+	// 模型测试 Handler
+	aiService := ai.GetService()
+	c.ModelTestHandler = handlers.NewModelTestHandler(aiService)
+
+	// 声音复刻 Handler（需要 ObjectStore）
+	if c.ObjectStore != nil {
+		c.VoiceCloneHandler = handlers.NewVoiceCloneHandler(c.ObjectStore, c.Config.MinIOBucket)
+	}
+
+	// 流式 TTS Handler
+	c.TTSStreamHandler = handlers.NewTTSStreamHandler(aiService)
 }
 
 // initRateLimiters 初始化限流中间件

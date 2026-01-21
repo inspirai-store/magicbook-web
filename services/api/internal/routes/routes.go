@@ -246,6 +246,47 @@ func RegisterRoutesWithContainer(r *gin.Engine, cfg *config.Config, c *container
 			adminAI.POST("/templates/:id/rollback", templateHandler.RollbackTemplate)
 		}
 
+		// 模型测试路由（需要管理员 JWT）
+		adminModelTest := api.Group("/admin/model-test", middleware.Auth(cfg))
+		{
+			// 测试执行
+			adminModelTest.POST("/run", c.ModelTestHandler.RunTest())
+			// 评判保存
+			adminModelTest.PUT("/results/:id/evaluate", c.ModelTestHandler.EvaluateResult())
+			// 单个结果重测
+			adminModelTest.POST("/results/:id/retest", c.ModelTestHandler.RetestResult())
+			// 测试会话管理
+			adminModelTest.GET("/sessions", c.ModelTestHandler.ListSessions())
+			adminModelTest.GET("/sessions/:id", c.ModelTestHandler.GetSession())
+			adminModelTest.DELETE("/sessions/:id", c.ModelTestHandler.DeleteSession())
+			// 测试用例管理
+			adminModelTest.GET("/cases", c.ModelTestHandler.ListTestCases())
+			adminModelTest.POST("/cases", c.ModelTestHandler.CreateTestCase())
+			adminModelTest.GET("/cases/:id", c.ModelTestHandler.GetTestCase())
+			adminModelTest.PUT("/cases/:id", c.ModelTestHandler.UpdateTestCase())
+			adminModelTest.DELETE("/cases/:id", c.ModelTestHandler.DeleteTestCase())
+			adminModelTest.POST("/cases/from-session/:session_id", c.ModelTestHandler.CreateTestCaseFromSession())
+		}
+
+		// 声音复刻管理路由（需要管理员 JWT）
+		if c.VoiceCloneHandler != nil {
+			adminVoices := api.Group("/admin/voices", middleware.Auth(cfg))
+			{
+				adminVoices.GET("", c.VoiceCloneHandler.ListVoices)
+				adminVoices.POST("", c.VoiceCloneHandler.CreateVoice)
+				adminVoices.GET("/:id", c.VoiceCloneHandler.GetVoice)
+				adminVoices.PUT("/:id", c.VoiceCloneHandler.UpdateVoice)
+				adminVoices.DELETE("/:id", c.VoiceCloneHandler.DeleteVoice)
+				adminVoices.GET("/active", c.VoiceCloneHandler.ListActiveVoices) // 获取可用音色
+			}
+		}
+
+		// 流式 TTS 路由（需要管理员 JWT）
+		adminTTS := api.Group("/admin/tts", middleware.Auth(cfg))
+		{
+			adminTTS.GET("/stream", c.TTSStreamHandler.Stream)
+		}
+
 		// 隧道节点管理路由（需要管理员 JWT）
 		adminTunnels := api.Group("/admin/tunnel-endpoints", middleware.Auth(cfg))
 		{
@@ -382,6 +423,12 @@ func RegisterRoutesWithContainer(r *gin.Engine, cfg *config.Config, c *container
 		cSearch := api.Group("/c/search")
 		{
 			cSearch.GET("/hot", c.SearchRateLimiter.LimitByUser(), c.SearchHandler.GetHotKeywords)
+		}
+
+		// ===== 新增：C 端流式 TTS 路由（需要 C 端 JWT）=====
+		cTTS := api.Group("/c/tts", middleware.CAuth(cfg))
+		{
+			cTTS.GET("/stream", c.TTSStreamHandler.Stream)
 		}
 
 		// ===== 新增：C 端配置路由（公开接口，无需登录）=====
