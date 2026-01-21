@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, ChevronLeft, ChevronRight, Play, Pause, Heart, HeartCrack } from 'lucide-react';
-import { getPublishedBook, getPublishedBookContent, fetchPagesFromSlots, Book, Page } from '../core.ts';
+import { ArrowLeft, ChevronLeft, ChevronRight, Play, Pause, Heart, HeartCrack, Volume2 } from 'lucide-react';
+import { getPublishedBook, getPublishedBookContent, fetchPagesFromSlots, Book, Page, getAccessToken } from '../core.ts';
 import GlassCard from '@/components/GlassCard';
 import TagPickerModal from '@/components/TagPickerModal';
 import { createAudio } from '@/utils/audioUtils';
+import { StreamingAudioPlayer } from '@/components/StreamingAudioPlayer';
 
 /**
  * 阅读器页面
@@ -20,6 +21,7 @@ export default function ReaderPage() {
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
+  const [showStreamingPlayer, setShowStreamingPlayer] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -98,6 +100,7 @@ export default function ReaderPage() {
     if (book && currentPage < book.pages.length - 1) {
       setCurrentPage((prev) => prev + 1);
       handlePauseAudio();
+      setShowStreamingPlayer(false);
     } else if (book && currentPage === book.pages.length - 1) {
       // 最后一页，显示反馈弹窗
       setShowFeedback(true);
@@ -108,6 +111,7 @@ export default function ReaderPage() {
     if (currentPage > 0) {
       setCurrentPage((prev) => prev - 1);
       handlePauseAudio();
+      setShowStreamingPlayer(false);
     }
   };
 
@@ -184,7 +188,7 @@ export default function ReaderPage() {
                       </div>
                     )}
 
-                    {/* 音频播放按钮 */}
+                    {/* 音频播放按钮 - 预生成音频 */}
                     {(page.audioDataCn || page.audioDataEn) && (
                       <div className="absolute inset-0 flex items-center justify-center">
                         <button
@@ -203,6 +207,18 @@ export default function ReaderPage() {
                         </button>
                       </div>
                     )}
+
+                    {/* 流式 TTS 按钮 - 无预生成音频时显示 */}
+                    {!(page.audioDataCn || page.audioDataEn) && page.textCn && getAccessToken() && (
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <button
+                          onClick={() => setShowStreamingPlayer(!showStreamingPlayer)}
+                          className="w-16 h-16 rounded-full bg-white/90 backdrop-blur-sm shadow-lg flex items-center justify-center active:scale-95 transition-all hover:bg-white"
+                        >
+                          <Volume2 size={28} className={showStreamingPlayer ? "text-green-600" : "text-purple-600"} />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </GlassCard>
               </div>
@@ -216,6 +232,20 @@ export default function ReaderPage() {
                   {page.textEn}
                 </p>
               </GlassCard>
+
+              {/* 流式 TTS 播放器 */}
+              {showStreamingPlayer && page.textCn && (
+                <GlassCard gradient className="p-4 mb-6">
+                  <StreamingAudioPlayer
+                    text={page.textCn}
+                    model="qwen3-tts-flash-realtime"
+                    voice="Cherry"
+                    token={getAccessToken() || undefined}
+                    onComplete={() => setShowStreamingPlayer(false)}
+                    style={{ backgroundColor: 'transparent', border: 'none' }}
+                  />
+                </GlassCard>
+              )}
 
               {/* 页码指示 */}
               <div className="text-center text-white/70 text-sm mb-4">
