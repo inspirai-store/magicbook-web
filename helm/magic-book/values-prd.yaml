@@ -32,6 +32,8 @@ ingress:
     alb.ingress.kubernetes.io/scheme: internet-facing
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
     alb.ingress.kubernetes.io/ssl-redirect: "true"
+    # SSE 流式传输支持：增加空闲超时时间（2 分钟）
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=120
   hosts:
     api: book-api.yunizeni.com
     h5: book.yunizeni.com

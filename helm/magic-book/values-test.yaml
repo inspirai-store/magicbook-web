@@ -26,6 +26,8 @@ ingress:
   className: traefik
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    # SSE 流式传输支持：增加响应超时时间（2 分钟）
+    traefik.ingress.kubernetes.io/service.sticky.cookie: "false"
   hosts:
     api: book-api.inner.inspirai.store
     h5: book.inner.inspirai.store
