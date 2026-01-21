@@ -17,6 +17,7 @@ import {
   TunnelEndpoint,
   listTunnelEndpoints,
 } from '../../api/tunnelEndpointsApi';
+import { useToast, Toast } from '../../components/Toast';
 
 interface AISettingsPageProps {
   client: ApiClient;
@@ -28,6 +29,7 @@ interface ProviderEditModalProps {
   tunnelEndpoints: TunnelEndpoint[];
   onSave: (data: UpdateProviderRequest) => Promise<void>;
   onClose: () => void;
+  toast: Toast;
 }
 
 const ProviderEditModal: React.FC<ProviderEditModalProps> = ({
@@ -35,6 +37,7 @@ const ProviderEditModal: React.FC<ProviderEditModalProps> = ({
   tunnelEndpoints,
   onSave,
   onClose,
+  toast,
 }) => {
   const [formData, setFormData] = useState({
     api_key: '',
@@ -82,7 +85,7 @@ const ProviderEditModal: React.FC<ProviderEditModalProps> = ({
       onClose();
     } catch (error) {
       console.error('保存失败:', error);
-      alert('保存失败');
+      toast.error('保存失败');
     } finally {
       setSaving(false);
     }
@@ -253,6 +256,7 @@ const ProviderEditModal: React.FC<ProviderEditModalProps> = ({
 };
 
 export const AISettingsPage: React.FC<AISettingsPageProps> = ({ client }) => {
+  const toast = useToast();
   const [providers, setProviders] = useState<AIProvider[]>([]);
   const [tunnelEndpoints, setTunnelEndpoints] = useState<TunnelEndpoint[]>([]);
   const [loading, setLoading] = useState(false);
@@ -260,6 +264,30 @@ export const AISettingsPage: React.FC<AISettingsPageProps> = ({ client }) => {
   const [editingProvider, setEditingProvider] = useState<AIProvider | null>(null);
   const [testingId, setTestingId] = useState<number | null>(null);
   const [testResults, setTestResults] = useState<Record<number, TestProviderConnectionResponse>>({});
+  const [visibleApiKeys, setVisibleApiKeys] = useState<Set<number>>(new Set()); // 记录哪些 API Key 正在显示
+
+  // 切换 API Key 显示/隐藏
+  const toggleApiKeyVisibility = (providerId: number) => {
+    setVisibleApiKeys(prev => {
+      const next = new Set(prev);
+      if (next.has(providerId)) {
+        next.delete(providerId);
+      } else {
+        next.add(providerId);
+      }
+      return next;
+    });
+  };
+
+  // 复制 API Key
+  const copyApiKey = async (apiKey: string) => {
+    try {
+      await navigator.clipboard.writeText(apiKey);
+      toast.success('API Key 已复制');
+    } catch {
+      toast.error('复制失败');
+    }
+  };
 
   // 加载提供商列表
   const loadProviders = useCallback(async () => {
@@ -304,7 +332,7 @@ export const AISettingsPage: React.FC<AISettingsPageProps> = ({ client }) => {
       await loadProviders();
     } catch (error) {
       console.error('测试失败:', error);
-      alert('测试失败');
+      toast.error('测试失败');
     } finally {
       setTestingId(null);
     }
@@ -374,7 +402,56 @@ export const AISettingsPage: React.FC<AISettingsPageProps> = ({ client }) => {
                 </div>
 
                 <div style={{ fontSize: '14px', color: '#666', marginBottom: '8px' }}>
-                  <div>API Key: {provider.has_api_key ? '已配置' : '未配置'}</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <span>API Key:</span>
+                    {provider.has_api_key && provider.api_key ? (
+                      <>
+                        <code style={{
+                          padding: '2px 6px',
+                          backgroundColor: '#f5f5f5',
+                          borderRadius: '4px',
+                          fontSize: '12px',
+                          fontFamily: 'monospace',
+                          maxWidth: '200px',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}>
+                          {visibleApiKeys.has(provider.id) ? provider.api_key : '********'}
+                        </code>
+                        <button
+                          onClick={() => toggleApiKeyVisibility(provider.id)}
+                          style={{
+                            padding: '2px 6px',
+                            fontSize: '12px',
+                            border: '1px solid #d9d9d9',
+                            backgroundColor: '#fff',
+                            borderRadius: '4px',
+                            cursor: 'pointer',
+                          }}
+                          title={visibleApiKeys.has(provider.id) ? '隐藏' : '显示'}
+                        >
+                          {visibleApiKeys.has(provider.id) ? '隐藏' : '显示'}
+                        </button>
+                        <button
+                          onClick={() => copyApiKey(provider.api_key!)}
+                          style={{
+                            padding: '2px 6px',
+                            fontSize: '12px',
+                            border: '1px solid #d9d9d9',
+                            backgroundColor: '#fff',
+                            borderRadius: '4px',
+                            cursor: 'pointer',
+                          }}
+                          title="复制"
+                        >
+                          复制
+                        </button>
+                      </>
+                    ) : (
+                      <span style={{ color: '#999' }}>未配置</span>
+                    )}
+                  </div>
                   {provider.api_base_url && <div>自定义地址: {provider.api_base_url}</div>}
                   <div>
                     隧道: {provider.use_tunnel ? (
@@ -446,6 +523,7 @@ export const AISettingsPage: React.FC<AISettingsPageProps> = ({ client }) => {
             setEditModalVisible(false);
             setEditingProvider(null);
           }}
+          toast={toast}
         />
       )}
     </div>

@@ -54,6 +54,11 @@ type Provider interface {
 
 	// SupportsReferenceMode 是否支持原生参考图模式
 	SupportsReferenceMode() bool
+
+	// ================== 图像编辑方法 ==================
+
+	// EditImage 编辑图像（原始图+编辑指令）
+	EditImage(ctx context.Context, req *ImageEditRequest) (*ImageResponse, error)
 }
 
 // ModelInfo 模型信息
@@ -119,6 +124,15 @@ type AudioResponse struct {
 	AudioBase64 string  `json:"audio_base64"` // Base64 编码的音频数据
 	MimeType    string  `json:"mime_type"`    // MIME 类型 (如 "audio/mp3")
 	Duration    float64 `json:"duration"`     // 音频时长（秒）
+}
+
+// ================== 图像编辑类型 ==================
+
+// ImageEditRequest 图像编辑请求
+type ImageEditRequest struct {
+	SourceImageURL string `json:"source_image_url"` // 原始图像 URL
+	Instruction    string `json:"instruction"`      // 编辑指令
+	Model          string `json:"model"`            // 模型名称
 }
 
 // ================== 参考图相关类型 ==================

@@ -129,9 +129,15 @@ func main() {
 	r.Use(gin.Recovery())               // 恢复中间件（处理 panic）
 	r.Use(middleware.CORS())            // 跨域中间件
 
-	// 初始化依赖注入容器
-	c := container.New(cfg, db.DB, db.RDB)
-	log.Println("✅ 依赖注入容器初始化成功")
+	// 初始化依赖注入容器（如果有对象存储则传入）
+	var c *container.Container
+	if store := handlers.GetObjectStore(); store != nil {
+		c = container.NewWithObjectStore(cfg, db.DB, db.RDB, store)
+		log.Println("✅ 依赖注入容器初始化成功（含对象存储）")
+	} else {
+		c = container.New(cfg, db.DB, db.RDB)
+		log.Println("✅ 依赖注入容器初始化成功")
+	}
 
 	// 注册路由（使用容器注入的 Handler）
 	routes.RegisterRoutesWithContainer(r, cfg, c)

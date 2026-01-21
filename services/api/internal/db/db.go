@@ -78,6 +78,10 @@ func AutoMigrate() error {
 		&ImportTaskItem{},          // 导入任务子项
 		&PromptTemplate{},          // 提示词模板
 		&PromptTemplateVersion{},   // 提示词模板版本历史
+		&ModelTestSession{},        // 模型测试会话
+		&ModelTestResult{},         // 模型测试结果
+		&ModelTestCase{},           // 模型测试用例
+		&VoiceClone{},              // 声音复刻
 	)
 }
 

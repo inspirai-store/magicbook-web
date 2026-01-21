@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useToastContext, ToastType } from './ToastContext';
 
 export interface Toast {
@@ -39,5 +39,9 @@ export const useToast = (): Toast => {
     [show]
   );
 
-  return { success, error, warning, info, show };
+  // 使用 useMemo 确保返回的对象引用稳定，避免无限循环
+  return useMemo(
+    () => ({ success, error, warning, info, show }),
+    [success, error, warning, info, show]
+  );
 };

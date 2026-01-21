@@ -20,6 +20,8 @@ import {
   exportCharacters,
   importCharacters
 } from '../src/core.ts';
+import { useToastContext } from '../src/components/Toast';
+import { useConfirm } from '../src/components/ConfirmDialog';
 import {
   RefreshCw,
   Plus,
@@ -53,6 +55,8 @@ const characterTypeOptions: { value: string; label: string }[] = [
 ];
 
 export function CharactersPage({ adminApi }: CharactersPageProps) {
+  const toast = useToastContext();
+  const confirm = useConfirm();
   const [characters, setCharacters] = useState<CharacterProfile[]>([]);
   const [loading, setLoading] = useState(false);
   const [total, setTotal] = useState(0);
@@ -137,7 +141,7 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
       document.body.removeChild(a);
     } catch (error) {
       console.error('导出失败:', error);
-      alert('导出失败');
+      toast.addToast('error', '导出失败');
     } finally {
       setExporting(false);
     }
@@ -154,11 +158,11 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
     setImporting(true);
     try {
       const resp = await importCharacters(adminApi, file);
-      alert(resp.message);
+      toast.addToast('success', resp.message);
       loadCharacters();
     } catch (error) {
       console.error('导入失败:', error);
-      alert('导入失败');
+      toast.addToast('error', '导入失败');
     } finally {
       setImporting(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -314,7 +318,8 @@ export function CharactersPage({ adminApi }: CharactersPageProps) {
 
   // 删除角色
   const handleDelete = async (charId: number) => {
-    if (!confirm('确定要删除这个角色吗？')) return;
+    const confirmed = await confirm({ message: '确定要删除这个角色吗？', confirmType: 'danger' });
+    if (!confirmed) return;
     try {
       await deleteCharacter(adminApi, charId);
       await loadCharacters();

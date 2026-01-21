@@ -268,6 +268,175 @@ func (s *Service) SupportsReferenceMode() bool {
 	return provider.SupportsReferenceMode()
 }
 
+// ================== 指定模型调用（用于模型测试） ==================
+
+// GenerateTextWithModel 使用指定的提供商和模型生成文本
+func (s *Service) GenerateTextWithModel(ctx context.Context, providerName, modelID, prompt string) (string, error) {
+	provider, err := s.GetProvider(ProviderName(providerName))
+	if err != nil {
+		return "", fmt.Errorf("获取提供商失败: %w", err)
+	}
+
+	req := &TextRequest{
+		Prompt: prompt,
+		Model:  modelID,
+	}
+
+	resp, err := provider.GenerateText(ctx, req)
+	if err != nil {
+		return "", err
+	}
+
+	return resp.Content, nil
+}
+
+// GenerateImageWithModel 使用指定的提供商和模型生成图像
+func (s *Service) GenerateImageWithModel(ctx context.Context, providerName, modelID, prompt string) (string, error) {
+	provider, err := s.GetProvider(ProviderName(providerName))
+	if err != nil {
+		return "", fmt.Errorf("获取提供商失败: %w", err)
+	}
+
+	req := &ImageRequest{
+		Prompt: prompt,
+		Model:  modelID,
+	}
+
+	resp, err := provider.GenerateImage(ctx, req)
+	if err != nil {
+		return "", err
+	}
+
+	// 优先返回 URL，如果没有 URL 但有 base64 数据，则转换为 data URL
+	if resp.ImageURL != "" {
+		return resp.ImageURL, nil
+	}
+
+	if resp.ImageBase64 != "" {
+		// 转换为 data URL 格式，供前端直接使用
+		mimeType := resp.MimeType
+		if mimeType == "" {
+			mimeType = "image/png" // 默认 MIME 类型
+		}
+		return fmt.Sprintf("data:%s;base64,%s", mimeType, resp.ImageBase64), nil
+	}
+
+	return "", fmt.Errorf("图像生成无结果")
+}
+
+// GenerateAudioWithModel 使用指定的提供商和模型生成语音
+func (s *Service) GenerateAudioWithModel(ctx context.Context, providerName, modelID, text string) (string, error) {
+	return s.GenerateAudioWithVoice(ctx, providerName, modelID, text, "")
+}
+
+// GenerateAudioWithVoice 使用指定的提供商、模型和音色生成语音
+// voiceID 为空时使用默认音色，非空时使用指定的复刻音色
+func (s *Service) GenerateAudioWithVoice(ctx context.Context, providerName, modelID, text, voiceID string) (string, error) {
+	provider, err := s.GetProvider(ProviderName(providerName))
+	if err != nil {
+		return "", fmt.Errorf("获取提供商失败: %w", err)
+	}
+
+	req := &AudioRequest{
+		Text:  text,
+		Model: modelID,
+		Voice: voiceID,
+	}
+
+	resp, err := provider.GenerateAudio(ctx, req)
+	if err != nil {
+		return "", err
+	}
+
+	// 优先返回 URL，如果没有 URL 但有 base64 数据，则转换为 data URL
+	if resp.AudioURL != "" {
+		return resp.AudioURL, nil
+	}
+
+	if resp.AudioBase64 != "" {
+		// 转换为 data URL 格式，供前端直接使用
+		mimeType := resp.MimeType
+		if mimeType == "" {
+			mimeType = "audio/mp3" // 默认 MIME 类型
+		}
+		return fmt.Sprintf("data:%s;base64,%s", mimeType, resp.AudioBase64), nil
+	}
+
+	return "", fmt.Errorf("语音生成无结果")
+}
+
+// EditImageWithModel 使用指定的提供商和模型编辑图像
+func (s *Service) EditImageWithModel(ctx context.Context, providerName, modelID, sourceImageURL, instruction string) (string, error) {
+	provider, err := s.GetProvider(ProviderName(providerName))
+	if err != nil {
+		return "", fmt.Errorf("获取提供商失败: %w", err)
+	}
+
+	req := &ImageEditRequest{
+		SourceImageURL: sourceImageURL,
+		Instruction:    instruction,
+		Model:          modelID,
+	}
+
+	resp, err := provider.EditImage(ctx, req)
+	if err != nil {
+		return "", err
+	}
+
+	// 优先返回 URL，如果没有 URL 但有 base64 数据，则转换为 data URL
+	if resp.ImageURL != "" {
+		return resp.ImageURL, nil
+	}
+
+	if resp.ImageBase64 != "" {
+		// 转换为 data URL 格式，供前端直接使用
+		mimeType := resp.MimeType
+		if mimeType == "" {
+			mimeType = "image/png" // 默认 MIME 类型
+		}
+		return fmt.Sprintf("data:%s;base64,%s", mimeType, resp.ImageBase64), nil
+	}
+
+	return "", fmt.Errorf("图像编辑无结果")
+}
+
+// GenerateImageWithRefByModel 使用指定的提供商和模型生成图像（带参考图）
+func (s *Service) GenerateImageWithRefByModel(ctx context.Context, providerName, modelID, prompt string, referenceImages []ReferenceImage) (string, error) {
+	provider, err := s.GetProvider(ProviderName(providerName))
+	if err != nil {
+		return "", fmt.Errorf("获取提供商失败: %w", err)
+	}
+
+	req := &ImageRequestWithRef{
+		ImageRequest: ImageRequest{
+			Prompt: prompt,
+			Model:  modelID,
+		},
+		ReferenceImages: referenceImages,
+	}
+
+	resp, err := provider.GenerateImageWithRef(ctx, req)
+	if err != nil {
+		return "", err
+	}
+
+	// 优先返回 URL，如果没有 URL 但有 base64 数据，则转换为 data URL
+	if resp.ImageURL != "" {
+		return resp.ImageURL, nil
+	}
+
+	if resp.ImageBase64 != "" {
+		// 转换为 data URL 格式，供前端直接使用
+		mimeType := resp.MimeType
+		if mimeType == "" {
+			mimeType = "image/png" // 默认 MIME 类型
+		}
+		return fmt.Sprintf("data:%s;base64,%s", mimeType, resp.ImageBase64), nil
+	}
+
+	return "", fmt.Errorf("图像生成无结果")
+}
+
 // ================== 配置管理 ==================
 
 // SceneConfigWithProvider 场景配置（包含提供商信息）

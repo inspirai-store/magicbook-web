@@ -5,6 +5,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { ApiClient } from '../../api/client';
 import { useToast, Toast } from '../../components/Toast';
+import { useConfirm } from '../../components/ConfirmDialog';
 import {
   TunnelEndpoint,
   listTunnelEndpoints,
@@ -209,6 +210,7 @@ const EditModal: React.FC<EditModalProps> = ({ endpoint, onSave, onClose, toast 
 
 export const TunnelEndpointsPage: React.FC<TunnelEndpointsPageProps> = ({ client }) => {
   const toast = useToast();
+  const confirm = useConfirm();
   const [endpoints, setEndpoints] = useState<TunnelEndpoint[]>([]);
   const [loading, setLoading] = useState(false);
   const [editModalVisible, setEditModalVisible] = useState(false);
@@ -257,7 +259,8 @@ export const TunnelEndpointsPage: React.FC<TunnelEndpointsPageProps> = ({ client
 
   // 删除节点
   const handleDelete = async (id: number) => {
-    if (!confirm('确定要删除此节点吗？')) return;
+    const confirmed = await confirm({ message: '确定要删除此节点吗？', confirmType: 'danger' });
+    if (!confirmed) return;
     try {
       await deleteTunnelEndpoint(client, id);
       toast.success('删除成功');

@@ -4,14 +4,16 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { 
-  GenerationTask, 
-  ApiClient, 
-  listTasks, 
-  resumeTask, 
-  cancelTask, 
-  deleteTask 
+import {
+  GenerationTask,
+  ApiClient,
+  listTasks,
+  resumeTask,
+  cancelTask,
+  deleteTask
 } from '../src/core.ts';
+import { useToastContext } from '../src/components/Toast';
+import { useConfirm } from '../src/components/ConfirmDialog';
 import { 
   RefreshCw, 
   Play,
@@ -77,6 +79,8 @@ const stepConfigs: Record<string, { label: string; icon: any }> = {
 };
 
 export function TasksPage({ adminApi, onViewBook }: TasksPageProps) {
+  const toast = useToastContext();
+  const confirm = useConfirm();
   const [tasks, setTasks] = useState<GenerationTask[]>([]);
   const [loading, setLoading] = useState(false);
   const [total, setTotal] = useState(0);
@@ -139,7 +143,8 @@ export function TasksPage({ adminApi, onViewBook }: TasksPageProps) {
 
   // 删除任务
   const handleDelete = async (taskId: number) => {
-    if (!confirm('确定要删除这个任务吗？')) return;
+    const confirmed = await confirm({ message: '确定要删除这个任务吗？', confirmType: 'danger' });
+    if (!confirmed) return;
     try {
       await deleteTask(adminApi, taskId);
       await loadTasks();

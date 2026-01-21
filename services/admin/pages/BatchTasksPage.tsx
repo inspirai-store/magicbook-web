@@ -22,6 +22,8 @@ import {
   retryBatchTaskItem,
   skipBatchTaskItem,
 } from '../src/core.ts';
+import { useToastContext } from '../src/components/Toast';
+import { useConfirm } from '../src/components/ConfirmDialog';
 import {
   RefreshCw,
   Layers,
@@ -99,6 +101,8 @@ function percent(t: BatchTask) {
 }
 
 export function BatchTasksPage({ adminApi, onViewBook }: BatchTasksPageProps) {
+  const toast = useToastContext();
+  const confirm = useConfirm();
   const [tab, setTab] = useState<'list' | 'create'>('list');
   const [loading, setLoading] = useState(false);
   const [tasks, setTasks] = useState<BatchTask[]>([]);
@@ -211,7 +215,7 @@ export function BatchTasksPage({ adminApi, onViewBook }: BatchTasksPageProps) {
       if (selectedId === id) await loadDetail(id);
     } catch (e) {
       console.error('恢复任务失败:', e);
-      alert('恢复失败');
+      toast.addToast('error', '恢复失败');
     }
   };
 
@@ -222,19 +226,20 @@ export function BatchTasksPage({ adminApi, onViewBook }: BatchTasksPageProps) {
       if (selectedId === id) await loadDetail(id);
     } catch (e) {
       console.error('取消任务失败:', e);
-      alert('取消失败');
+      toast.addToast('error', '取消失败');
     }
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('确定要删除这个批任务及其所有子项记录吗？')) return;
+    const confirmed = await confirm({ message: '确定要删除这个批任务及其所有子项记录吗？', confirmType: 'danger' });
+    if (!confirmed) return;
     try {
       await deleteBatchTask(adminApi, id);
       if (selectedId === id) setSelectedId(null);
       await loadTasks();
     } catch (e) {
       console.error('删除任务失败:', e);
-      alert('删除失败');
+      toast.addToast('error', '删除失败');
     }
   };
 
@@ -247,7 +252,7 @@ export function BatchTasksPage({ adminApi, onViewBook }: BatchTasksPageProps) {
       await loadTasks();
     } catch (e) {
       console.error('重试子项失败:', e);
-      alert('重试失败');
+      toast.addToast('error', '重试失败');
     } finally {
       setOperatingItemId(null);
     }
@@ -255,7 +260,8 @@ export function BatchTasksPage({ adminApi, onViewBook }: BatchTasksPageProps) {
 
   // 跳过失败子项
   const handleSkipItem = async (batchTaskId: number, itemId: number) => {
-    if (!confirm('确定要跳过这个失败的子项吗？跳过后不会再重试。')) return;
+    const confirmed = await confirm({ message: '确定要跳过这个失败的子项吗？跳过后不会再重试。', confirmType: 'danger' });
+    if (!confirmed) return;
     setOperatingItemId(itemId);
     try {
       await skipBatchTaskItem(adminApi, batchTaskId, itemId);
@@ -263,7 +269,7 @@ export function BatchTasksPage({ adminApi, onViewBook }: BatchTasksPageProps) {
       await loadTasks();
     } catch (e) {
       console.error('跳过子项失败:', e);
-      alert('跳过失败');
+      toast.addToast('error', '跳过失败');
     } finally {
       setOperatingItemId(null);
     }
@@ -309,7 +315,7 @@ export function BatchTasksPage({ adminApi, onViewBook }: BatchTasksPageProps) {
 
   const handleCreateCharacters = async () => {
     if (!charTheme.trim()) {
-      alert('请填写主题');
+      toast.addToast('warning', '请填写主题');
       return;
     }
     try {
@@ -326,7 +332,7 @@ export function BatchTasksPage({ adminApi, onViewBook }: BatchTasksPageProps) {
       await loadTasks();
     } catch (e) {
       console.error('创建角色批任务失败:', e);
-      alert('创建失败');
+      toast.addToast('error', '创建失败');
     }
   };
 
@@ -349,7 +355,7 @@ export function BatchTasksPage({ adminApi, onViewBook }: BatchTasksPageProps) {
       await loadTasks();
     } catch (e) {
       console.error('创建绘本批任务失败:', e);
-      alert('创建失败');
+      toast.addToast('error', '创建失败');
     }
   };
 

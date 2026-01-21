@@ -13,12 +13,13 @@ import (
 
 // ================== AI 提供商管理 ==================
 
-// ProviderResponse 提供商响应（隐藏 API Key 具体值）
+// ProviderResponse 提供商响应
 type ProviderResponse struct {
 	ID                uint   `json:"id"`
 	Name              string `json:"name"`
 	DisplayName       string `json:"display_name"`
 	HasAPIKey         bool   `json:"has_api_key"`
+	APIKey            string `json:"api_key,omitempty"` // 返回完整 API Key 供前端显示
 	APIBaseURL        string `json:"api_base_url"`
 	IsEnabled         bool   `json:"is_enabled"`
 	UseTunnel         bool   `json:"use_tunnel"`
@@ -38,7 +39,7 @@ func GetAIProviders() gin.HandlerFunc {
 			return
 		}
 
-		// 转换为响应格式（隐藏 API Key）
+		// 转换为响应格式
 		result := make([]ProviderResponse, len(providers))
 		for i, p := range providers {
 			var lastTestAt string
@@ -50,6 +51,7 @@ func GetAIProviders() gin.HandlerFunc {
 				Name:              p.Name,
 				DisplayName:       p.DisplayName,
 				HasAPIKey:         p.HasAPIKey(),
+				APIKey:            p.APIKey, // 返回完整 API Key
 				APIBaseURL:        p.APIBaseURL,
 				IsEnabled:         p.IsEnabled,
 				UseTunnel:         p.UseTunnel,

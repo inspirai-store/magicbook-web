@@ -13,7 +13,10 @@ import {
   Beaker,
   Upload,
   Network,
-  FileCode
+  FileCode,
+  FlaskConical,
+  History,
+  Mic
 } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -50,7 +53,10 @@ export function Sidebar({
     { id: 'import-tasks', label: '导入任务', icon: Upload },
     { id: 'tags', label: '标签管理', icon: TagIcon },
     { id: 'api-test', label: 'API 测试', icon: Beaker },
+    { id: 'model-test', label: '模型测试', icon: FlaskConical },
+    { id: 'model-test-history', label: '测试历史', icon: History },
     { id: 'tunnel-endpoints', label: '隧道节点', icon: Network },
+    { id: 'voices', label: '声音管理', icon: Mic },
     { id: 'ai-settings', label: 'AI 设置', icon: Settings },
     { id: 'prompt-templates', label: '提示词模板', icon: FileCode },
   ];

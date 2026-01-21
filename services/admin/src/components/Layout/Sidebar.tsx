@@ -56,6 +56,12 @@ export const menuItems: MenuItem[] = [
     icon: '🔗',
     path: '/tunnel-endpoints',
   },
+  {
+    key: 'voices',
+    label: '声音管理',
+    icon: '🎤',
+    path: '/voices',
+  },
 ];
 
 interface SidebarProps {

@@ -46,6 +46,10 @@ export function useStreamingAudio(config: StreamingAudioConfig): StreamingAudioS
   const nextStartTimeRef = useRef<number>(0);
   const isPlayingRef = useRef<boolean>(false);
   const totalDurationRef = useRef<number>(0);
+  const statusRef = useRef<StreamingStatus>('idle');
+  const durationMsRef = useRef<number>(0);
+  const chunksReceivedRef = useRef<number>(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   /**
    * 初始化 AudioContext
@@ -94,10 +98,10 @@ export function useStreamingAudio(config: StreamingAudioConfig): StreamingAudioS
     nextStartTimeRef.current = startTime + buffer.duration;
     totalDurationRef.current += buffer.duration;
 
-    // 更新进度
+    // 更新进度（使用 ref 避免依赖循环）
     const elapsed = (now - startTimeRef.current) * 1000;
-    if (durationMs > 0) {
-      setProgress(Math.min(elapsed / durationMs, 1));
+    if (durationMsRef.current > 0) {
+      setProgress(Math.min(elapsed / durationMsRef.current, 1));
     }
 
     // 播放完成后播放下一个
@@ -105,13 +109,13 @@ export function useStreamingAudio(config: StreamingAudioConfig): StreamingAudioS
       if (audioBufferQueueRef.current.length > 0 && isPlayingRef.current) {
         playNextBuffer();
       } else if (audioBufferQueueRef.current.length === 0) {
-        // 检查是否所有数据都播放完成
-        if (status === 'completed') {
+        // 检查是否所有数据都播放完成（使用 ref）
+        if (statusRef.current === 'completed') {
           setProgress(1);
         }
       }
     };
-  }, [status, durationMs]);
+  }, []);
 
   /**
    * 处理收到的音频块
@@ -119,13 +123,15 @@ export function useStreamingAudio(config: StreamingAudioConfig): StreamingAudioS
   const handleAudioChunk = useCallback(async (chunk: SSEAudioChunk) => {
     const audioContext = initAudioContext();
 
-    // 记录首字节延迟
-    if (chunksReceived === 0 && startTimeRef.current > 0) {
+    // 记录首字节延迟（使用 ref）
+    if (chunksReceivedRef.current === 0 && startTimeRef.current > 0) {
       const latency = Date.now() - startTimeRef.current;
       setFirstByteLatency(latency);
     }
 
-    setChunksReceived(prev => prev + 1);
+    chunksReceivedRef.current += 1;
+    setChunksReceived(chunksReceivedRef.current);
+    statusRef.current = 'streaming';
     setStatus('streaming');
 
     try {
@@ -138,6 +144,7 @@ export function useStreamingAudio(config: StreamingAudioConfig): StreamingAudioS
 
       // 如果是第一个块且正在播放，开始播放
       if (isPlayingRef.current && audioBufferQueueRef.current.length === 1) {
+        statusRef.current = 'playing';
         setStatus('playing');
         playNextBuffer();
       }
@@ -145,13 +152,15 @@ export function useStreamingAudio(config: StreamingAudioConfig): StreamingAudioS
       console.error('解码音频失败:', err);
       // 继续处理后续数据，不中断流
     }
-  }, [chunksReceived, initAudioContext, base64ToArrayBuffer, playNextBuffer]);
+  }, [initAudioContext, base64ToArrayBuffer, playNextBuffer]);
 
   /**
    * 处理完成事件
    */
   const handleDone = useCallback((event: SSEDoneEvent) => {
+    durationMsRef.current = event.duration_ms;
     setDurationMs(event.duration_ms);
+    statusRef.current = 'completed';
     setStatus('completed');
 
     // 关闭 EventSource
@@ -166,6 +175,7 @@ export function useStreamingAudio(config: StreamingAudioConfig): StreamingAudioS
    */
   const handleError = useCallback((event: SSEErrorEvent) => {
     setError(`[${event.code}] ${event.message}`);
+    statusRef.current = 'error';
     setStatus('error');
 
     // 关闭 EventSource
@@ -176,78 +186,6 @@ export function useStreamingAudio(config: StreamingAudioConfig): StreamingAudioS
   }, []);
 
   /**
-   * 开始流式播放
-   */
-  const start = useCallback(() => {
-    // 重置状态
-    setStatus('connecting');
-    setError(null);
-    setChunksReceived(0);
-    setDurationMs(0);
-    setFirstByteLatency(null);
-    setProgress(0);
-    audioBufferQueueRef.current = [];
-    totalDurationRef.current = 0;
-    isPlayingRef.current = true;
-    startTimeRef.current = Date.now();
-
-    // 初始化 AudioContext
-    const audioContext = initAudioContext();
-    if (audioContext.state === 'suspended') {
-      audioContext.resume();
-    }
-    nextStartTimeRef.current = audioContext.currentTime;
-
-    // 构建 SSE URL
-    const params = new URLSearchParams({
-      text,
-      model,
-    });
-    if (voice) {
-      params.set('voice', voice);
-    }
-
-    const url = `${endpoint}?${params.toString()}`;
-
-    // 使用 fetch + ReadableStream 处理 SSE（因为 EventSource 不支持自定义 headers）
-    if (token) {
-      // 使用 fetch 处理带认证的 SSE
-      fetchSSE(url, token);
-    } else {
-      // 使用原生 EventSource
-      const eventSource = new EventSource(url);
-      eventSourceRef.current = eventSource;
-
-      eventSource.addEventListener('audio', (e) => {
-        const data = JSON.parse(e.data) as SSEAudioChunk;
-        handleAudioChunk(data);
-      });
-
-      eventSource.addEventListener('done', (e) => {
-        const data = JSON.parse(e.data) as SSEDoneEvent;
-        handleDone(data);
-      });
-
-      eventSource.addEventListener('error', (e) => {
-        if (e instanceof MessageEvent) {
-          const data = JSON.parse(e.data) as SSEErrorEvent;
-          handleError(data);
-        } else {
-          setError('连接失败');
-          setStatus('error');
-        }
-      });
-
-      eventSource.onerror = () => {
-        if (status !== 'completed' && status !== 'error') {
-          setError('连接中断');
-          setStatus('error');
-        }
-      };
-    }
-  }, [endpoint, text, model, voice, token, initAudioContext, handleAudioChunk, handleDone, handleError, status]);
-
-  /**
    * 使用 fetch 处理带认证的 SSE
    */
   const fetchSSE = useCallback(async (url: string, authToken: string) => {
@@ -256,6 +194,7 @@ export function useStreamingAudio(config: StreamingAudioConfig): StreamingAudioS
         headers: {
           'Authorization': `Bearer ${authToken}`,
         },
+        signal: abortControllerRef.current?.signal,
       });
 
       if (!response.ok) {
@@ -312,10 +251,99 @@ export function useStreamingAudio(config: StreamingAudioConfig): StreamingAudioS
         }
       }
     } catch (err) {
+      // 忽略中止错误
+      if (err instanceof Error && err.name === 'AbortError') {
+        return;
+      }
       setError(err instanceof Error ? err.message : '连接失败');
+      statusRef.current = 'error';
       setStatus('error');
     }
   }, [handleAudioChunk, handleDone, handleError]);
+
+  /**
+   * 开始流式播放
+   */
+  const start = useCallback(() => {
+    // 取消之前的请求
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    abortControllerRef.current = new AbortController();
+
+    // 重置状态
+    statusRef.current = 'connecting';
+    setStatus('connecting');
+    setError(null);
+    chunksReceivedRef.current = 0;
+    setChunksReceived(0);
+    durationMsRef.current = 0;
+    setDurationMs(0);
+    setFirstByteLatency(null);
+    setProgress(0);
+    audioBufferQueueRef.current = [];
+    totalDurationRef.current = 0;
+    isPlayingRef.current = true;
+    startTimeRef.current = Date.now();
+
+    // 初始化 AudioContext
+    const audioContext = initAudioContext();
+    if (audioContext.state === 'suspended') {
+      audioContext.resume();
+    }
+    nextStartTimeRef.current = audioContext.currentTime;
+
+    // 构建 SSE URL
+    const params = new URLSearchParams({
+      text,
+      model,
+    });
+    if (voice) {
+      params.set('voice', voice);
+    }
+
+    const url = `${endpoint}?${params.toString()}`;
+
+    // 使用 fetch + ReadableStream 处理 SSE（因为 EventSource 不支持自定义 headers）
+    if (token) {
+      // 使用 fetch 处理带认证的 SSE
+      fetchSSE(url, token);
+    } else {
+      // 使用原生 EventSource
+      const eventSource = new EventSource(url);
+      eventSourceRef.current = eventSource;
+
+      eventSource.addEventListener('audio', (e) => {
+        const data = JSON.parse(e.data) as SSEAudioChunk;
+        handleAudioChunk(data);
+      });
+
+      eventSource.addEventListener('done', (e) => {
+        const data = JSON.parse(e.data) as SSEDoneEvent;
+        handleDone(data);
+      });
+
+      eventSource.addEventListener('error', (e) => {
+        if (e instanceof MessageEvent) {
+          const data = JSON.parse(e.data) as SSEErrorEvent;
+          handleError(data);
+        } else {
+          setError('连接失败');
+          statusRef.current = 'error';
+          setStatus('error');
+        }
+      });
+
+      eventSource.onerror = () => {
+        // 使用 ref 检查状态
+        if (statusRef.current !== 'completed' && statusRef.current !== 'error') {
+          setError('连接中断');
+          statusRef.current = 'error';
+          setStatus('error');
+        }
+      };
+    }
+  }, [endpoint, text, model, voice, token, initAudioContext, handleAudioChunk, handleDone, handleError, fetchSSE]);
 
   /**
    * 暂停播放
@@ -326,6 +354,7 @@ export function useStreamingAudio(config: StreamingAudioConfig): StreamingAudioS
       currentSourceRef.current.stop();
       currentSourceRef.current = null;
     }
+    statusRef.current = 'paused';
     setStatus('paused');
   }, []);
 
@@ -338,9 +367,11 @@ export function useStreamingAudio(config: StreamingAudioConfig): StreamingAudioS
     if (audioContext) {
       nextStartTimeRef.current = audioContext.currentTime;
       if (audioBufferQueueRef.current.length > 0) {
+        statusRef.current = 'playing';
         setStatus('playing');
         playNextBuffer();
       } else {
+        statusRef.current = 'buffering';
         setStatus('buffering');
       }
     }
@@ -351,6 +382,12 @@ export function useStreamingAudio(config: StreamingAudioConfig): StreamingAudioS
    */
   const stop = useCallback(() => {
     isPlayingRef.current = false;
+
+    // 取消正在进行的请求
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
 
     // 关闭 EventSource
     if (eventSourceRef.current) {
@@ -368,9 +405,12 @@ export function useStreamingAudio(config: StreamingAudioConfig): StreamingAudioS
     audioBufferQueueRef.current = [];
 
     // 重置状态
+    statusRef.current = 'idle';
     setStatus('idle');
     setError(null);
+    chunksReceivedRef.current = 0;
     setChunksReceived(0);
+    durationMsRef.current = 0;
     setDurationMs(0);
     setFirstByteLatency(null);
     setProgress(0);

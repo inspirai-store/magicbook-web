@@ -3,8 +3,8 @@
  * 功能：绘本管理（GenAI 生成 + 手动上传）、发布状态管理
  */
 
-import React, { useState, useEffect } from 'react';
-import { Book, ApiClient, setAccessToken, getApiBaseUrl } from './src/core';
+import { useState, useEffect } from 'react';
+import { Book, ApiClient, getApiBaseUrl } from './src/core';
 import { LoginPage } from './pages/LoginPage';
 import { BooksPage } from './pages/BooksPage';
 import { CreateBookPage } from './pages/CreateBookPage';
@@ -18,7 +18,11 @@ import { TagsPage } from './pages/TagsPage';
 import { APITestPage } from './pages/APITestPage';
 import { Layout } from './components/Layout';
 import TunnelEndpointsPage from './src/pages/TunnelEndpointsPage';
-import { ToastProvider, ToastContainer } from './src/components/Toast';
+import { ModelTestPage } from './src/pages/ModelTestPage';
+import { ModelTestHistoryPage } from './src/pages/ModelTestPage/HistoryPage';
+import { VoiceManagePage } from './src/pages/VoiceManagePage';
+import { ToastProvider, ToastContainer, useToastContext } from './src/components/Toast';
+import { ConfirmProvider, useConfirm } from './src/components/ConfirmDialog';
 
 // 管理端 API 客户端（使用动态 API 地址）
 const adminApi = new ApiClient({
@@ -26,14 +30,18 @@ const adminApi = new ApiClient({
   getAccessToken: () => localStorage.getItem('admin_token'),
 });
 
-export type AdminPage = 'books' | 'create' | 'edit' | 'characters' | 'tasks' | 'batch-tasks' | 'import-tasks' | 'ai-settings' | 'prompt-templates' | 'tags' | 'api-test' | 'tunnel-endpoints';
+export type AdminPage = 'books' | 'create' | 'edit' | 'characters' | 'tasks' | 'batch-tasks' | 'import-tasks' | 'ai-settings' | 'prompt-templates' | 'tags' | 'api-test' | 'tunnel-endpoints' | 'model-test' | 'model-test-history' | 'voices';
 
-export default function App() {
+// 应用内容组件（使用 hooks）
+function AppContent() {
   const [token, setToken] = useState<string | null>(localStorage.getItem('admin_token'));
   const [books, setBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState<AdminPage>('books');
   const [editingBook, setEditingBook] = useState<Book | null>(null);
+
+  const toast = useToastContext();
+  const confirm = useConfirm();
 
   // 加载绘本列表
   const loadBooks = async () => {
@@ -58,9 +66,9 @@ export default function App() {
       localStorage.removeItem('admin_token');
       setToken(null);
       setBooks([]);
-      alert('登录已过期，请重新登录');
+      toast.addToast('warning', '登录已过期，请重新登录');
     });
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     if (token) {
@@ -93,19 +101,24 @@ export default function App() {
       await loadBooks();
     } catch (error) {
       console.error('发布失败:', error);
-      alert('发布失败');
+      toast.addToast('error', '发布失败');
     }
   };
 
   // 删除绘本
   const handleDelete = async (bookId: number) => {
-    if (!confirm('确定要删除这本绘本吗？')) return;
+    const confirmed = await confirm({
+      title: '删除确认',
+      message: '确定要删除这本绘本吗？',
+      confirmType: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await adminApi.delete(`/api/admin/books/${bookId}`);
       await loadBooks();
     } catch (error) {
       console.error('删除失败:', error);
-      alert('删除失败');
+      toast.addToast('error', '删除失败');
     }
   };
 
@@ -116,7 +129,7 @@ export default function App() {
       await loadBooks();
     } catch (error) {
       console.error('批量删除失败:', error);
-      alert('部分绘本删除失败，请重试');
+      toast.addToast('error', '部分绘本删除失败，请重试');
       await loadBooks();
     }
   };
@@ -128,7 +141,7 @@ export default function App() {
       await loadBooks();
     } catch (error) {
       console.error('批量发布失败:', error);
-      alert('部分绘本发布失败，请重试');
+      toast.addToast('error', '部分绘本发布失败，请重试');
       await loadBooks();
     }
   };
@@ -137,11 +150,11 @@ export default function App() {
   const handleBatchCheckFix = async (bookIds: number[]) => {
     try {
       await Promise.all(bookIds.map(id => adminApi.post(`/api/admin/books/${id}/check-fix`, {})));
-      alert('批量修复任务已提交');
+      toast.addToast('success', '批量修复任务已提交');
       await loadBooks();
     } catch (error) {
       console.error('批量修复失败:', error);
-      alert('部分绘本修复失败');
+      toast.addToast('error', '部分绘本修复失败');
       await loadBooks();
     }
   };
@@ -158,18 +171,11 @@ export default function App() {
   };
 
   if (!token) {
-    return (
-      <ToastProvider>
-        <ToastContainer />
-        <LoginPage onLogin={handleLogin} />
-      </ToastProvider>
-    );
+    return <LoginPage onLogin={handleLogin} />;
   }
 
   return (
-    <ToastProvider>
-      <ToastContainer />
-      <Layout 
+    <Layout 
       currentPage={currentPage} 
       onPageChange={setCurrentPage} 
       onLogout={handleLogout}
@@ -273,7 +279,27 @@ export default function App() {
       {currentPage === 'tunnel-endpoints' && (
         <TunnelEndpointsPage client={adminApi} />
       )}
+      {currentPage === 'model-test' && (
+        <ModelTestPage client={adminApi} />
+      )}
+      {currentPage === 'model-test-history' && (
+        <ModelTestHistoryPage client={adminApi} />
+      )}
+      {currentPage === 'voices' && (
+        <VoiceManagePage client={adminApi} />
+      )}
     </Layout>
+  );
+}
+
+// 根组件（包含 Providers）
+export default function App() {
+  return (
+    <ToastProvider>
+      <ConfirmProvider>
+        <ToastContainer />
+        <AppContent />
+      </ConfirmProvider>
     </ToastProvider>
   );
 }

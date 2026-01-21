@@ -182,7 +182,10 @@ func (p *GeminiProvider) GenerateImage(ctx context.Context, req *ImageRequest) (
 	}
 
 	// 提取图像数据
+	var textContent string
+	var finishReason string
 	for _, candidate := range geminiResp.Candidates {
+		finishReason = candidate.FinishReason
 		for _, part := range candidate.Content.Parts {
 			if part.InlineData.MimeType != "" && part.InlineData.Data != "" {
 				return &ImageResponse{
@@ -190,10 +193,33 @@ func (p *GeminiProvider) GenerateImage(ctx context.Context, req *ImageRequest) (
 					MimeType:    part.InlineData.MimeType,
 				}, nil
 			}
+			// 记录文本内容（可能是模型不支持图像生成时返回的说明）
+			if part.Text != "" {
+				textContent = part.Text
+			}
 		}
 	}
 
-	return nil, NewProviderError(ProviderGemini, "NO_IMAGE", "未能生成图像")
+	// 构建详细错误信息
+	if len(geminiResp.Candidates) == 0 {
+		return nil, NewProviderError(ProviderGemini, "NO_CANDIDATES", "API 未返回任何候选内容，该模型可能不支持图像生成")
+	}
+
+	// 如果有文本内容但没有图像，说明模型可能不支持图像生成
+	if textContent != "" {
+		// 截取文本内容前100字符作为错误提示
+		if len(textContent) > 100 {
+			textContent = textContent[:100] + "..."
+		}
+		return nil, NewProviderError(ProviderGemini, "TEXT_ONLY", fmt.Sprintf("模型返回了文本而非图像，可能不支持图像生成。返回内容: %s", textContent))
+	}
+
+	// 检查结束原因
+	if finishReason != "" && finishReason != "STOP" {
+		return nil, NewProviderError(ProviderGemini, "FINISH_"+finishReason, fmt.Sprintf("生成被中止，原因: %s", finishReason))
+	}
+
+	return nil, NewProviderError(ProviderGemini, "NO_IMAGE", "未能生成图像：响应中没有图像数据")
 }
 
 // ================== 语音生成 ==================
@@ -433,6 +459,70 @@ func (p *GeminiProvider) GenerateImageWithRef(ctx context.Context, req *ImageReq
 	}
 
 	return nil, NewProviderError(ProviderGemini, "NO_IMAGE", "未能生成图像")
+}
+
+// ================== 图像编辑 ==================
+
+// EditImage 编辑图像（复用 GenerateImageWithRef）
+func (p *GeminiProvider) EditImage(ctx context.Context, req *ImageEditRequest) (*ImageResponse, error) {
+	if req.Model == "" {
+		req.Model = "gemini-2.0-flash-exp-image-generation"
+	}
+
+	// 下载原始图像
+	imageData, err := p.downloadImageFromURL(ctx, req.SourceImageURL)
+	if err != nil {
+		return nil, NewProviderError(ProviderGemini, "DOWNLOAD_ERROR", fmt.Sprintf("下载原始图像失败: %v", err))
+	}
+
+	// 检测 MIME 类型
+	mimeType := "image/png"
+	if len(imageData) > 0 {
+		// 简单检测 MIME 类型
+		if len(imageData) > 3 && imageData[0] == 0xFF && imageData[1] == 0xD8 {
+			mimeType = "image/jpeg"
+		} else if len(imageData) > 4 && string(imageData[:4]) == "\x89PNG" {
+			mimeType = "image/png"
+		} else if len(imageData) > 4 && string(imageData[:4]) == "RIFF" {
+			mimeType = "image/webp"
+		}
+	}
+
+	// 构建带参考图的请求
+	refReq := &ImageRequestWithRef{
+		ImageRequest: ImageRequest{
+			Prompt: req.Instruction,
+			Model:  req.Model,
+		},
+		ReferenceImages: []ReferenceImage{
+			{
+				Data:     imageData,
+				MimeType: mimeType,
+			},
+		},
+	}
+
+	return p.GenerateImageWithRef(ctx, refReq)
+}
+
+// downloadImageFromURL 下载图像
+func (p *GeminiProvider) downloadImageFromURL(ctx context.Context, imageURL string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, "GET", imageURL, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	resp, err := p.httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+
+	return io.ReadAll(resp.Body)
 }
 
 // ================== 绘本故事生成（高级功能） ==================
@@ -722,6 +812,7 @@ type geminiImageResponse struct {
 				} `json:"inlineData,omitempty"`
 			} `json:"parts"`
 		} `json:"content"`
+		FinishReason string `json:"finishReason"`
 	} `json:"candidates"`
 	Error struct {
 		Code    int    `json:"code"` // Google API 返回数字类型的错误码
@@ -740,6 +831,7 @@ type geminiAudioResponse struct {
 				} `json:"inlineData"`
 			} `json:"parts"`
 		} `json:"content"`
+		FinishReason string `json:"finishReason"`
 	} `json:"candidates"`
 	Error struct {
 		Code    int    `json:"code"` // Google API 返回数字类型的错误码

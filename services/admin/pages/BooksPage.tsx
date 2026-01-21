@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Book, ApiClient, exportBooks, exportBook } from '../src/core.ts';
+import { useToastContext } from '../src/components/Toast';
+import { useConfirm } from '../src/components/ConfirmDialog';
 import {
   RefreshCw,
   Plus,
@@ -61,6 +63,8 @@ const statusConfigs: Record<string, { label: string; class: string; icon: any }>
 };
 
 export function BooksPage({ books, loading, adminApi, onRefresh, onPublish, onDelete, onBatchDelete, onBatchPublish, onBatchCheckFix, onEdit }: BooksPageProps) {
+  const toast = useToastContext();
+  const confirm = useConfirm();
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -83,15 +87,16 @@ export function BooksPage({ books, loading, adminApi, onRefresh, onPublish, onDe
 
   const handleBatchDelete = async () => {
     if (selectedIds.length === 0 || !onBatchDelete) return;
-    if (!confirm(`确定要删除选中的 ${selectedIds.length} 本绘本吗？此操作不可撤销。`)) return;
-    
+    const confirmed = await confirm({ message: `确定要删除选中的 ${selectedIds.length} 本绘本吗？此操作不可撤销。`, confirmType: 'danger' });
+    if (!confirmed) return;
+
     setDeleting(true);
     try {
       await onBatchDelete(selectedIds);
       setSelectedIds([]);
     } catch (error) {
       console.error('批量删除失败:', error);
-      alert('批量删除失败');
+      toast.addToast('error', '批量删除失败');
     } finally {
       setDeleting(false);
     }
@@ -99,15 +104,16 @@ export function BooksPage({ books, loading, adminApi, onRefresh, onPublish, onDe
 
   const handleBatchPublish = async () => {
     if (selectedIds.length === 0 || !onBatchPublish) return;
-    if (!confirm(`确定要发布选中的 ${selectedIds.length} 本绘本吗？`)) return;
-    
+    const confirmed = await confirm({ message: `确定要发布选中的 ${selectedIds.length} 本绘本吗？`, confirmType: 'danger' });
+    if (!confirmed) return;
+
     setPublishing(true);
     try {
       await onBatchPublish(selectedIds);
       setSelectedIds([]);
     } catch (error) {
       console.error('批量发布失败:', error);
-      alert('批量发布失败');
+      toast.addToast('error', '批量发布失败');
     } finally {
       setPublishing(false);
     }
@@ -115,15 +121,16 @@ export function BooksPage({ books, loading, adminApi, onRefresh, onPublish, onDe
 
   const handleBatchCheckFix = async () => {
     if (selectedIds.length === 0 || !onBatchCheckFix) return;
-    if (!confirm(`确定要对选中的 ${selectedIds.length} 本绘本执行一键修复吗？这会检查并尝试补全缺失的资源。`)) return;
-    
+    const confirmed = await confirm({ message: `确定要对选中的 ${selectedIds.length} 本绘本执行一键修复吗？这会检查并尝试补全缺失的资源。`, confirmType: 'danger' });
+    if (!confirmed) return;
+
     setFixing(true);
     try {
       await onBatchCheckFix(selectedIds);
       setSelectedIds([]);
     } catch (error) {
       console.error('批量修复失败:', error);
-      alert('批量修复失败');
+      toast.addToast('error', '批量修复失败');
     } finally {
       setFixing(false);
     }
@@ -154,7 +161,7 @@ export function BooksPage({ books, loading, adminApi, onRefresh, onPublish, onDe
       document.body.removeChild(a);
     } catch (error) {
       console.error('导出失败:', error);
-      alert('导出失败');
+      toast.addToast('error', '导出失败');
     } finally {
       setExporting(false);
     }

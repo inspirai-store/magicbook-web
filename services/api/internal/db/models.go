@@ -251,9 +251,10 @@ func (AIModel) TableName() string {
 
 // AIScene 场景类型常量
 const (
-	AISceneText  = "text"  // 文本生成
-	AISceneImage = "image" // 图像生成
-	AISceneAudio = "audio" // 语音生成
+	AISceneText      = "text"       // 文本生成
+	AISceneImage     = "image"      // 图像生成
+	AISceneAudio     = "audio"      // 语音生成
+	AISceneImageEdit = "image_edit" // 图像编辑
 )
 
 // AIProviderName 提供商名称常量
@@ -585,4 +586,120 @@ const (
 	PromptFuncPageImage       = "page_image"       // 页面插图生成
 	PromptFuncCharacterImage  = "character_image"  // 角色参考图生成
 	PromptFuncTTSNarration    = "tts_narration"    // TTS 旁白
+)
+
+// ================== 模型对比测试相关模型 ==================
+
+// ModelTestSession 模型测试会话表
+type ModelTestSession struct {
+	ID           uint           `gorm:"primarykey" json:"id"`
+	Scene        string         `gorm:"not null;size:32;index" json:"scene"`     // text/image/audio
+	InputType    string         `gorm:"not null;size:32" json:"input_type"`      // manual/test_case
+	InputContent string         `gorm:"type:text;not null" json:"input_content"` // 测试输入内容
+	TestCaseID   *uint          `gorm:"index" json:"test_case_id"`               // 关联测试用例（可空）
+	CreatedAt    time.Time      `gorm:"index" json:"created_at"`
+	DeletedAt    gorm.DeletedAt `gorm:"index" json:"-"`
+
+	// 关联
+	Results  []ModelTestResult `gorm:"foreignKey:SessionID" json:"results,omitempty"`
+	TestCase *ModelTestCase    `gorm:"foreignKey:TestCaseID" json:"test_case,omitempty"`
+}
+
+// TableName 指定模型测试会话表名
+func (ModelTestSession) TableName() string {
+	return "model_test_sessions"
+}
+
+// ModelTestResult 模型测试结果表
+type ModelTestResult struct {
+	ID            uint      `gorm:"primarykey" json:"id"`
+	SessionID     uint      `gorm:"not null;index" json:"session_id"`        // 关联测试会话
+	ProviderID    uint      `gorm:"not null;index" json:"provider_id"`       // AI 提供商
+	ProviderName  string    `gorm:"size:64" json:"provider_name"`            // 提供商名称（冗余存储）
+	ModelID       string    `gorm:"not null;size:128" json:"model_id"`       // 模型 ID
+	ModelName     string    `gorm:"size:128" json:"model_name"`              // 模型显示名称（冗余存储）
+	OutputContent string    `gorm:"type:mediumtext" json:"output_content"`   // 输出内容（文本/URL/Base64 Data URL）
+	OutputType    string    `gorm:"size:32" json:"output_type"`              // text/image_url/audio_url
+	LatencyMs     int       `json:"latency_ms"`                              // 响应耗时（毫秒）
+	Status        string    `gorm:"size:32;default:'success'" json:"status"` // success/timeout/error
+	ErrorMessage  string    `gorm:"size:512" json:"error_message"`           // 错误信息
+	Label         string    `gorm:"size:32" json:"label"`                    // excellent/good/acceptable/poor
+	Note          string    `gorm:"type:text" json:"note"`                   // 备注
+	CreatedAt     time.Time `json:"created_at"`
+
+	// 关联
+	Provider *AIProvider `gorm:"foreignKey:ProviderID" json:"provider,omitempty"`
+}
+
+// TableName 指定模型测试结果表名
+func (ModelTestResult) TableName() string {
+	return "model_test_results"
+}
+
+// ModelTestCase 模型测试用例表
+type ModelTestCase struct {
+	ID        uint           `gorm:"primarykey" json:"id"`
+	Name      string         `gorm:"not null;size:128" json:"name"`      // 用例名称
+	Scene     string         `gorm:"not null;size:32;index" json:"scene"` // text/image/audio
+	Content   string         `gorm:"type:text;not null" json:"content"`  // 测试内容
+	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
+	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
+}
+
+// TableName 指定模型测试用例表名
+func (ModelTestCase) TableName() string {
+	return "model_test_cases"
+}
+
+// 测试结果标签常量
+const (
+	TestLabelExcellent  = "excellent"  // 优秀
+	TestLabelGood       = "good"       // 良好
+	TestLabelAcceptable = "acceptable" // 可用
+	TestLabelPoor       = "poor"       // 不可用
+)
+
+// 测试结果状态常量
+const (
+	TestStatusSuccess = "success" // 成功
+	TestStatusTimeout = "timeout" // 超时
+	TestStatusError   = "error"   // 错误
+)
+
+// 测试输入类型常量
+const (
+	TestInputManual   = "manual"    // 手动输入
+	TestInputTestCase = "test_case" // 从测试用例
+)
+
+// ================== 声音复刻相关模型 ==================
+
+// VoiceClone 复刻音色
+type VoiceClone struct {
+	ID           uint           `gorm:"primarykey" json:"id"`
+	Name         string         `gorm:"size:100;not null" json:"name"`                     // 音色名称
+	Description  string         `gorm:"size:500" json:"description"`                       // 描述
+	VoiceID      string         `gorm:"size:100;index" json:"voice_id"`                    // Qwen 返回的 voice_id（Qwen 注册成功后填充）
+	TargetModel  string         `gorm:"size:100;default:qwen3-tts-vc-realtime-2025-11-27" json:"target_model"` // 目标 TTS 模型
+	AudioURL     string         `gorm:"size:500" json:"audio_url"`                         // 原始音频存储 URL
+	AudioKey     string         `gorm:"size:256" json:"audio_key"`                         // 原始音频存储 Key
+	Duration     int            `gorm:"default:0" json:"duration"`                         // 音频时长(秒)
+	Status       string         `gorm:"size:20;default:pending" json:"status"`             // pending/active/failed
+	ErrorMessage string         `gorm:"size:500" json:"error_message,omitempty"`           // 错误信息
+	CreatedAt    time.Time      `json:"created_at"`
+	UpdatedAt    time.Time      `json:"updated_at"`
+	DeletedAt    gorm.DeletedAt `gorm:"index" json:"-"`
+}
+
+// TableName 指定复刻音色表名
+func (VoiceClone) TableName() string {
+	return "voice_clones"
+}
+
+// VoiceClone 状态常量
+const (
+	VoiceStatusPending = "pending" // 待处理
+	VoiceStatusActive  = "active"  // 已激活
+	VoiceStatusFailed  = "failed"  // 失败
 )

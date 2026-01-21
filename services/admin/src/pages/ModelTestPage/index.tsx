@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
-import { ApiClient, getAccessToken } from '../../api/client';
+import { ApiClient } from '../../api/client';
 import { AIProvider, getAIProviders } from '../../api/aiProvidersApi';
 import { listCharacters } from '../../api/charactersApi';
 import { listActiveVoices, VoiceClone } from '../../api/voiceApi';
@@ -380,35 +380,9 @@ export const ModelTestPage: React.FC<ModelTestPageProps> = ({ client }) => {
             </FormSection>
           )}
 
-          {/* 复刻音色选择（语音合成场景） */}
-          {scene === 'audio' && (
-            <FormSection label="复刻音色 (可选)">
-              <div style={{ fontSize: '12px', color: styles.colors.textSecondary, marginBottom: '8px' }}>
-                选择复刻音色后，将使用该音色进行语音合成。需要选择支持声音复刻的模型（如 qwen3-tts-vc-realtime）。
-              </div>
-              <select
-                value={selectedVoiceId}
-                onChange={e => setSelectedVoiceId(e.target.value)}
-                style={styles.baseSelect}
-              >
-                <option value="">不使用复刻音色（使用默认音色）</option>
-                {voices.map(voice => (
-                  <option key={voice.id} value={voice.voice_id}>
-                    {voice.name} {voice.description ? `- ${voice.description}` : ''}
-                  </option>
-                ))}
-              </select>
-              {voices.length === 0 && (
-                <div style={{ fontSize: '12px', color: styles.colors.textMuted, marginTop: '4px' }}>
-                  暂无可用的复刻音色，请先在「声音管理」中创建
-                </div>
-              )}
-            </FormSection>
-          )}
-
           {/* 流式播放模式（语音合成场景） */}
           {scene === 'audio' && (
-            <FormSection label="流式播放">
+            <FormSection label="测试模式">
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
                   <input
@@ -416,8 +390,13 @@ export const ModelTestPage: React.FC<ModelTestPageProps> = ({ client }) => {
                     checked={useStreamingMode}
                     onChange={e => setUseStreamingMode(e.target.checked)}
                   />
-                  <span>启用流式播放（低延迟）</span>
+                  <span>流式播放模式（低延迟，边生成边播放）</span>
                 </label>
+              </div>
+              <div style={{ fontSize: '12px', color: styles.colors.textSecondary, marginTop: '8px' }}>
+                {useStreamingMode
+                  ? '流式模式：实时播放，适合快速试听效果'
+                  : '批量模式：可同时测试多个模型并对比结果'}
               </div>
               {useStreamingMode && (
                 <div style={{ marginTop: '12px' }}>
@@ -437,55 +416,95 @@ export const ModelTestPage: React.FC<ModelTestPageProps> = ({ client }) => {
             </FormSection>
           )}
 
-          {/* 流式音频播放器 */}
-          {scene === 'audio' && useStreamingMode && inputContent.trim() && (
+          {/* 复刻音色选择（语音合成场景，仅流式模式且选择了声音复刻模型时显示） */}
+          {scene === 'audio' && useStreamingMode && streamingModel.includes('vc') && (
+            <FormSection label="复刻音色">
+              <select
+                value={selectedVoiceId}
+                onChange={e => setSelectedVoiceId(e.target.value)}
+                style={styles.baseSelect}
+              >
+                <option value="">使用默认音色 (Cherry)</option>
+                {voices.map(voice => (
+                  <option key={voice.id} value={voice.voice_id}>
+                    {voice.name} {voice.description ? `- ${voice.description}` : ''}
+                  </option>
+                ))}
+              </select>
+              {voices.length === 0 && (
+                <div style={{ fontSize: '12px', color: styles.colors.textMuted, marginTop: '4px' }}>
+                  暂无可用的复刻音色，请先在「声音管理」中创建
+                </div>
+              )}
+            </FormSection>
+          )}
+
+          {/* 流式音频播放器（流式模式独立工作，不需要选择模型和执行测试） */}
+          {scene === 'audio' && useStreamingMode && (
             <FormSection label="流式测试">
-              <StreamingAudioPlayer
-                text={inputContent}
-                model={streamingModel}
-                voice={selectedVoiceId || 'Cherry'}
-                token={getAccessToken() || undefined}
-                showDebug={true}
-                onComplete={(duration) => showToast(`播放完成: ${duration}ms`, 'success')}
-                onError={(err) => showToast(`播放错误: ${err}`, 'error')}
+              {inputContent.trim() ? (
+                (() => {
+                  // 获取实际使用的模型：如果选择了复刻音色，使用该音色的 target_model
+                  const selectedVoice = voices.find(v => v.voice_id === selectedVoiceId);
+                  const actualModel = selectedVoice?.target_model || streamingModel;
+                  return (
+                    <StreamingAudioPlayer
+                      text={inputContent}
+                      model={actualModel}
+                      voice={selectedVoiceId || 'Cherry'}
+                      token={localStorage.getItem('admin_token') || undefined}
+                      showDebug={true}
+                      onComplete={(duration) => showToast(`播放完成: ${duration}ms`, 'success')}
+                      onError={(err) => showToast(`播放错误: ${err}`, 'error')}
+                    />
+                  );
+                })()
+              ) : (
+                <div style={{ color: styles.colors.textMuted, fontSize: '14px' }}>
+                  请输入要合成的文本
+                </div>
+              )}
+            </FormSection>
+          )}
+
+          {/* 模型选择（流式模式下隐藏） */}
+          {!(scene === 'audio' && useStreamingMode) && (
+            <FormSection label={`选择模型 (${selectedModels.length} 个已选)`}>
+              <ModelSelector
+                loading={loading}
+                models={models}
+                modelsByProvider={modelsByProvider}
+                providers={providers}
+                selectedModels={selectedModels}
+                onToggle={toggleModelSelection}
               />
             </FormSection>
           )}
 
-          {/* 模型选择 */}
-          <FormSection label={`选择模型 (${selectedModels.length} 个已选)`}>
-            <ModelSelector
-              loading={loading}
-              models={models}
-              modelsByProvider={modelsByProvider}
-              providers={providers}
-              selectedModels={selectedModels}
-              onToggle={toggleModelSelection}
-            />
-          </FormSection>
-
-          {/* 执行按钮 */}
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button
-              onClick={handleRunTest}
-              disabled={testing || !canRunTest}
-              style={{
-                ...styles.primaryButton,
-                flex: 1,
-                padding: '12px 24px',
-                fontSize: '16px',
-                backgroundColor: testing ? styles.colors.border : styles.colors.primary,
-                cursor: testing ? 'not-allowed' : 'pointer',
-              }}
-            >
-              {testing ? '测试中...' : '执行测试'}
-            </button>
-            {currentSessionId && (
-              <button onClick={handleSaveAsTestCase} style={styles.baseButton}>
-                保存为用例
+          {/* 执行按钮（流式模式下隐藏） */}
+          {!(scene === 'audio' && useStreamingMode) && (
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button
+                onClick={handleRunTest}
+                disabled={testing || !canRunTest}
+                style={{
+                  ...styles.primaryButton,
+                  flex: 1,
+                  padding: '12px 24px',
+                  fontSize: '16px',
+                  backgroundColor: testing ? styles.colors.border : styles.colors.primary,
+                  cursor: testing ? 'not-allowed' : 'pointer',
+                }}
+              >
+                {testing ? '测试中...' : '执行测试'}
               </button>
-            )}
-          </div>
+              {currentSessionId && (
+                <button onClick={handleSaveAsTestCase} style={styles.baseButton}>
+                  保存为用例
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* 右侧：结果展示区 */}

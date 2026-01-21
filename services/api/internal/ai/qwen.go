@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -245,6 +246,51 @@ type qwenImageTaskResponse struct {
 	Message string `json:"message,omitempty"`
 }
 
+// isQwenImageModel 判断是否为 qwen-image 系列模型
+func isQwenImageModel(model string) bool {
+	return model == "qwen-image" || model == "qwen-image-plus" ||
+		model == "qwen-image-max" || model == "qwen-image-plus-2026-01-09" ||
+		model == "qwen-image-max-2025-12-30"
+}
+
+// qwenImageSyncRequest qwen-image 同步请求结构
+type qwenImageSyncRequest struct {
+	Model string             `json:"model"`
+	Input qwenImageSyncInput `json:"input"`
+}
+
+type qwenImageSyncInput struct {
+	Messages []qwenImageMessage `json:"messages"`
+}
+
+type qwenImageMessage struct {
+	Role    string                 `json:"role"`
+	Content []qwenImageContentItem `json:"content"`
+}
+
+type qwenImageContentItem struct {
+	Type string `json:"type"`
+	Text string `json:"text,omitempty"`
+}
+
+// qwenImageSyncResponse qwen-image 同步响应结构
+type qwenImageSyncResponse struct {
+	RequestID string `json:"request_id"`
+	Output    struct {
+		Choices []struct {
+			FinishReason string `json:"finish_reason"`
+			Message      struct {
+				Role    string `json:"role"`
+				Content []struct {
+					Image string `json:"image,omitempty"` // 图像 URL
+				} `json:"content"`
+			} `json:"message"`
+		} `json:"choices"`
+	} `json:"output"`
+	Code    string `json:"code,omitempty"`
+	Message string `json:"message,omitempty"`
+}
+
 // GenerateImage 生成图像
 func (p *QwenProvider) GenerateImage(ctx context.Context, req *ImageRequest) (*ImageResponse, error) {
 	model := req.Model
@@ -252,6 +298,78 @@ func (p *QwenProvider) GenerateImage(ctx context.Context, req *ImageRequest) (*I
 		model = QwenModelWanxV2
 	}
 
+	// 根据模型类型选择不同的 API
+	if isQwenImageModel(model) {
+		return p.generateImageWithQwenImage(ctx, req, model)
+	}
+	return p.generateImageWithWanx(ctx, req, model)
+}
+
+// generateImageWithQwenImage 使用 qwen-image 模型生成图像（同步）
+func (p *QwenProvider) generateImageWithQwenImage(ctx context.Context, req *ImageRequest, model string) (*ImageResponse, error) {
+	// 构建请求
+	qwenReq := qwenImageSyncRequest{
+		Model: model,
+		Input: qwenImageSyncInput{
+			Messages: []qwenImageMessage{
+				{
+					Role: "user",
+					Content: []qwenImageContentItem{
+						{Type: "text", Text: req.Prompt},
+					},
+				},
+			},
+		},
+	}
+
+	body, err := json.Marshal(qwenReq)
+	if err != nil {
+		return nil, fmt.Errorf("序列化请求失败: %w", err)
+	}
+
+	// qwen-image 使用同步接口
+	url := p.baseURL + "/services/aigc/multimodal-generation/generation"
+	respBody, err := p.doRequest(ctx, "POST", url, body)
+	if err != nil {
+		return nil, err
+	}
+
+	var syncResp qwenImageSyncResponse
+	if err := json.Unmarshal(respBody, &syncResp); err != nil {
+		return nil, fmt.Errorf("解析响应失败: %w, body: %s", err, string(respBody))
+	}
+
+	if syncResp.Code != "" {
+		return nil, NewProviderError(ProviderQwen, syncResp.Code, syncResp.Message)
+	}
+
+	// 提取图像 URL
+	if len(syncResp.Output.Choices) > 0 {
+		for _, content := range syncResp.Output.Choices[0].Message.Content {
+			if content.Image != "" {
+				imageURL := content.Image
+				imageData, err := p.downloadImage(ctx, imageURL)
+				if err != nil {
+					return &ImageResponse{
+						ImageURL: imageURL,
+						MimeType: "image/png",
+					}, nil
+				}
+
+				return &ImageResponse{
+					ImageURL:    imageURL,
+					ImageBase64: base64.StdEncoding.EncodeToString(imageData),
+					MimeType:    "image/png",
+				}, nil
+			}
+		}
+	}
+
+	return nil, NewProviderError(ProviderQwen, "NO_RESULT", fmt.Sprintf("图像生成无结果, 响应: %s", string(respBody)))
+}
+
+// generateImageWithWanx 使用万相模型生成图像（异步）
+func (p *QwenProvider) generateImageWithWanx(ctx context.Context, req *ImageRequest, model string) (*ImageResponse, error) {
 	size := req.Size
 	if size == "" {
 		size = "1024*1024"
@@ -379,7 +497,7 @@ func (p *QwenProvider) downloadImage(ctx context.Context, imageURL string) ([]by
 
 // ================== 语音生成 ==================
 
-// qwenAudioRequest 千问语音合成请求
+// qwenAudioRequest 千问语音合成请求（旧版 Sambert/CosyVoice）
 type qwenAudioRequest struct {
 	Model      string               `json:"model"`
 	Input      qwenAudioInput       `json:"input"`
@@ -397,7 +515,38 @@ type qwenAudioParameters struct {
 	Rate       float64 `json:"rate,omitempty"`
 }
 
-// qwenAudioResponse 语音合成响应
+// qwen3TTSRequest Qwen3 TTS 请求结构（新版 API）
+type qwen3TTSRequest struct {
+	Model string          `json:"model"`
+	Input qwen3TTSInput   `json:"input"`
+}
+
+type qwen3TTSInput struct {
+	Text         string `json:"text"`
+	Voice        string `json:"voice,omitempty"`
+	LanguageType string `json:"language_type,omitempty"`
+}
+
+// qwen3TTSResponse Qwen3 TTS 响应结构
+type qwen3TTSResponse struct {
+	RequestID string `json:"request_id"`
+	Output    struct {
+		Audio struct {
+			URL       string `json:"url"`       // 音频文件 URL
+			Data      string `json:"data"`      // base64 编码的音频（可能为空）
+			ID        string `json:"id"`        // 音频 ID
+			ExpiresAt int64  `json:"expires_at"` // 过期时间戳
+		} `json:"audio"`
+		FinishReason string `json:"finish_reason"`
+	} `json:"output"`
+	Usage struct {
+		Characters int `json:"characters"`
+	} `json:"usage"`
+	Code    string `json:"code,omitempty"`
+	Message string `json:"message,omitempty"`
+}
+
+// qwenAudioResponse 语音合成响应（旧版）
 type qwenAudioResponse struct {
 	RequestID string `json:"request_id"`
 	Output    struct {
@@ -407,7 +556,7 @@ type qwenAudioResponse struct {
 	Message string `json:"message,omitempty"`
 }
 
-// Qwen 语音类型
+// Qwen 语音类型（旧版 CosyVoice/Sambert）
 var qwenVoiceMap = map[string]string{
 	"female":       "longxiaochun",
 	"male":         "longxiaoxia",
@@ -419,6 +568,38 @@ var qwenVoiceMap = map[string]string{
 	"longshu":      "longshu",
 }
 
+// Qwen3 TTS 可用音色
+var qwen3VoiceMap = map[string]string{
+	"female":  "Cherry",
+	"male":    "Ethan",
+	"child":   "Li",
+	"Cherry":  "Cherry",
+	"Serena":  "Serena",
+	"Ethan":   "Ethan",
+	"Dylan":   "Dylan",
+	"Jada":    "Jada",
+	"Li":      "Li",
+	"Marcus":  "Marcus",
+	"Roy":     "Roy",
+	"Peter":   "Peter",
+}
+
+// isQwen3TTSModel 判断是否为 Qwen3 TTS 系列模型
+func isQwen3TTSModel(model string) bool {
+	return len(model) >= 9 && model[:9] == "qwen3-tts"
+}
+
+// isRealtimeTTSModel 判断是否为实时 TTS 模型（需要 WebSocket）
+// 例如: qwen3-tts-vc-realtime-2025-11-27
+func isRealtimeTTSModel(model string) bool {
+	return strings.Contains(model, "realtime")
+}
+
+// isVoiceCloningModel 判断是否为声音复刻模型
+func isVoiceCloningModel(model string) bool {
+	return len(model) >= 12 && model[:12] == "qwen3-tts-vc"
+}
+
 // GenerateAudio 生成语音
 func (p *QwenProvider) GenerateAudio(ctx context.Context, req *AudioRequest) (*AudioResponse, error) {
 	model := req.Model
@@ -426,6 +607,94 @@ func (p *QwenProvider) GenerateAudio(ctx context.Context, req *AudioRequest) (*A
 		model = QwenModelCosyVoice
 	}
 
+	// 检查是否为声音复刻模型（包含 realtime）
+	// 如果是复刻模型且提供了自定义 voice_id，则使用复刻音色 TTS
+	if isVoiceCloningModel(model) || isRealtimeTTSModel(model) {
+		// 复刻音色需要提供 voice_id
+		if req.Voice == "" {
+			return nil, NewProviderError(ProviderQwen, "MISSING_VOICE_ID",
+				"使用声音复刻模型需要提供复刻音色的 voice_id")
+		}
+		return p.generateAudioWithVoiceCloning(ctx, req, model)
+	}
+
+	// 根据模型类型选择不同的 API
+	if isQwen3TTSModel(model) {
+		return p.generateAudioWithQwen3TTS(ctx, req, model)
+	}
+	return p.generateAudioWithLegacyTTS(ctx, req, model)
+}
+
+// generateAudioWithQwen3TTS 使用 Qwen3 TTS API 生成语音（新版）
+func (p *QwenProvider) generateAudioWithQwen3TTS(ctx context.Context, req *AudioRequest, model string) (*AudioResponse, error) {
+	voice := req.Voice
+	if mapped, ok := qwen3VoiceMap[voice]; ok {
+		voice = mapped
+	}
+	if voice == "" {
+		voice = "Cherry" // 默认音色
+	}
+
+	qwenReq := qwen3TTSRequest{
+		Model: model,
+		Input: qwen3TTSInput{
+			Text:         req.Text,
+			Voice:        voice,
+			LanguageType: "Auto", // 自动检测语言
+		},
+	}
+
+	body, err := json.Marshal(qwenReq)
+	if err != nil {
+		return nil, fmt.Errorf("序列化请求失败: %w", err)
+	}
+
+	// Qwen3 TTS 使用多模态生成接口
+	url := p.baseURL + "/services/aigc/multimodal-generation/generation"
+	respBody, err := p.doRequest(ctx, "POST", url, body)
+	if err != nil {
+		return nil, err
+	}
+
+	var qwenResp qwen3TTSResponse
+	if err := json.Unmarshal(respBody, &qwenResp); err != nil {
+		return nil, fmt.Errorf("解析响应失败: %w, body: %s", err, string(respBody))
+	}
+
+	if qwenResp.Code != "" {
+		return nil, NewProviderError(ProviderQwen, qwenResp.Code, qwenResp.Message)
+	}
+
+	// 提取音频数据 - 优先使用 URL，如果有 base64 数据则使用 base64
+	if qwenResp.Output.Audio.URL != "" {
+		// 下载音频文件并转为 base64
+		audioData, err := p.downloadImage(ctx, qwenResp.Output.Audio.URL)
+		if err != nil {
+			// 下载失败，返回 URL
+			return &AudioResponse{
+				AudioURL: qwenResp.Output.Audio.URL,
+				MimeType: "audio/wav",
+			}, nil
+		}
+		return &AudioResponse{
+			AudioBase64: base64.StdEncoding.EncodeToString(audioData),
+			AudioURL:    qwenResp.Output.Audio.URL,
+			MimeType:    "audio/wav",
+		}, nil
+	}
+
+	if qwenResp.Output.Audio.Data != "" {
+		return &AudioResponse{
+			AudioBase64: qwenResp.Output.Audio.Data,
+			MimeType:    "audio/wav",
+		}, nil
+	}
+
+	return nil, NewProviderError(ProviderQwen, "NO_RESULT", fmt.Sprintf("语音合成无结果, 响应: %s", string(respBody)))
+}
+
+// generateAudioWithLegacyTTS 使用旧版 TTS API 生成语音（Sambert/CosyVoice）
+func (p *QwenProvider) generateAudioWithLegacyTTS(ctx context.Context, req *AudioRequest, model string) (*AudioResponse, error) {
 	voice := req.Voice
 	if mapped, ok := qwenVoiceMap[voice]; ok {
 		voice = mapped
@@ -474,6 +743,108 @@ func (p *QwenProvider) GenerateAudio(ctx context.Context, req *AudioRequest) (*A
 		AudioBase64: qwenResp.Output.Audio,
 		MimeType:    "audio/mp3",
 	}, nil
+}
+
+// ================== 图像编辑 ==================
+
+// isQwenImageEditModel 判断是否为 qwen-image-edit 系列模型
+func isQwenImageEditModel(model string) bool {
+	return model == "qwen-image-edit" ||
+		model == "qwen-image-edit-plus" ||
+		model == "qwen-image-edit-max"
+}
+
+// qwenImageEditContentItem 图像编辑内容项
+type qwenImageEditContentItem struct {
+	Image string `json:"image,omitempty"` // 图像 URL
+	Text  string `json:"text,omitempty"`  // 文本指令
+}
+
+// qwenImageEditMessage 图像编辑消息
+type qwenImageEditMessage struct {
+	Role    string                     `json:"role"`
+	Content []qwenImageEditContentItem `json:"content"`
+}
+
+// qwenImageEditInput 图像编辑输入
+type qwenImageEditInput struct {
+	Messages []qwenImageEditMessage `json:"messages"`
+}
+
+// qwenImageEditRequest 图像编辑请求
+type qwenImageEditRequest struct {
+	Model string             `json:"model"`
+	Input qwenImageEditInput `json:"input"`
+}
+
+// EditImage 编辑图像（使用 qwen-image-edit 模型）
+func (p *QwenProvider) EditImage(ctx context.Context, req *ImageEditRequest) (*ImageResponse, error) {
+	model := req.Model
+	if model == "" {
+		model = "qwen-image-edit-plus" // 默认使用 plus 模型
+	}
+
+	// 构建请求
+	qwenReq := qwenImageEditRequest{
+		Model: model,
+		Input: qwenImageEditInput{
+			Messages: []qwenImageEditMessage{
+				{
+					Role: "user",
+					Content: []qwenImageEditContentItem{
+						{Image: req.SourceImageURL},
+						{Text: req.Instruction},
+					},
+				},
+			},
+		},
+	}
+
+	body, err := json.Marshal(qwenReq)
+	if err != nil {
+		return nil, fmt.Errorf("序列化请求失败: %w", err)
+	}
+
+	// 使用多模态生成接口
+	url := p.baseURL + "/services/aigc/multimodal-generation/generation"
+	respBody, err := p.doRequest(ctx, "POST", url, body)
+	if err != nil {
+		return nil, err
+	}
+
+	// 复用 qwen-image 的响应解析
+	var syncResp qwenImageSyncResponse
+	if err := json.Unmarshal(respBody, &syncResp); err != nil {
+		return nil, fmt.Errorf("解析响应失败: %w, body: %s", err, string(respBody))
+	}
+
+	if syncResp.Code != "" {
+		return nil, NewProviderError(ProviderQwen, syncResp.Code, syncResp.Message)
+	}
+
+	// 提取图像 URL
+	if len(syncResp.Output.Choices) > 0 {
+		for _, content := range syncResp.Output.Choices[0].Message.Content {
+			if content.Image != "" {
+				imageURL := content.Image
+				imageData, err := p.downloadImage(ctx, imageURL)
+				if err != nil {
+					return &ImageResponse{
+						ImageURL: imageURL,
+						MimeType: "image/png",
+					}, nil
+				}
+
+				return &ImageResponse{
+					ImageURL:    imageURL,
+					ImageBase64: base64.StdEncoding.EncodeToString(imageData),
+					MimeType:    "image/png",
+				}, nil
+			}
+		}
+	}
+
+	return nil, NewProviderError(ProviderQwen, "NO_RESULT", fmt.Sprintf("图像编辑无结果, 响应: %s", string(respBody)))
 }
 
 // ================== 参考图相关（不支持） ==================
@@ -591,4 +962,237 @@ func (p *QwenProvider) doRequestAsync(ctx context.Context, method, url string, b
 	}
 
 	return respBody, nil
+}
+
+// ================== 声音复刻 ==================
+
+// VoiceEnrollmentRequest 音色注册请求
+type VoiceEnrollmentRequest struct {
+	AudioData     string `json:"audio_data"`     // 音频数据：URL 或 Data URL 格式 (data:audio/wav;base64,xxx)
+	PreferredName string `json:"preferred_name"` // 自定义音色名称
+	TargetModel   string `json:"target_model"`   // 目标 TTS 模型，默认 qwen3-tts-vc-realtime-2025-11-27
+	Text          string `json:"text"`           // 可选，音频对应文本
+	Language      string `json:"language"`       // 可选，语种（zh/en）
+}
+
+// VoiceEnrollmentResponse 音色注册响应
+type VoiceEnrollmentResponse struct {
+	VoiceID     string `json:"voice_id"`     // 生成的音色 ID
+	TargetModel string `json:"target_model"` // 目标模型
+	RequestID   string `json:"request_id"`
+}
+
+// qwenVoiceEnrollmentRequest 千问音色注册 API 请求结构
+type qwenVoiceEnrollmentRequest struct {
+	Model string                   `json:"model"`
+	Input qwenVoiceEnrollmentInput `json:"input"`
+}
+
+// qwenVoiceAudioInput 音频输入（URL 格式）
+type qwenVoiceAudioInput struct {
+	Data string `json:"data"` // 音频 URL
+}
+
+type qwenVoiceEnrollmentInput struct {
+	Action        string               `json:"action"`                   // create / delete
+	Audio         *qwenVoiceAudioInput `json:"audio,omitempty"`          // 音频 URL 对象
+	PreferredName string               `json:"preferred_name,omitempty"` // 自定义音色名称
+	TargetModel   string               `json:"target_model,omitempty"`   // 目标 TTS 模型
+	Text          string               `json:"text,omitempty"`           // 音频对应文本（可选）
+	Language      string               `json:"language,omitempty"`       // 语种（可选）
+	Voice         string               `json:"voice,omitempty"`          // 删除时使用的音色 ID
+}
+
+// qwenVoiceEnrollmentResponse 千问音色注册响应结构
+type qwenVoiceEnrollmentResponse struct {
+	RequestID string `json:"request_id"`
+	Output    struct {
+		Voice       string `json:"voice"`        // 生成的音色 ID
+		TargetModel string `json:"target_model"` // 目标模型
+	} `json:"output"`
+	Usage struct {
+		Count int `json:"count"`
+	} `json:"usage"`
+	Code    string `json:"code,omitempty"`
+	Message string `json:"message,omitempty"`
+}
+
+// EnrollVoice 注册复刻音色
+func (p *QwenProvider) EnrollVoice(ctx context.Context, req *VoiceEnrollmentRequest) (*VoiceEnrollmentResponse, error) {
+	targetModel := req.TargetModel
+	if targetModel == "" {
+		targetModel = "qwen3-tts-vc-realtime-2025-11-27"
+	}
+
+	qwenReq := qwenVoiceEnrollmentRequest{
+		Model: "qwen-voice-enrollment",
+		Input: qwenVoiceEnrollmentInput{
+			Action: "create",
+			Audio: &qwenVoiceAudioInput{
+				Data: req.AudioData, // 支持 URL 或 Data URL 格式 (data:audio/wav;base64,xxx)
+			},
+			PreferredName: req.PreferredName,
+			TargetModel:   targetModel,
+			Text:          req.Text,
+			Language:      req.Language,
+		},
+	}
+
+	body, err := json.Marshal(qwenReq)
+	if err != nil {
+		return nil, fmt.Errorf("序列化请求失败: %w", err)
+	}
+
+	// 使用声音复刻接口 (正确的 endpoint)
+	url := p.baseURL + "/services/audio/tts/customization"
+	respBody, err := p.doRequest(ctx, "POST", url, body)
+	if err != nil {
+		return nil, err
+	}
+
+	var qwenResp qwenVoiceEnrollmentResponse
+	if err := json.Unmarshal(respBody, &qwenResp); err != nil {
+		return nil, fmt.Errorf("解析响应失败: %w, body: %s", err, string(respBody))
+	}
+
+	if qwenResp.Code != "" {
+		return nil, NewProviderError(ProviderQwen, qwenResp.Code, qwenResp.Message)
+	}
+
+	// 成功时返回生成的音色 ID
+	return &VoiceEnrollmentResponse{
+		VoiceID:     qwenResp.Output.Voice,
+		TargetModel: qwenResp.Output.TargetModel,
+		RequestID:   qwenResp.RequestID,
+	}, nil
+}
+
+// DeleteVoice 删除复刻音色
+func (p *QwenProvider) DeleteVoice(ctx context.Context, voiceID string) error {
+	qwenReq := qwenVoiceEnrollmentRequest{
+		Model: "qwen-voice-enrollment",
+		Input: qwenVoiceEnrollmentInput{
+			Action: "delete",
+			Voice:  voiceID,
+		},
+	}
+
+	body, err := json.Marshal(qwenReq)
+	if err != nil {
+		return fmt.Errorf("序列化请求失败: %w", err)
+	}
+
+	url := p.baseURL + "/services/audio/tts/customization"
+	respBody, err := p.doRequest(ctx, "POST", url, body)
+	if err != nil {
+		return err
+	}
+
+	var qwenResp qwenVoiceEnrollmentResponse
+	if err := json.Unmarshal(respBody, &qwenResp); err != nil {
+		return fmt.Errorf("解析响应失败: %w, body: %s", err, string(respBody))
+	}
+
+	if qwenResp.Code != "" {
+		return NewProviderError(ProviderQwen, qwenResp.Code, qwenResp.Message)
+	}
+
+	return nil
+}
+
+// ================== 复刻音色 TTS ==================
+
+// qwenVoiceCloningTTSRequest 复刻音色 TTS 请求结构
+type qwenVoiceCloningTTSRequest struct {
+	Model string                      `json:"model"`
+	Input qwenVoiceCloningTTSInput    `json:"input"`
+}
+
+type qwenVoiceCloningTTSInput struct {
+	Text         string `json:"text"`                    // 要合成的文本
+	Voice        string `json:"voice"`                   // 复刻音色 ID
+	LanguageType string `json:"language_type,omitempty"` // 语言类型
+}
+
+// qwenVoiceCloningTTSResponse 复刻音色 TTS 响应结构
+type qwenVoiceCloningTTSResponse struct {
+	RequestID string `json:"request_id"`
+	Output    struct {
+		Audio struct {
+			Data string `json:"data"` // Base64 编码的音频数据
+			URL  string `json:"url"`  // 音频 URL（如果有）
+		} `json:"audio"`
+	} `json:"output"`
+	Usage struct {
+		Characters int `json:"characters"`
+	} `json:"usage"`
+	Code    string `json:"code,omitempty"`
+	Message string `json:"message,omitempty"`
+}
+
+// generateAudioWithVoiceCloning 使用复刻音色生成语音
+// 注意：qwen3-tts-vc-realtime 模型需要使用 WebSocket 流式 API，
+// 当前实现使用 HTTP API，仅支持 qwen3-tts-flash 等非实时模型。
+// 复刻音色合成目前通过将 voice_id 传递给标准 TTS API 来实现。
+func (p *QwenProvider) generateAudioWithVoiceCloning(ctx context.Context, req *AudioRequest, model string) (*AudioResponse, error) {
+	// 检查是否为实时模型（仅支持 WebSocket）
+	if isRealtimeTTSModel(model) {
+		return nil, NewProviderError(ProviderQwen, "UNSUPPORTED_MODEL",
+			fmt.Sprintf("模型 %s 是实时流式模型，需要 WebSocket API 支持。当前系统仅支持 HTTP API。建议：请使用 qwen3-tts-flash 模型配合预设音色进行测试。", model))
+	}
+
+	qwenReq := qwenVoiceCloningTTSRequest{
+		Model: model,
+		Input: qwenVoiceCloningTTSInput{
+			Text:         req.Text,
+			Voice:        req.Voice, // 复刻音色 ID
+			LanguageType: "Auto",    // 自动检测语言
+		},
+	}
+
+	body, err := json.Marshal(qwenReq)
+	if err != nil {
+		return nil, fmt.Errorf("序列化请求失败: %w", err)
+	}
+
+	// 复刻音色 TTS 使用多模态生成接口（与 qwen3-tts 相同）
+	url := p.baseURL + "/services/aigc/multimodal-generation/generation"
+	respBody, err := p.doRequest(ctx, "POST", url, body)
+	if err != nil {
+		return nil, err
+	}
+
+	var qwenResp qwenVoiceCloningTTSResponse
+	if err := json.Unmarshal(respBody, &qwenResp); err != nil {
+		return nil, fmt.Errorf("解析响应失败: %w, body: %s", err, string(respBody))
+	}
+
+	if qwenResp.Code != "" {
+		return nil, NewProviderError(ProviderQwen, qwenResp.Code, qwenResp.Message)
+	}
+
+	// 提取音频数据
+	if qwenResp.Output.Audio.URL != "" {
+		audioData, err := p.downloadImage(ctx, qwenResp.Output.Audio.URL)
+		if err != nil {
+			return &AudioResponse{
+				AudioURL: qwenResp.Output.Audio.URL,
+				MimeType: "audio/wav",
+			}, nil
+		}
+		return &AudioResponse{
+			AudioBase64: base64.StdEncoding.EncodeToString(audioData),
+			AudioURL:    qwenResp.Output.Audio.URL,
+			MimeType:    "audio/wav",
+		}, nil
+	}
+
+	if qwenResp.Output.Audio.Data != "" {
+		return &AudioResponse{
+			AudioBase64: qwenResp.Output.Audio.Data,
+			MimeType:    "audio/wav",
+		}, nil
+	}
+
+	return nil, NewProviderError(ProviderQwen, "NO_RESULT", fmt.Sprintf("语音合成无结果, 响应: %s", string(respBody)))
 }

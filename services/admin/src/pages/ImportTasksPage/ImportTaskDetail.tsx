@@ -12,6 +12,8 @@ import {
 } from '../../api/importTasksApi';
 import { ApiClient } from '../../api/client';
 import { ImportTaskProgress } from './ImportTaskProgress';
+import { useToast } from '../../components/Toast';
+import { useConfirm } from '../../components/ConfirmDialog';
 
 // 子项状态颜色映射
 const ITEM_STATUS_COLORS: Record<string, string> = {
@@ -40,6 +42,8 @@ export const ImportTaskDetail: React.FC<ImportTaskDetailProps> = ({
   task: initialTask,
   onClose,
 }) => {
+  const toast = useToast();
+  const confirm = useConfirm();
   const [task, setTask] = useState<ImportTask>(initialTask);
   const [retrying, setRetrying] = useState<number | null>(null);
 
@@ -71,13 +75,14 @@ export const ImportTaskDetail: React.FC<ImportTaskDetailProps> = ({
 
   // 取消任务
   const handleCancel = async () => {
-    if (!confirm('确定要取消此任务吗？')) return;
+    const confirmed = await confirm({ message: '确定要取消此任务吗？', confirmType: 'danger' });
+    if (!confirmed) return;
     try {
       await cancelImportTask(client, task.id);
       await pollTask();
     } catch (error) {
       console.error('取消任务失败:', error);
-      alert('取消任务失败');
+      toast.error('取消任务失败');
     }
   };
 
@@ -89,7 +94,7 @@ export const ImportTaskDetail: React.FC<ImportTaskDetailProps> = ({
       await pollTask();
     } catch (error) {
       console.error('重试子项失败:', error);
-      alert('重试失败');
+      toast.error('重试失败');
     } finally {
       setRetrying(null);
     }

@@ -63,7 +63,38 @@ magic-book/
 
 ## 常用命令
 
+> **推荐使用 `just` 命令**（justfile 管理），`make` 命令仍可用但不再维护
+
 ```bash
+# ==================== just 命令（推荐） ====================
+
+# 开发服务器
+just dev-api            # 启动 Go API 服务器（http://localhost:8080）
+just dev-h5             # 启动 H5 前端（http://localhost:5173）
+just dev-admin          # 启动 Admin 后台（http://localhost:5174）
+just dev-start          # 后台启动所有开发服务
+just dev-stop           # 停止所有开发服务
+just dev-status         # 查看开发服务状态
+just dev-logs api       # 查看 API 日志
+
+# 本地构建
+just build-api-local    # 本地构建 Go API
+just build-h5-local     # 本地构建 H5 前端
+just build-admin-local  # 本地构建 Admin 后台
+just build-all-local    # 本地构建所有服务
+
+# 部署（需要配置 K8s context）
+just deploy test        # 部署到测试环境
+just deploy uat         # 部署到 UAT 环境
+just deploy prod        # 部署到生产环境
+just release prod       # 一键发布（构建+推送+部署）
+
+# 帮助
+just help               # 显示详细帮助信息
+just --list             # 列出所有可用命令
+
+# ==================== make 命令（旧） ====================
+
 # 前端开发
 make front-dev          # 启动 H5 用户前端（http://localhost:3000）
 make admin-dev          # 启动 admin 管理后台（http://localhost:3001）
@@ -169,6 +200,8 @@ CREATE TABLE favorites (id, user_id, book_id, created_at);
 - `core/` 是共享库，被 `h5/` 和 `admin/` 引用
 - 前端类型定义在 `core/src/types.ts`
 - API 客户端在 `core/src/api/`
+- **禁止使用 `alert()` 弹窗**：使用自定义 Toast 或对话框组件替代浏览器原生 alert
+- **禁止使用 Emoji**：图标使用 SVG 或 Unicode 符号（如 `↻`、`✓`、`✕`），不要使用 emoji 表情符号
 
 ### 后端开发
 
@@ -183,6 +216,7 @@ CREATE TABLE favorites (id, user_id, book_id, created_at);
 - ❌ 不要在前端暴露 GenAI API Key（通过后端代理）
 - ❌ 不要创建新的 README 文件（除非明确要求）
 - ❌ 不要过度工程化（保持简单）
+- ❌ 不要使用 `alert()`、`confirm()`、`prompt()` 等浏览器原生弹窗（使用自定义组件）
 
 ## 后续规划
 

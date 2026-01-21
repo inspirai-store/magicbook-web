@@ -12,6 +12,8 @@ import {
   updateTag,
   deleteTag
 } from '../src/core.ts';
+import { useToastContext } from '../src/components/Toast';
+import { useConfirm } from '../src/components/ConfirmDialog';
 import {
   Plus,
   Trash2,
@@ -43,6 +45,8 @@ const CATEGORIES = [
 ];
 
 export function TagsPage({ adminApi }: TagsPageProps) {
+  const toast = useToastContext();
+  const confirm = useConfirm();
   const [tags, setTags] = useState<Tag[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('art_style');
@@ -90,7 +94,8 @@ export function TagsPage({ adminApi }: TagsPageProps) {
   };
 
   const handleDelete = async (tagId: number) => {
-    if (!confirm('确定要删除这个标签吗？')) return;
+    const confirmed = await confirm({ message: '确定要删除这个标签吗？', confirmType: 'danger' });
+    if (!confirmed) return;
     try {
       await deleteTag(adminApi, tagId);
       await loadTags();

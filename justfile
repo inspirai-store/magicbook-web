@@ -1692,6 +1692,30 @@ config-show:
     fi
     echo ""
 
+# 数据库迁移（开发环境）
+db-migrate:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    # 检查 go 工具
+    if ! command -v go &> /dev/null; then
+        echo "❌ 错误：未找到工具 'go'" >&2
+        exit 1
+    fi
+
+    echo "🔄 执行数据库迁移..."
+
+    # 设置开发环境变量
+    export ENV="${ENV:-development}"
+    export MYSQL_DSN="${MYSQL_DSN:-root:root123@tcp(127.0.0.1:3306)/magicbook?charset=utf8mb4&parseTime=True&loc=Local}"
+    export REDIS_ADDR="${REDIS_ADDR:-localhost:6379}"
+    export REDIS_PASSWORD="${REDIS_PASSWORD:-}"
+    export REDIS_DB="${REDIS_DB:-0}"
+
+    cd services/api
+    go run cmd/api/main.go -migrate
+    echo "✅ 数据库迁移完成"
+
 # 启动 API 开发服务器
 dev-api:
     #!/usr/bin/env bash
@@ -1723,16 +1747,17 @@ dev-api:
     echo "======================================================================"
 
     # 设置开发环境变量（可以被外部环境变量覆盖）
+    # 注：默认值参考 CLAUDE.md 中的本地中间件配置
     export ENV="${ENV:-development}"
     export PORT="${PORT:-8080}"
-    export MYSQL_DSN="${MYSQL_DSN:-root:password@tcp(localhost:3306)/magicbook?charset=utf8mb4&parseTime=True&loc=Local}"
+    export MYSQL_DSN="${MYSQL_DSN:-root:root123@tcp(127.0.0.1:3306)/magicbook?charset=utf8mb4&parseTime=True&loc=Local}"
     export REDIS_ADDR="${REDIS_ADDR:-localhost:6379}"
-    export REDIS_PASSWORD="${REDIS_PASSWORD:-redispass}"
+    export REDIS_PASSWORD="${REDIS_PASSWORD:-}"
     export REDIS_DB="${REDIS_DB:-0}"
     export JWT_SECRET="${JWT_SECRET:-dev-secret-key-change-in-production}"
     export MINIO_ENDPOINT="${MINIO_ENDPOINT:-localhost:9000}"
-    export MINIO_ACCESS_KEY="${MINIO_ACCESS_KEY:-minio}"
-    export MINIO_SECRET_KEY="${MINIO_SECRET_KEY:-minio123}"
+    export MINIO_ACCESS_KEY="${MINIO_ACCESS_KEY:-minioadmin}"
+    export MINIO_SECRET_KEY="${MINIO_SECRET_KEY:-minioadmin123}"
     export MINIO_USE_SSL="${MINIO_USE_SSL:-false}"
     export MINIO_BUCKET="${MINIO_BUCKET:-magicbook}"
 
@@ -1764,6 +1789,10 @@ dev-api:
     # 下载依赖（如果需要）
     echo "📦 检查 Go 模块依赖..."
     go mod download
+
+    # 开发环境自动执行数据库迁移
+    echo "🔄 执行数据库迁移..."
+    go run cmd/api/main.go -migrate
 
     # 启动开发服务器
     exec go run cmd/api/main.go

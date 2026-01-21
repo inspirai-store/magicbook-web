@@ -15,6 +15,8 @@ import {
   cleanupImportTask,
   retryImportTaskItem,
 } from '../src/core.ts';
+import { useToastContext } from '../src/components/Toast';
+import { useConfirm } from '../src/components/ConfirmDialog';
 import {
   RefreshCw,
   Upload,
@@ -110,6 +112,8 @@ function formatFileSize(bytes: number): string {
 }
 
 export function ImportTasksPage({ adminApi, onViewBook }: ImportTasksPageProps) {
+  const toast = useToastContext();
+  const confirm = useConfirm();
   const [loading, setLoading] = useState(false);
   const [tasks, setTasks] = useState<ImportTask[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -170,7 +174,7 @@ export function ImportTasksPage({ adminApi, onViewBook }: ImportTasksPageProps) 
 
   const handleUpload = async (file: File) => {
     if (!file.name.toLowerCase().endsWith('.zip')) {
-      alert('请上传 ZIP 文件');
+      toast.addToast('warning', '请上传 ZIP 文件');
       return;
     }
 
@@ -180,7 +184,7 @@ export function ImportTasksPage({ adminApi, onViewBook }: ImportTasksPageProps) 
       await loadTasks();
     } catch (e) {
       console.error('创建导入任务失败:', e);
-      alert('创建导入任务失败');
+      toast.addToast('error', '创建导入任务失败');
     } finally {
       setUploading(false);
     }
@@ -221,20 +225,21 @@ export function ImportTasksPage({ adminApi, onViewBook }: ImportTasksPageProps) 
       if (selectedId === id) await loadDetail(id);
     } catch (e) {
       console.error('取消任务失败:', e);
-      alert('取消失败');
+      toast.addToast('error', '取消失败');
     }
   };
 
   const handleCleanup = async (id: number) => {
-    if (!confirm('确定要清理这个导入任务吗？这将删除所有已导入的绘本数据和对象存储文件。')) return;
+    const confirmed = await confirm({ message: '确定要清理这个导入任务吗？这将删除所有已导入的绘本数据和对象存储文件。', confirmType: 'danger' });
+    if (!confirmed) return;
     try {
       const resp = await cleanupImportTask(adminApi, id);
-      alert(`清理完成：删除了 ${resp.deleted_books} 本绘本，${resp.deleted_oss_objects} 个 OSS 文件`);
+      toast.addToast('success', `清理完成：删除了 ${resp.deleted_books} 本绘本，${resp.deleted_oss_objects} 个 OSS 文件`);
       await loadTasks();
       if (selectedId === id) await loadDetail(id);
     } catch (e) {
       console.error('清理任务失败:', e);
-      alert('清理失败');
+      toast.addToast('error', '清理失败');
     }
   };
 
@@ -247,7 +252,7 @@ export function ImportTasksPage({ adminApi, onViewBook }: ImportTasksPageProps) 
       await loadTasks();
     } catch (e) {
       console.error('重试子项失败:', e);
-      alert('重试失败');
+      toast.addToast('error', '重试失败');
     } finally {
       setOperatingItemId(null);
     }

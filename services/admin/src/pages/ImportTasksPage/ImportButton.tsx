@@ -7,6 +7,7 @@ import React, { useRef, useState } from 'react';
 import { ImportTask } from '../../types';
 import { createImportTask } from '../../api/importTasksApi';
 import { ApiClient } from '../../api/client';
+import { useToast } from '../../components/Toast';
 
 interface ImportButtonProps {
   client: ApiClient;
@@ -14,6 +15,7 @@ interface ImportButtonProps {
 }
 
 export const ImportButton: React.FC<ImportButtonProps> = ({ client, onTaskCreated }) => {
+  const toast = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -28,14 +30,14 @@ export const ImportButton: React.FC<ImportButtonProps> = ({ client, onTaskCreate
 
     // 验证文件类型
     if (!file.name.endsWith('.zip')) {
-      alert('请选择 ZIP 文件');
+      toast.error('请选择 ZIP 文件');
       return;
     }
 
     // 验证文件大小（最大 500MB）
     const maxSize = 500 * 1024 * 1024;
     if (file.size > maxSize) {
-      alert('文件大小不能超过 500MB');
+      toast.error('文件大小不能超过 500MB');
       return;
     }
 
@@ -69,7 +71,7 @@ export const ImportButton: React.FC<ImportButtonProps> = ({ client, onTaskCreate
       }, 500);
     } catch (error) {
       console.error('创建导入任务失败:', error);
-      alert('创建导入任务失败');
+      toast.error('创建导入任务失败');
       setUploading(false);
       setProgress(0);
     }

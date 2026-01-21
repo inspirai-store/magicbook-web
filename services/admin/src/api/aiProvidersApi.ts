@@ -10,6 +10,7 @@ export interface AIProvider {
   name: string;
   display_name: string;
   has_api_key: boolean;
+  api_key?: string; // 完整 API Key（用于显示和复制）
   api_base_url: string;
   is_enabled: boolean;
   use_tunnel: boolean;

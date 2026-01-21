@@ -3,7 +3,7 @@
  * 支持 SSE 流式接收和实时播放 TTS 音频
  */
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { StreamingAudioPlayerProps, StreamingStatus } from './types';
 import { useStreamingAudio } from './useStreamingAudio';
 
@@ -73,13 +73,22 @@ export const StreamingAudioPlayer: React.FC<StreamingAudioPlayerProps> = ({
     autoPlay: autoStart,
   });
 
-  // 完成/错误回调
+  // 用于跟踪是否已通知过的 ref
+  const notifiedStatusRef = useRef<StreamingStatus | null>(null);
+
+  // 完成/错误回调 - 只在状态首次变为 completed/error 时通知
   useEffect(() => {
-    if (status === 'completed' && onComplete) {
-      onComplete(durationMs);
+    if (status === 'completed' && notifiedStatusRef.current !== 'completed') {
+      notifiedStatusRef.current = 'completed';
+      onComplete?.(durationMs);
     }
-    if (status === 'error' && error && onError) {
-      onError(error);
+    if (status === 'error' && notifiedStatusRef.current !== 'error') {
+      notifiedStatusRef.current = 'error';
+      onError?.(error || '未知错误');
+    }
+    // 状态重置时清除通知标记
+    if (status === 'idle') {
+      notifiedStatusRef.current = null;
     }
   }, [status, durationMs, error, onComplete, onError]);
 

@@ -6,14 +6,14 @@
       "created": "2026-01-16T09:38:54Z"
     },
     "deps": {
-      "hash": "18035835769d9e4e4a9551e040b3bfcbf4738667",
-      "tag": "yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api:deps-18035835769d",
-      "created": "2026-01-16T09:38:55Z"
+      "hash": "a3bfe566ccd1c356b1f114aee960c6c8dc09535e",
+      "tag": "yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api:deps-a3bfe566ccd1",
+      "created": "2026-01-21T17:49:14Z"
     },
     "build": {
-      "hash": "89652ddc0aa3b937df26cc2ff193055abd6b5dfdb1796db279ab336235fba0b0",
-      "tag": "yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api:build-89652ddc0aa3",
-      "created": "2026-01-16T10:14:26Z"
+      "hash": "4de7cfa6b8fd4734eebe9715edb331a22cc361d8cba3b821efe90ff92b94b162",
+      "tag": "yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-api:build-4de7cfa6b8fd",
+      "created": "2026-01-21T18:35:05Z"
     }
   },
   "h5": {
@@ -28,9 +28,9 @@
       "created": "2026-01-16T04:06:25Z"
     },
     "build": {
-      "hash": "615c6020455e55049efba33065de511c9f09cbb61509dbd9cf5d9bdf1ba72546",
-      "tag": "yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-h5:build-615c6020455e",
-      "created": "2026-01-16T04:06:30Z"
+      "hash": "9cef50616118e0e832065e522924f27ce938d8a2a95bd866ca25c4e8e681d2d0",
+      "tag": "yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-h5:build-9cef50616118",
+      "created": "2026-01-21T17:49:51Z"
     }
   },
   "admin": {
@@ -45,9 +45,9 @@
       "created": "2026-01-15T07:36:14Z"
     },
     "build": {
-      "hash": "649efa7e5c33165adbe053b788d49fd865abd0fcbbf296c715d611eddcf31976",
-      "tag": "yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-admin:build-649efa7e5c33",
-      "created": "2026-01-15T07:36:20Z"
+      "hash": "cfd1634eedd6fc2dcd4ca5b4bcc6b98f2995c8a1b115895c4a4e0d86a165fc51",
+      "tag": "yunizeni-registry.cn-shenzhen.cr.aliyuncs.com/yunizeni/yuni-magicbook-admin:build-cfd1634eedd6",
+      "created": "2026-01-21T18:35:40Z"
     }
   }
 }

@@ -6,6 +6,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { ApiClient } from '../src/core.ts';
+import { useToastContext } from '../src/components/Toast';
+import { useConfirm } from '../src/components/ConfirmDialog';
 import {
   Settings,
   Key,
@@ -32,7 +34,8 @@ import {
   Bot,
   Brain,
   Cloud,
-  Search
+  Search,
+  Copy
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -46,6 +49,7 @@ interface Provider {
   name: string;
   display_name: string;
   has_api_key: boolean;
+  api_key?: string; // 完整 API Key（用于显示和复制）
   api_base_url: string;
   is_enabled: boolean;
   use_tunnel: boolean;
@@ -117,6 +121,9 @@ const sceneIcons: Record<string, React.ReactNode> = {
 type CategoryType = 'providers' | 'scenes' | 'tunnels';
 
 export function AISettingsPage({ adminApi }: AISettingsPageProps) {
+  const toast = useToastContext();
+  const confirm = useConfirm();
+
   // 导航状态
   const [activeCategory, setActiveCategory] = useState<CategoryType>('providers');
   const [selectedProviderId, setSelectedProviderId] = useState<number | null>(null);
@@ -234,7 +241,7 @@ export function AISettingsPage({ adminApi }: AISettingsPageProps) {
       setApiKeyInput('');
     } catch (error) {
       console.error('保存失败:', error);
-      alert('保存失败');
+      toast.addToast('error', '保存失败');
     } finally {
       setSaving(false);
     }
@@ -316,7 +323,7 @@ export function AISettingsPage({ adminApi }: AISettingsPageProps) {
       await loadData();
     } catch (error) {
       console.error('更新隧道节点失败:', error);
-      alert('更新失败');
+      toast.addToast('error', '更新失败');
     } finally {
       setSaving(false);
     }
@@ -453,7 +460,7 @@ export function AISettingsPage({ adminApi }: AISettingsPageProps) {
   // 手动添加模型
   const handleAddModel = async (providerId: number) => {
     if (!newModelForm.model_id.trim()) {
-      alert('请输入模型 ID');
+      toast.addToast('warning', '请输入模型 ID');
       return;
     }
 
@@ -485,7 +492,7 @@ export function AISettingsPage({ adminApi }: AISettingsPageProps) {
       setAddModelModal(null);
       setNewModelForm({ model_id: '', display_name: '', description: '', scenes: ['text', 'image', 'audio'] });
     } catch (error: any) {
-      alert(error.message || '添加失败');
+      toast.addToast('error', error.message || '添加失败');
     } finally {
       setSaving(false);
     }
@@ -500,7 +507,7 @@ export function AISettingsPage({ adminApi }: AISettingsPageProps) {
       });
       await loadData();
     } catch (error: any) {
-      alert(error.message || '更新失败');
+      toast.addToast('error', error.message || '更新失败');
     } finally {
       setTogglingModel(null);
     }
@@ -508,16 +515,15 @@ export function AISettingsPage({ adminApi }: AISettingsPageProps) {
 
   // 删除模型
   const handleDeleteModel = async (providerId: number, modelId: string) => {
-    if (!confirm(`确定删除模型 "${modelId}" 吗？此操作将删除该模型在所有场景的记录。`)) {
-      return;
-    }
+    const confirmed = await confirm({ message: `确定删除模型 "${modelId}" 吗？此操作将删除该模型在所有场景的记录。`, confirmType: 'danger' });
+    if (!confirmed) return;
 
     setDeletingModel(modelId);
     try {
       await adminApi.delete(`/api/admin/ai/providers/${providerId}/models/${encodeURIComponent(modelId)}`);
       await loadData();
     } catch (error: any) {
-      alert(error.message || '删除失败');
+      toast.addToast('error', error.message || '删除失败');
     } finally {
       setDeletingModel(null);
     }
@@ -724,21 +730,46 @@ export function AISettingsPage({ adminApi }: AISettingsPageProps) {
             {/* API 密钥 */}
             <div className="space-y-2">
               <label className="text-sm font-bold text-slate-700">API 密钥</label>
-              <div className="flex gap-2">
-                <div className="flex-1 relative">
-                  <input
-                    type={showApiKey ? 'text' : 'password'}
-                    value={apiKeyInput}
-                    onChange={(e) => setApiKeyInput(e.target.value)}
-                    placeholder={selectedProvider.has_api_key ? '已配置，输入新值覆盖' : '输入 API Key'}
-                    className="w-full bg-slate-50 border border-slate-200 px-4 py-2.5 pr-10 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all outline-none font-mono text-sm"
-                  />
+              {/* 已配置的 API Key 显示 */}
+              {selectedProvider.has_api_key && selectedProvider.api_key && (
+                <div className="flex items-center gap-2 p-3 bg-emerald-50 border border-emerald-100 rounded-lg">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <code className="flex-1 font-mono text-sm text-slate-700 truncate">
+                    {showApiKey ? selectedProvider.api_key : '••••••••••••••••'}
+                  </code>
                   <button
                     onClick={() => setShowApiKey(!showApiKey)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    className="p-1.5 rounded hover:bg-emerald-100 text-slate-500 hover:text-slate-700 transition-colors"
+                    title={showApiKey ? '隐藏' : '显示'}
                   >
                     {showApiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
+                  <button
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(selectedProvider.api_key!);
+                        toast.addToast('success', 'API Key 已复制');
+                      } catch {
+                        toast.addToast('error', '复制失败');
+                      }
+                    }}
+                    className="p-1.5 rounded hover:bg-emerald-100 text-slate-500 hover:text-slate-700 transition-colors"
+                    title="复制"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+              {/* 输入新 API Key */}
+              <div className="flex gap-2">
+                <div className="flex-1 relative">
+                  <input
+                    type="password"
+                    value={apiKeyInput}
+                    onChange={(e) => setApiKeyInput(e.target.value)}
+                    placeholder={selectedProvider.has_api_key ? '输入新值覆盖' : '输入 API Key'}
+                    className="w-full bg-slate-50 border border-slate-200 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all outline-none font-mono text-sm"
+                  />
                 </div>
                 <button
                   onClick={() => handleTestApiKey(selectedProvider.id)}

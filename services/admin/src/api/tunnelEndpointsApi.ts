@@ -58,7 +58,8 @@ export interface BatchUpdateTunnelEndpointsRequest {
  * 获取所有隧道节点
  */
 export async function listTunnelEndpoints(client: ApiClient): Promise<TunnelEndpoint[]> {
-  return client.get<TunnelEndpoint[]>('/api/admin/tunnel-endpoints');
+  const response = await client.get<{ endpoints: TunnelEndpoint[] }>('/api/admin/tunnel-endpoints');
+  return response.endpoints || [];
 }
 
 /**

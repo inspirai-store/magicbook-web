@@ -5,6 +5,8 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { ApiClient } from '../src/core';
+import { useToastContext } from '../src/components/Toast';
+import { useConfirm } from '../src/components/ConfirmDialog';
 import {
   FileText,
   Plus,
@@ -54,6 +56,9 @@ const providerDisplayNames: Record<string, string> = {
 };
 
 export function PromptTemplatesPage({ adminApi }: PromptTemplatesPageProps) {
+  const toast = useToastContext();
+  const confirm = useConfirm();
+
   // 状态
   const [templates, setTemplates] = useState<PromptTemplate[]>([]);
   const [loading, setLoading] = useState(true);
@@ -160,7 +165,8 @@ export function PromptTemplatesPage({ adminApi }: PromptTemplatesPageProps) {
 
   // 删除模板
   const handleDelete = async (id: number) => {
-    if (!confirm('确定要删除这个模板吗？')) return;
+    const confirmed = await confirm({ message: '确定要删除这个模板吗？', confirmType: 'danger' });
+    if (!confirmed) return;
     try {
       await deleteTemplate(adminApi, id);
       loadTemplates();
@@ -206,7 +212,8 @@ export function PromptTemplatesPage({ adminApi }: PromptTemplatesPageProps) {
   // 回滚版本
   const handleRollback = async (version: number) => {
     if (!historyTemplateId) return;
-    if (!confirm(`确定要回滚到版本 v${version} 吗？`)) return;
+    const confirmed = await confirm({ message: `确定要回滚到版本 v${version} 吗？`, confirmType: 'danger' });
+    if (!confirmed) return;
     try {
       await rollbackTemplate(adminApi, historyTemplateId, version);
       setShowHistory(false);

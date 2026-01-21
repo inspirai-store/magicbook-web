@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Plus, Trash2, Edit2, Copy, Check, Clock, Zap, Variable } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SessionVariable, getBuiltInVariableNames, getVariableNameError } from '../../src/api-test';
+import { useConfirm } from '../../src/components/ConfirmDialog';
 
 interface VariablePanelProps {
   variables: SessionVariable[];
@@ -26,6 +27,7 @@ export function VariablePanel({
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingVar, setEditingVar] = useState<string | null>(null);
   const [copiedVar, setCopiedVar] = useState<string | null>(null);
+  const confirm = useConfirm();
 
   // 复制变量引用
   const copyVariable = async (name: string) => {
@@ -60,8 +62,9 @@ export function VariablePanel({
           </button>
           {variables.length > 0 && (
             <button
-              onClick={() => {
-                if (confirm('确定清空所有变量？')) {
+              onClick={async () => {
+                const confirmed = await confirm({ message: '确定清空所有变量？' });
+                if (confirmed) {
                   onClear();
                 }
               }}

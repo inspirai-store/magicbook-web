@@ -17,6 +17,8 @@ import { ApiClient } from '../../api/client';
 import { ImportButton } from './ImportButton';
 import { ImportTaskProgress } from './ImportTaskProgress';
 import { ImportTaskDetail } from './ImportTaskDetail';
+import { useToast } from '../../components/Toast';
+import { useConfirm } from '../../components/ConfirmDialog';
 
 // 状态标签颜色映射
 const STATUS_COLORS: Record<string, string> = {
@@ -43,6 +45,8 @@ interface ImportTasksPageProps {
 }
 
 export const ImportTasksPage: React.FC<ImportTasksPageProps> = ({ client }) => {
+  const toast = useToast();
+  const confirm = useConfirm();
   const [tasks, setTasks] = useState<ImportTask[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -85,25 +89,27 @@ export const ImportTasksPage: React.FC<ImportTasksPageProps> = ({ client }) => {
 
   // 取消任务
   const handleCancel = async (taskId: number) => {
-    if (!confirm('确定要取消此任务吗？')) return;
+    const confirmed = await confirm({ message: '确定要取消此任务吗？', confirmType: 'danger' });
+    if (!confirmed) return;
     try {
       await cancelImportTask(client, taskId);
       loadTasks();
     } catch (error) {
       console.error('取消任务失败:', error);
-      alert('取消任务失败');
+      toast.error('取消任务失败');
     }
   };
 
   // 清理任务
   const handleCleanup = async (taskId: number) => {
-    if (!confirm('确定要清理此任务？这将删除已导入的绘本和上传的文件。')) return;
+    const confirmed = await confirm({ message: '确定要清理此任务？这将删除已导入的绘本和上传的文件。', confirmType: 'danger' });
+    if (!confirmed) return;
     try {
       await cleanupImportTask(client, taskId);
       loadTasks();
     } catch (error) {
       console.error('清理任务失败:', error);
-      alert('清理任务失败');
+      toast.error('清理任务失败');
     }
   };
 

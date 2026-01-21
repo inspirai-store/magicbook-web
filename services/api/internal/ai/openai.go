@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -55,15 +56,38 @@ func (p *OpenAIProvider) Supports(scene Scene) bool {
 
 // ================== 文本生成 ==================
 
+// isCompletionOnlyModel 检查是否为仅支持 completions API 的模型
+func isCompletionOnlyModel(model string) bool {
+	// 旧版 Codex 系列和 GPT-3 基础模型只支持 /v1/completions 端点
+	// 注意：GPT-5.2 系列是现代 chat 模型，使用 /v1/chat/completions
+	completionOnlyPrefixes := []string{
+		"code-davinci", "code-cushman", // 旧版 Codex
+		"text-davinci", "text-curie", "text-babbage", "text-ada", // GPT-3 Instruct
+		"davinci-002", "babbage-002", // GPT-3 基础模型
+	}
+	modelLower := strings.ToLower(model)
+	for _, prefix := range completionOnlyPrefixes {
+		if strings.Contains(modelLower, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
 // GenerateText 生成文本内容
 func (p *OpenAIProvider) GenerateText(ctx context.Context, req *TextRequest) (*TextResponse, error) {
 	if req.Model == "" {
 		req.Model = "gpt-4o-mini"
 	}
 
-	// 构建请求体
+	// 检查是否为 completion-only 模型
+	if isCompletionOnlyModel(req.Model) {
+		return p.generateTextWithCompletions(ctx, req)
+	}
+
+	// 构建请求体（Chat Completions API）
 	messages := []map[string]any{}
-	
+
 	// 添加系统提示（如果有）
 	if req.SystemPrompt != "" {
 		messages = append(messages, map[string]any{
@@ -71,7 +95,7 @@ func (p *OpenAIProvider) GenerateText(ctx context.Context, req *TextRequest) (*T
 			"content": req.SystemPrompt,
 		})
 	}
-	
+
 	// 添加用户提示
 	messages = append(messages, map[string]any{
 		"role":    "user",
@@ -92,7 +116,7 @@ func (p *OpenAIProvider) GenerateText(ctx context.Context, req *TextRequest) (*T
 	} else {
 		payload["temperature"] = 0.7 // 默认值
 	}
-	
+
 	// JSON 响应格式
 	if req.ResponseJSON {
 		payload["response_format"] = map[string]any{"type": "json_object"}
@@ -121,6 +145,64 @@ func (p *OpenAIProvider) GenerateText(ctx context.Context, req *TextRequest) (*T
 	finishReason := ""
 	if len(openaiResp.Choices) > 0 {
 		content = openaiResp.Choices[0].Message.Content
+		finishReason = openaiResp.Choices[0].FinishReason
+	}
+
+	return &TextResponse{
+		Content:      content,
+		FinishReason: finishReason,
+		TokensUsed:   openaiResp.Usage.TotalTokens,
+	}, nil
+}
+
+// generateTextWithCompletions 使用旧版 Completions API 生成文本
+func (p *OpenAIProvider) generateTextWithCompletions(ctx context.Context, req *TextRequest) (*TextResponse, error) {
+	// 构建 prompt（合并系统提示和用户提示）
+	prompt := req.Prompt
+	if req.SystemPrompt != "" {
+		prompt = req.SystemPrompt + "\n\n" + req.Prompt
+	}
+
+	payload := map[string]any{
+		"model":  req.Model,
+		"prompt": prompt,
+	}
+
+	// 添加可选参数
+	if req.MaxTokens > 0 {
+		payload["max_tokens"] = req.MaxTokens
+	} else {
+		payload["max_tokens"] = 2048 // 默认值
+	}
+	if req.Temperature > 0 {
+		payload["temperature"] = req.Temperature
+	} else {
+		payload["temperature"] = 0.7
+	}
+
+	// 发送请求
+	url := fmt.Sprintf("%s/completions", p.baseURL)
+	respBody, err := p.doRequest(ctx, url, payload)
+	if err != nil {
+		return nil, err
+	}
+
+	// 解析响应
+	var openaiResp openaiCompletionResponse
+	if err := json.Unmarshal(respBody, &openaiResp); err != nil {
+		return nil, NewProviderError(ProviderOpenAI, "PARSE_ERROR", fmt.Sprintf("解析响应失败: %v", err))
+	}
+
+	// 检查错误
+	if openaiResp.Error.Message != "" {
+		return nil, NewProviderError(ProviderOpenAI, openaiResp.Error.Type, openaiResp.Error.Message)
+	}
+
+	// 提取内容
+	content := ""
+	finishReason := ""
+	if len(openaiResp.Choices) > 0 {
+		content = openaiResp.Choices[0].Text
 		finishReason = openaiResp.Choices[0].FinishReason
 	}
 
@@ -162,19 +244,34 @@ func (p *OpenAIProvider) GenerateImage(ctx context.Context, req *ImageRequest) (
 
 	// 构建请求体
 	payload := map[string]any{
-		"model":           req.Model,
-		"prompt":          fullPrompt,
-		"n":               1,
-		"size":            size,
-		"response_format": "b64_json", // 返回 Base64 编码的图像
+		"model":  req.Model,
+		"prompt": fullPrompt,
+		"n":      1,
+		"size":   size,
 	}
 
-	// 质量参数（仅 dall-e-3 支持）
-	if req.Model == "dall-e-3" {
+	// 根据模型类型设置不同的参数
+	isGPTImageModel := req.Model == "gpt-image-1" || req.Model == "gpt-image-1.5" || req.Model == "gpt-image-1-mini"
+	if isGPTImageModel {
+		// GPT Image 模型使用 output_format 参数（png/jpeg/webp）
+		// 不支持 response_format 参数
+		payload["output_format"] = "png"
+		// 质量参数
 		if req.Quality == "hd" {
-			payload["quality"] = "hd"
-		} else {
-			payload["quality"] = "standard"
+			payload["quality"] = "high"
+		} else if req.Quality != "" {
+			payload["quality"] = req.Quality
+		}
+	} else {
+		// DALL-E 模型使用 response_format 参数
+		payload["response_format"] = "b64_json"
+		// 质量参数（仅 dall-e-3 支持）
+		if req.Model == "dall-e-3" {
+			if req.Quality == "hd" {
+				payload["quality"] = "hd"
+			} else {
+				payload["quality"] = "standard"
+			}
 		}
 	}
 
@@ -390,6 +487,13 @@ func (p *OpenAIProvider) GenerateImageWithRef(ctx context.Context, req *ImageReq
 	return p.GenerateImage(ctx, &req.ImageRequest)
 }
 
+// ================== 图像编辑 ==================
+
+// EditImage 编辑图像（OpenAI DALL-E 不支持原生图像编辑）
+func (p *OpenAIProvider) EditImage(ctx context.Context, req *ImageEditRequest) (*ImageResponse, error) {
+	return nil, NewProviderError(ProviderOpenAI, "NOT_SUPPORTED", "OpenAI DALL-E 不支持图像编辑功能，请使用 Qwen 或 Gemini 模型")
+}
+
 // ListModels 获取可用模型列表
 func (p *OpenAIProvider) ListModels(ctx context.Context) ([]ModelInfo, error) {
 	// 返回预定义的模型列表
@@ -459,6 +563,25 @@ type openaiChatResponse struct {
 			Role    string `json:"role"`
 			Content string `json:"content"`
 		} `json:"message"`
+		FinishReason string `json:"finish_reason"`
+	} `json:"choices"`
+	Usage struct {
+		PromptTokens     int `json:"prompt_tokens"`
+		CompletionTokens int `json:"completion_tokens"`
+		TotalTokens      int `json:"total_tokens"`
+	} `json:"usage"`
+	Error openaiError `json:"error"`
+}
+
+// openaiCompletionResponse OpenAI Completion 响应（旧版 API）
+type openaiCompletionResponse struct {
+	ID      string `json:"id"`
+	Object  string `json:"object"`
+	Created int64  `json:"created"`
+	Model   string `json:"model"`
+	Choices []struct {
+		Text         string `json:"text"`
+		Index        int    `json:"index"`
 		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
 	Usage struct {
