@@ -5,6 +5,7 @@
 
 import React, { useState, useRef } from 'react';
 import { VoiceClone, VoiceStatus } from '../../api/voiceApi';
+import { Play, Pause, Trash2, RefreshCw } from 'lucide-react';
 
 interface VoiceCardProps {
   voice: VoiceClone;
@@ -13,10 +14,10 @@ interface VoiceCardProps {
 }
 
 // 状态配置
-const statusConfig: Record<VoiceStatus, { label: string; color: string; bgColor: string }> = {
-  active: { label: '可用', color: '#52c41a', bgColor: '#f6ffed' },
-  pending: { label: '处理中', color: '#faad14', bgColor: '#fffbe6' },
-  failed: { label: '失败', color: '#ff4d4f', bgColor: '#fff2f0' },
+const statusConfig: Record<VoiceStatus, { label: string; color: string; bgColor: string; borderColor: string }> = {
+  active: { label: '可用', color: 'text-emerald-600', bgColor: 'bg-emerald-50', borderColor: 'border-emerald-100' },
+  pending: { label: '处理中', color: 'text-amber-600', bgColor: 'bg-amber-50', borderColor: 'border-amber-100' },
+  failed: { label: '失败', color: 'text-rose-600', bgColor: 'bg-rose-50', borderColor: 'border-rose-100' },
 };
 
 export const VoiceCard: React.FC<VoiceCardProps> = ({ voice, onDelete, onRefresh }) => {
@@ -73,137 +74,69 @@ export const VoiceCard: React.FC<VoiceCardProps> = ({ voice, onDelete, onRefresh
   }, []);
 
   return (
-    <div
-      style={{
-        backgroundColor: '#fff',
-        borderRadius: '8px',
-        border: '1px solid #f0f0f0',
-        overflow: 'hidden',
-        transition: 'box-shadow 0.2s',
-      }}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.1)';
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.boxShadow = 'none';
-      }}
-    >
+    <div className="group bg-white rounded-md border border-slate-200 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col h-full">
       {/* 卡片头部 */}
-      <div style={{
-        padding: '16px',
-        borderBottom: '1px solid #f0f0f0',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'flex-start',
-      }}>
-        <div style={{ flex: 1 }}>
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            marginBottom: '8px',
-          }}>
-            <h3 style={{
-              margin: 0,
-              fontSize: '16px',
-              fontWeight: 600,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}>
+      <div className="p-4 border-b border-slate-100 flex justify-between items-start">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 mb-1.5">
+            <h3 className="text-sm font-bold text-slate-900 truncate" title={voice.name}>
               {voice.name}
             </h3>
-            <span style={{
-              fontSize: '12px',
-              padding: '2px 8px',
-              borderRadius: '4px',
-              backgroundColor: status.bgColor,
-              color: status.color,
-              flexShrink: 0,
-            }}>
+            <span className={`px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded border ${status.bgColor} ${status.color} ${status.borderColor}`}>
               {status.label}
             </span>
           </div>
-          {voice.description && (
-            <p style={{
-              margin: 0,
-              fontSize: '13px',
-              color: '#666',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              display: '-webkit-box',
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: 'vertical',
-            }}>
+          {voice.description ? (
+            <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
               {voice.description}
             </p>
+          ) : (
+            <p className="text-xs text-slate-400 italic">暂无描述</p>
           )}
         </div>
       </div>
 
       {/* 卡片内容 */}
-      <div style={{ padding: '16px' }}>
+      <div className="p-4 flex-1 flex flex-col gap-4">
         {/* 音频播放按钮 */}
-        {voice.audio_url && (
+        {voice.audio_url ? (
           <button
             onClick={togglePlay}
-            style={{
-              width: '100%',
-              padding: '12px',
-              marginBottom: '12px',
-              backgroundColor: isPlaying ? '#e6f7ff' : '#fafafa',
-              border: '1px solid #d9d9d9',
-              borderRadius: '6px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-              fontSize: '14px',
-              color: '#333',
-              transition: 'all 0.2s',
-            }}
+            className={`w-full py-2 flex items-center justify-center gap-2 rounded-md text-xs font-bold transition-all border ${
+              isPlaying 
+                ? 'bg-primary/10 text-primary border-primary/20' 
+                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900'
+            }`}
           >
-            <span style={{ fontSize: '18px' }}>
-              {isPlaying ? '\u23F8' : '\u25B6'}
-            </span>
-            {isPlaying ? '暂停播放' : '播放原始音频'}
+            {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+            {isPlaying ? '暂停播放' : '播放样本'}
           </button>
+        ) : (
+          <div className="w-full py-2 flex items-center justify-center gap-2 rounded-md text-xs font-bold bg-slate-50 text-slate-400 border border-slate-100 border-dashed">
+            无音频样本
+          </div>
         )}
 
         {/* 详细信息 */}
-        <div style={{ fontSize: '13px', color: '#666' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-            <span>目标模型</span>
-            <span style={{ color: '#333' }}>{voice.target_model || '-'}</span>
+        <div className="space-y-2 text-[10px] text-slate-500 font-medium">
+          <div className="flex justify-between">
+            <span className="text-slate-400">模型</span>
+            <span className="text-slate-700 truncate max-w-[150px]">{voice.target_model || '-'}</span>
           </div>
           {voice.voice_id && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-              <span>Voice ID</span>
-              <span style={{
-                color: '#333',
-                maxWidth: '150px',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }} title={voice.voice_id}>
+            <div className="flex justify-between">
+              <span className="text-slate-400">Voice ID</span>
+              <span className="text-slate-700 font-mono truncate max-w-[150px]" title={voice.voice_id}>
                 {voice.voice_id}
               </span>
             </div>
           )}
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-            <span>创建时间</span>
-            <span style={{ color: '#333' }}>{formatDate(voice.created_at)}</span>
+          <div className="flex justify-between">
+            <span className="text-slate-400">创建时间</span>
+            <span className="text-slate-700">{formatDate(voice.created_at)}</span>
           </div>
           {voice.status === 'failed' && voice.error_message && (
-            <div style={{
-              marginTop: '8px',
-              padding: '8px',
-              backgroundColor: '#fff2f0',
-              borderRadius: '4px',
-              color: '#ff4d4f',
-              fontSize: '12px',
-            }}>
+            <div className="mt-2 p-2 bg-rose-50 border border-rose-100 rounded text-rose-600 leading-relaxed">
               {voice.error_message}
             </div>
           )}
@@ -211,42 +144,22 @@ export const VoiceCard: React.FC<VoiceCardProps> = ({ voice, onDelete, onRefresh
       </div>
 
       {/* 卡片底部操作 */}
-      <div style={{
-        padding: '12px 16px',
-        borderTop: '1px solid #f0f0f0',
-        display: 'flex',
-        justifyContent: 'flex-end',
-        gap: '8px',
-      }}>
+      <div className="px-4 py-3 border-t border-slate-100 bg-slate-50/50 flex justify-end gap-2">
         {voice.status === 'pending' && (
           <button
             onClick={onRefresh}
-            style={{
-              padding: '6px 12px',
-              backgroundColor: '#fff',
-              border: '1px solid #d9d9d9',
-              borderRadius: '4px',
-              cursor: 'pointer',
-              fontSize: '13px',
-              color: '#666',
-            }}
+            className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-white hover:shadow-sm rounded transition-all"
+            title="刷新"
           >
-            刷新状态
+            <RefreshCw className="w-3.5 h-3.5" />
           </button>
         )}
         <button
           onClick={onDelete}
-          style={{
-            padding: '6px 12px',
-            backgroundColor: '#fff',
-            border: '1px solid #ff4d4f',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontSize: '13px',
-            color: '#ff4d4f',
-          }}
+          className="p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded transition-colors"
+          title="删除"
         >
-          删除
+          <Trash2 className="w-3.5 h-3.5" />
         </button>
       </div>
     </div>

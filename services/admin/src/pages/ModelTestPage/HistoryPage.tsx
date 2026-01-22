@@ -26,6 +26,8 @@ import {
   statusColors,
 } from '../../api/modelTestApi';
 import { useConfirm } from '../../components/ConfirmDialog';
+import { History, FileText, ChevronRight, ChevronDown, RefreshCw, Trash2, Edit2, Play, Save, CheckCircle2, AlertCircle, X, Search } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 
 // ============================================================================
 // 类型定义
@@ -38,24 +40,6 @@ interface ModelTestHistoryPageProps {
 type TabType = 'sessions' | 'cases';
 
 // ============================================================================
-// 样式常量
-// ============================================================================
-
-const colors = {
-  primary: '#1890ff',
-  primaryLight: '#e6f7ff',
-  success: '#52c41a',
-  error: '#ff4d4f',
-  warning: '#faad14',
-  border: '#d9d9d9',
-  borderLight: '#e8e8e8',
-  background: '#fafafa',
-  white: '#fff',
-  textSecondary: '#666',
-  textMuted: '#999',
-};
-
-// ============================================================================
 // 主组件
 // ============================================================================
 
@@ -63,35 +47,36 @@ export const ModelTestHistoryPage: React.FC<ModelTestHistoryPageProps> = ({ clie
   const [activeTab, setActiveTab] = useState<TabType>('sessions');
 
   return (
-    <div style={{ padding: '24px' }}>
-      <h2 style={{ margin: '0 0 24px 0' }}>测试历史</h2>
-
-      {/* Tab 切换 */}
-      <div style={{ marginBottom: '24px', borderBottom: `1px solid ${colors.borderLight}` }}>
-        {(['sessions', 'cases'] as const).map(tab => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            style={{
-              padding: '12px 24px',
-              border: 'none',
-              backgroundColor: 'transparent',
-              borderBottom: activeTab === tab ? `2px solid ${colors.primary}` : 'none',
-              color: activeTab === tab ? colors.primary : colors.textSecondary,
-              cursor: 'pointer',
-              fontWeight: activeTab === tab ? 'bold' : 'normal',
-            }}
-          >
-            {tab === 'sessions' ? '测试记录' : '测试用例'}
-          </button>
-        ))}
+    <div className="h-[calc(100vh-100px)] flex flex-col -m-4 md:-m-6 lg:-m-8 bg-white">
+      <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <h2 className="text-lg font-bold text-slate-900 tracking-tight">测试历史</h2>
+        
+        {/* Tab 切换 */}
+        <div className="flex bg-slate-100 p-1 rounded-md">
+          {(['sessions', 'cases'] as const).map(tab => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`px-4 py-1.5 text-xs font-bold rounded-sm transition-all flex items-center gap-2 ${
+                activeTab === tab 
+                  ? 'bg-white text-slate-900 shadow-sm' 
+                  : 'text-slate-500 hover:text-slate-700'
+              }`}
+            >
+              {tab === 'sessions' ? <History className="w-3.5 h-3.5" /> : <FileText className="w-3.5 h-3.5" />}
+              {tab === 'sessions' ? '测试记录' : '测试用例'}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {activeTab === 'sessions' ? (
-        <SessionsTab client={client} />
-      ) : (
-        <TestCasesTab client={client} />
-      )}
+      <div className="flex-1 overflow-hidden">
+        {activeTab === 'sessions' ? (
+          <SessionsTab client={client} />
+        ) : (
+          <TestCasesTab client={client} />
+        )}
+      </div>
     </div>
   );
 };
@@ -200,13 +185,13 @@ const SessionsTab: React.FC<{ client: ApiClient }> = ({ client }) => {
   const totalPages = Math.ceil(total / 10);
 
   return (
-    <div>
+    <div className="flex flex-col h-full">
       {/* 筛选 */}
-      <div style={{ marginBottom: '16px', display: 'flex', gap: '16px' }}>
+      <div className="px-6 py-3 border-b border-slate-100 flex items-center gap-4 bg-slate-50/50">
         <select
           value={sceneFilter}
           onChange={e => { setSceneFilter(e.target.value); setPage(1); }}
-          style={{ padding: '8px', border: `1px solid ${colors.border}`, borderRadius: '4px' }}
+          className="h-9 px-3 bg-white border border-slate-200 rounded-md text-sm focus:outline-none focus:border-primary"
         >
           <option value="">全部场景</option>
           <option value="text">文本生成</option>
@@ -214,39 +199,56 @@ const SessionsTab: React.FC<{ client: ApiClient }> = ({ client }) => {
           <option value="audio">语音合成</option>
           <option value="image_edit">图像编辑</option>
         </select>
+        <div className="flex-1 text-xs text-slate-400 text-right">
+          共 {total} 条记录
+        </div>
       </div>
 
       {/* 列表 */}
-      {loading ? (
-        <div style={{ textAlign: 'center', padding: '40px' }}>加载中...</div>
-      ) : sessions.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '40px', color: colors.textMuted }}>
-          暂无测试记录
-        </div>
-      ) : (
-        <div style={{ border: `1px solid ${colors.borderLight}`, borderRadius: '8px', overflow: 'hidden' }}>
-          {sessions.map((session, index) => (
-            <div key={session.id}>
-              <SessionListItem
-                session={session}
-                isLast={index === sessions.length - 1 && expandedSessionId !== session.id}
-                isExpanded={expandedSessionId === session.id}
-                onToggle={() => handleToggleExpand(session.id)}
-                onDelete={() => handleDelete(session.id)}
-              />
-              {/* 展开的详情区域 */}
-              {expandedSessionId === session.id && (
-                <ExpandedDetailPanel
-                  session={expandedSession}
-                  loading={loadingDetail}
-                  onEvaluate={handleEvaluate}
-                  onRetest={handleRetest}
+      <div className="flex-1 overflow-y-auto">
+        {loading ? (
+          <div className="flex items-center justify-center h-full text-slate-400">
+            <RefreshCw className="w-5 h-5 animate-spin mr-2" />
+            加载中...
+          </div>
+        ) : sessions.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-64 text-slate-400">
+            <History className="w-10 h-10 mb-2 opacity-50" />
+            <span className="text-sm">暂无测试记录</span>
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {sessions.map((session, index) => (
+              <div key={session.id} className="group">
+                <SessionListItem
+                  session={session}
+                  isExpanded={expandedSessionId === session.id}
+                  onToggle={() => handleToggleExpand(session.id)}
+                  onDelete={() => handleDelete(session.id)}
                 />
-              )}
-            </div>
-          ))}
-        </div>
-      )}
+                {/* 展开的详情区域 */}
+                <AnimatePresence>
+                  {expandedSessionId === session.id && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      className="overflow-hidden bg-slate-50 border-b border-slate-200"
+                    >
+                      <ExpandedDetailPanel
+                        session={expandedSession}
+                        loading={loadingDetail}
+                        onEvaluate={handleEvaluate}
+                        onRetest={handleRetest}
+                      />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* 分页 */}
       {totalPages > 1 && (
@@ -266,83 +268,38 @@ const SessionsTab: React.FC<{ client: ApiClient }> = ({ client }) => {
 
 const SessionListItem: React.FC<{
   session: ModelTestSession;
-  isLast: boolean;
   isExpanded: boolean;
   onToggle: () => void;
   onDelete: () => void;
-}> = ({ session, isLast, isExpanded, onToggle, onDelete }) => (
+}> = ({ session, isExpanded, onToggle, onDelete }) => (
   <div
-    style={{
-      padding: '16px',
-      borderBottom: isLast ? 'none' : `1px solid ${colors.borderLight}`,
-      backgroundColor: isExpanded ? colors.primaryLight : colors.white,
-      cursor: 'pointer',
-      transition: 'background-color 0.2s',
-    }}
+    className={`px-6 py-4 cursor-pointer transition-colors hover:bg-slate-50 ${isExpanded ? 'bg-slate-50' : 'bg-white'}`}
     onClick={onToggle}
-    onMouseEnter={e => {
-      if (!isExpanded) e.currentTarget.style.backgroundColor = colors.primaryLight;
-    }}
-    onMouseLeave={e => {
-      if (!isExpanded) e.currentTarget.style.backgroundColor = colors.white;
-    }}
   >
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+    <div className="flex justify-between items-center">
+      <div className="flex items-center gap-3">
         {/* 展开/收起指示器 */}
-        <span style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: '20px',
-          height: '20px',
-          fontSize: '12px',
-          color: colors.textSecondary,
-          transition: 'transform 0.2s',
-          transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
-        }}>
-          ▶
+        <span className={`w-5 h-5 flex items-center justify-center text-slate-400 transition-transform ${isExpanded ? 'rotate-90' : ''}`}>
+          <ChevronRight className="w-4 h-4" />
         </span>
-        <span style={{
-          padding: '4px 12px',
-          borderRadius: '4px',
-          backgroundColor: isExpanded ? colors.white : colors.background,
-          fontSize: '12px',
-          fontWeight: 500,
-        }}>
+        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-white border border-slate-200 text-slate-600`}>
           {sceneDisplayNames[session.scene]}
         </span>
-        <span style={{ color: colors.textSecondary, fontSize: '13px' }}>
+        <span className="text-xs text-slate-400 font-mono">
           {new Date(session.created_at).toLocaleString('zh-CN')}
         </span>
       </div>
       <button
         onClick={e => { e.stopPropagation(); onDelete(); }}
-        style={{
-          padding: '6px 12px',
-          border: `1px solid ${colors.error}`,
-          backgroundColor: colors.white,
-          color: colors.error,
-          borderRadius: '4px',
-          cursor: 'pointer',
-          fontSize: '12px',
-        }}
+        className="p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded transition-colors opacity-0 group-hover:opacity-100"
       >
-        删除
+        <Trash2 className="w-4 h-4" />
       </button>
     </div>
-    <div style={{
-      marginTop: '12px',
-      marginLeft: '32px',
-      fontSize: '14px',
-      color: '#333',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
-      whiteSpace: 'nowrap',
-    }}>
+    <div className="mt-2 ml-8 text-sm text-slate-700 truncate font-medium">
       {session.input_content}
     </div>
-    <div style={{ marginTop: '8px', marginLeft: '32px', fontSize: '12px', color: colors.textSecondary }}>
+    <div className="mt-1 ml-8 text-xs text-slate-400">
       {session.results?.length || 0} 个模型测试结果
     </div>
   </div>
@@ -360,75 +317,43 @@ const ExpandedDetailPanel: React.FC<{
 }> = ({ session, loading, onEvaluate, onRetest }) => {
   if (loading) {
     return (
-      <div style={{
-        padding: '40px',
-        textAlign: 'center',
-        backgroundColor: colors.background,
-        borderBottom: `1px solid ${colors.borderLight}`,
-      }}>
-        加载中...
+      <div className="p-8 text-center text-slate-400">
+        <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2" />
+        加载详情中...
       </div>
     );
   }
 
-  if (!session) {
-    return null;
-  }
+  if (!session) return null;
 
   return (
-    <div style={{
-      padding: '24px',
-      backgroundColor: colors.background,
-      borderBottom: `1px solid ${colors.borderLight}`,
-    }}>
+    <div className="p-6">
       {/* 测试信息摘要 */}
-      <div style={{
-        padding: '16px 20px',
-        backgroundColor: colors.white,
-        borderRadius: '8px',
-        marginBottom: '20px',
-      }}>
-        <div style={{ display: 'flex', gap: '32px', marginBottom: '12px' }}>
+      <div className="bg-white border border-slate-200 rounded-lg p-4 mb-6 shadow-sm">
+        <div className="flex gap-8 mb-4 text-xs">
           <div>
-            <span style={{ fontSize: '12px', color: colors.textMuted }}>测试场景</span>
-            <div style={{ fontWeight: 500, marginTop: '4px' }}>{sceneDisplayNames[session.scene]}</div>
+            <span className="text-slate-400 block mb-1">测试场景</span>
+            <div className="font-bold text-slate-700">{sceneDisplayNames[session.scene]}</div>
           </div>
           <div>
-            <span style={{ fontSize: '12px', color: colors.textMuted }}>测试时间</span>
-            <div style={{ fontWeight: 500, marginTop: '4px' }}>{new Date(session.created_at).toLocaleString('zh-CN')}</div>
+            <span className="text-slate-400 block mb-1">测试时间</span>
+            <div className="font-bold text-slate-700">{new Date(session.created_at).toLocaleString('zh-CN')}</div>
           </div>
           <div>
-            <span style={{ fontSize: '12px', color: colors.textMuted }}>模型数量</span>
-            <div style={{ fontWeight: 500, marginTop: '4px' }}>{session.results?.length || 0} 个</div>
+            <span className="text-slate-400 block mb-1">模型数量</span>
+            <div className="font-bold text-slate-700">{session.results?.length || 0} 个</div>
           </div>
         </div>
         <div>
-          <span style={{ fontSize: '12px', color: colors.textMuted }}>测试输入</span>
-          <div style={{
-            marginTop: '8px',
-            padding: '12px',
-            backgroundColor: colors.background,
-            borderRadius: '6px',
-            fontSize: '14px',
-            lineHeight: '1.6',
-            whiteSpace: 'pre-wrap',
-          }}>
+          <span className="text-xs text-slate-400 block mb-2">测试输入</span>
+          <div className="p-3 bg-slate-50 rounded border border-slate-100 text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">
             {session.input_content}
           </div>
         </div>
       </div>
 
       {/* 测试结果网格 */}
-      <div style={{ fontSize: '14px', fontWeight: 500, marginBottom: '12px' }}>
-        测试结果
-      </div>
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: session.results && session.results.length === 1
-          ? '1fr'
-          : 'repeat(auto-fill, minmax(400px, 1fr))',
-        gap: '16px',
-      }}>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {session.results?.map(result => (
           <ResultCard
             key={result.id}
@@ -468,170 +393,120 @@ const ResultCard: React.FC<{
 
   // 获取当前状态（支持 retesting 状态）
   const currentStatus = retesting ? 'retesting' : result.status;
-  const statusColorMap: Record<string, string> = {
-    ...statusColors,
-    retesting: colors.primary,
-  };
-  const statusNameMap: Record<string, string> = {
-    ...statusDisplayNames,
+  const statusColorClass = {
+    success: 'bg-emerald-100 text-emerald-700',
+    error: 'bg-rose-100 text-rose-700',
+    timeout: 'bg-amber-100 text-amber-700',
+    retesting: 'bg-blue-100 text-blue-700',
+  }[currentStatus] || 'bg-slate-100 text-slate-600';
+
+  const statusLabel = {
+    success: '成功',
+    error: '失败',
+    timeout: '超时',
     retesting: '重测中',
-  };
+  }[currentStatus] || result.status;
 
   return (
-    <div style={{
-      padding: '20px',
-      border: `1px solid ${colors.borderLight}`,
-      borderRadius: '8px',
-      backgroundColor: colors.white,
-    }}>
+    <div className="bg-white border border-slate-200 rounded-lg overflow-hidden flex flex-col shadow-sm">
       {/* 头部 */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
+      <div className="p-4 border-b border-slate-100 flex justify-between items-start bg-slate-50/30">
         <div>
-          <div style={{ fontWeight: 'bold', fontSize: '15px', marginBottom: '4px' }}>
-            {result.model_name}
-          </div>
-          <div style={{ fontSize: '13px', color: colors.textSecondary }}>
+          <div className="font-bold text-slate-900 text-sm">{result.model_name}</div>
+          <div className="text-xs text-slate-500 mt-0.5">
             {result.provider_name}
           </div>
         </div>
-        <div style={{ textAlign: 'right' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'flex-end' }}>
-            <span style={{
-              padding: '4px 12px',
-              borderRadius: '4px',
-              backgroundColor: statusColorMap[currentStatus] || colors.border,
-              color: colors.white,
-              fontSize: '12px',
-              fontWeight: 500,
-            }}>
-              {statusNameMap[currentStatus]}
+        <div className="flex flex-col items-end gap-1">
+          <div className="flex items-center gap-2">
+            <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${statusColorClass}`}>
+              {statusLabel}
             </span>
             <button
               onClick={handleRetest}
               disabled={retesting}
+              className="p-1 text-slate-400 hover:text-primary hover:bg-primary/10 rounded transition-colors disabled:opacity-50"
               title="重新测试"
-              style={{
-                padding: '4px 8px',
-                border: `1px solid ${colors.border}`,
-                borderRadius: '4px',
-                backgroundColor: retesting ? colors.background : colors.white,
-                cursor: retesting ? 'not-allowed' : 'pointer',
-                fontSize: '12px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-              }}
             >
-              <span style={{
-                display: 'inline-block',
-                animation: retesting ? 'spin 1s linear infinite' : 'none',
-              }}>↻</span>
-              {retesting ? '重测中' : '重测'}
+              <RefreshCw className={`w-3.5 h-3.5 ${retesting ? 'animate-spin' : ''}`} />
             </button>
           </div>
-          <div style={{ fontSize: '12px', color: colors.textSecondary, marginTop: '6px' }}>
-            耗时 {result.latency_ms}ms
+          <div className="text-[10px] text-slate-400 font-mono">
+            {result.latency_ms}ms
           </div>
         </div>
       </div>
 
       {/* 输出内容 */}
-      <div style={{
-        minHeight: '150px',
-        maxHeight: '400px',
-        overflow: 'auto',
-        padding: '16px',
-        backgroundColor: colors.background,
-        borderRadius: '6px',
-        marginBottom: '16px',
-      }}>
+      <div className="p-4 bg-slate-50 min-h-[120px] max-h-[300px] overflow-auto border-b border-slate-100">
         {result.status === 'error' || result.status === 'timeout' ? (
-          <div style={{ color: colors.error, fontSize: '14px' }}>
-            <div style={{ fontWeight: 'bold', marginBottom: '8px' }}>⚠️ 错误信息</div>
+          <div className="text-xs text-rose-600 font-mono break-all bg-rose-50 p-3 rounded border border-rose-100">
+            <div className="font-bold mb-1 flex items-center gap-1">
+              <AlertCircle className="w-3 h-3" /> 错误信息
+            </div>
             {result.error_message}
           </div>
         ) : scene === 'text' ? (
-          <div style={{ whiteSpace: 'pre-wrap', fontSize: '14px', lineHeight: '1.6' }}>
+          <div className="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">
             {result.output_content}
           </div>
         ) : scene === 'image' || scene === 'image_edit' ? (
           <img
             src={result.output_content}
             alt={scene === 'image_edit' ? '编辑结果' : '生成结果'}
-            style={{ maxWidth: '100%', borderRadius: '4px' }}
+            className="w-full rounded border border-slate-200"
           />
         ) : (
-          <audio controls src={result.output_content} style={{ width: '100%' }} />
+          <audio controls src={result.output_content} className="w-full mt-2" />
         )}
       </div>
 
       {/* 评判区 */}
-      <div>
-        <div style={{ fontSize: '13px', color: colors.textSecondary, marginBottom: '10px' }}>
+      <div className="p-3 bg-white">
+        <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">
           质量评判
         </div>
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
+        <div className="flex gap-1.5 flex-wrap mb-2">
           {(['excellent', 'good', 'acceptable', 'poor'] as const).map(label => (
             <button
               key={label}
               onClick={() => onEvaluate(result.id, label, note)}
-              style={{
-                padding: '6px 16px',
-                border: result.label === label ? `2px solid ${labelColors[label]}` : `1px solid ${colors.border}`,
-                backgroundColor: result.label === label ? `${labelColors[label]}15` : colors.white,
-                borderRadius: '4px',
-                cursor: 'pointer',
-                fontSize: '13px',
-                fontWeight: result.label === label ? 500 : 400,
-              }}
+              className={`px-2 py-1 text-[10px] font-bold rounded border transition-all flex-1 ${
+                result.label === label
+                  ? 'bg-primary/10 border-primary text-primary'
+                  : 'bg-white border-slate-200 text-slate-500 hover:border-slate-300'
+              }`}
             >
               {labelDisplayNames[label]}
             </button>
           ))}
           <button
             onClick={() => setShowNoteInput(!showNoteInput)}
-            style={{
-              padding: '6px 16px',
-              border: `1px solid ${colors.border}`,
-              backgroundColor: colors.white,
-              borderRadius: '4px',
-              cursor: 'pointer',
-              fontSize: '13px',
-            }}
+            className={`px-2 py-1 text-[10px] font-bold rounded border transition-all ${
+              showNoteInput || result.note
+                ? 'bg-slate-100 border-slate-300 text-slate-700'
+                : 'bg-white border-slate-200 text-slate-500 hover:border-slate-300'
+            }`}
           >
-            {showNoteInput ? '取消备注' : '添加备注'}
+            备注
           </button>
         </div>
 
         {showNoteInput && (
-          <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+          <div className="flex gap-2 mt-2">
             <input
               type="text"
               value={note}
               onChange={e => setNote(e.target.value)}
-              placeholder="输入备注信息..."
-              style={{
-                flex: 1,
-                padding: '8px 12px',
-                border: `1px solid ${colors.border}`,
-                borderRadius: '4px',
-                fontSize: '13px',
-              }}
+              placeholder="输入备注..."
+              className="flex-1 px-2 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:border-primary"
             />
             <button
               onClick={() => {
                 onEvaluate(result.id, result.label || '', note);
                 setShowNoteInput(false);
               }}
-              style={{
-                padding: '8px 16px',
-                border: 'none',
-                backgroundColor: colors.primary,
-                color: colors.white,
-                borderRadius: '4px',
-                cursor: 'pointer',
-                fontSize: '13px',
-              }}
+              className="px-3 py-1 bg-primary text-white text-xs rounded hover:bg-primary-dark"
             >
               保存
             </button>
@@ -639,8 +514,8 @@ const ResultCard: React.FC<{
         )}
 
         {result.note && !showNoteInput && (
-          <div style={{ marginTop: '8px', fontSize: '13px', color: colors.textSecondary }}>
-            📝 备注: {result.note}
+          <div className="mt-2 text-[10px] text-slate-500 bg-slate-50 p-2 rounded border border-slate-100">
+            📝 {result.note}
           </div>
         )}
       </div>
@@ -657,33 +532,21 @@ const Pagination: React.FC<{
   totalPages: number;
   onPageChange: (page: number) => void;
 }> = ({ page, totalPages, onPageChange }) => (
-  <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'center', gap: '8px' }}>
+  <div className="py-4 border-t border-slate-200 flex justify-center gap-2 bg-white shrink-0">
     <button
       disabled={page === 1}
       onClick={() => onPageChange(page - 1)}
-      style={{
-        padding: '8px 16px',
-        border: `1px solid ${colors.border}`,
-        borderRadius: '4px',
-        cursor: page === 1 ? 'not-allowed' : 'pointer',
-        backgroundColor: page === 1 ? colors.background : colors.white,
-      }}
+      className="px-3 py-1.5 border border-slate-200 rounded text-xs text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
     >
       上一页
     </button>
-    <span style={{ padding: '8px 16px', color: colors.textSecondary }}>
+    <span className="px-3 py-1.5 text-xs text-slate-500">
       {page} / {totalPages}
     </span>
     <button
       disabled={page === totalPages}
       onClick={() => onPageChange(page + 1)}
-      style={{
-        padding: '8px 16px',
-        border: `1px solid ${colors.border}`,
-        borderRadius: '4px',
-        cursor: page === totalPages ? 'not-allowed' : 'pointer',
-        backgroundColor: page === totalPages ? colors.background : colors.white,
-      }}
+      className="px-3 py-1.5 border border-slate-200 rounded text-xs text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
     >
       下一页
     </button>
@@ -769,30 +632,23 @@ const TestCasesTab: React.FC<{ client: ApiClient }> = ({ client }) => {
   };
 
   return (
-    <div>
+    <div className="flex flex-col h-full">
       {/* Toast */}
       {toast.visible && (
-        <div style={{
-          position: 'fixed',
-          top: '20px',
-          right: '20px',
-          padding: '12px 24px',
-          borderRadius: '8px',
-          backgroundColor: toast.type === 'success' ? colors.success : colors.error,
-          color: colors.white,
-          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
-          zIndex: 1001,
-        }}>
-          {toast.type === 'success' ? '✓' : '✕'} {toast.message}
+        <div className={`fixed top-6 right-6 px-4 py-3 rounded-lg shadow-lg text-white text-sm font-medium z-50 flex items-center gap-2 animate-in fade-in slide-in-from-top-2 ${
+          toast.type === 'success' ? 'bg-emerald-500' : 'bg-rose-500'
+        }`}>
+          {toast.type === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
+          {toast.message}
         </div>
       )}
 
       {/* 筛选和操作栏 */}
-      <div style={{ marginBottom: '16px', display: 'flex', gap: '16px', alignItems: 'center' }}>
+      <div className="px-6 py-3 border-b border-slate-100 flex items-center gap-4 bg-slate-50/50">
         <select
           value={sceneFilter}
           onChange={e => setSceneFilter(e.target.value)}
-          style={{ padding: '8px', border: `1px solid ${colors.border}`, borderRadius: '4px' }}
+          className="h-9 px-3 bg-white border border-slate-200 rounded-md text-sm focus:outline-none focus:border-primary"
         >
           <option value="">全部场景</option>
           <option value="text">文本生成</option>
@@ -800,49 +656,50 @@ const TestCasesTab: React.FC<{ client: ApiClient }> = ({ client }) => {
           <option value="audio">语音合成</option>
           <option value="image_edit">图像编辑</option>
         </select>
-        <input
-          type="text"
-          value={keyword}
-          onChange={e => setKeyword(e.target.value)}
-          placeholder="搜索用例名称..."
-          style={{ padding: '8px', border: `1px solid ${colors.border}`, borderRadius: '4px', width: '200px' }}
-        />
+        <div className="relative">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={keyword}
+            onChange={e => setKeyword(e.target.value)}
+            placeholder="搜索用例..."
+            className="h-9 pl-9 pr-3 bg-white border border-slate-200 rounded-md text-sm focus:outline-none focus:border-primary w-64"
+          />
+        </div>
+        <div className="flex-1" />
         <button
           onClick={() => setShowCreateModal(true)}
-          style={{
-            marginLeft: 'auto',
-            padding: '8px 20px',
-            border: 'none',
-            backgroundColor: colors.primary,
-            color: colors.white,
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontWeight: 500,
-          }}
+          className="btn-primary h-9 px-4 text-xs flex items-center gap-2"
         >
-          + 新建用例
+          <Plus className="w-3.5 h-3.5" /> 新建用例
         </button>
       </div>
 
       {/* 列表 */}
-      {loading ? (
-        <div style={{ textAlign: 'center', padding: '40px' }}>加载中...</div>
-      ) : cases.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '40px', color: colors.textMuted }}>
-          暂无测试用例
-        </div>
-      ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '16px' }}>
-          {cases.map(tc => (
-            <TestCaseCard
-              key={tc.id}
-              testCase={tc}
-              onEdit={() => setEditingCase(tc)}
-              onDelete={() => handleDelete(tc.id)}
-            />
-          ))}
-        </div>
-      )}
+      <div className="flex-1 overflow-y-auto p-6">
+        {loading ? (
+          <div className="flex items-center justify-center h-full text-slate-400">
+            <RefreshCw className="w-5 h-5 animate-spin mr-2" />
+            加载中...
+          </div>
+        ) : cases.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-64 text-slate-400">
+            <FileText className="w-10 h-10 mb-2 opacity-50" />
+            <span className="text-sm">暂无测试用例</span>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {cases.map(tc => (
+              <TestCaseCard
+                key={tc.id}
+                testCase={tc}
+                onEdit={() => setEditingCase(tc)}
+                onDelete={() => handleDelete(tc.id)}
+              />
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* 创建/编辑弹窗 */}
       {(showCreateModal || editingCase) && (
@@ -865,65 +722,32 @@ const TestCaseCard: React.FC<{
   onEdit: () => void;
   onDelete: () => void;
 }> = ({ testCase, onEdit, onDelete }) => (
-  <div style={{
-    padding: '20px',
-    border: `1px solid ${colors.borderLight}`,
-    borderRadius: '8px',
-    backgroundColor: colors.white,
-  }}>
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
-      <div>
-        <div style={{ fontWeight: 'bold', marginBottom: '6px' }}>{testCase.name}</div>
-        <span style={{
-          padding: '4px 10px',
-          borderRadius: '4px',
-          backgroundColor: colors.background,
-          fontSize: '12px',
-        }}>
+  <div className="bg-white border border-slate-200 rounded-lg shadow-sm hover:shadow-md transition-shadow p-4 flex flex-col h-full">
+    <div className="flex justify-between items-start mb-3">
+      <div className="min-w-0">
+        <h3 className="font-bold text-slate-900 truncate" title={testCase.name}>{testCase.name}</h3>
+        <span className="inline-block mt-1 px-2 py-0.5 bg-slate-100 text-slate-500 text-[10px] font-bold uppercase rounded border border-slate-200">
           {sceneDisplayNames[testCase.scene]}
         </span>
       </div>
     </div>
-    <div style={{
-      padding: '12px',
-      backgroundColor: colors.background,
-      borderRadius: '6px',
-      marginBottom: '16px',
-      maxHeight: '120px',
-      overflow: 'auto',
-      fontSize: '13px',
-      lineHeight: '1.5',
-    }}>
+    <div className="flex-1 bg-slate-50 rounded border border-slate-100 p-3 mb-4 text-xs text-slate-600 overflow-y-auto max-h-32">
       {testCase.content}
     </div>
-    <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+    <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
       <button
         onClick={onEdit}
-        style={{
-          padding: '6px 16px',
-          border: `1px solid ${colors.primary}`,
-          backgroundColor: colors.white,
-          color: colors.primary,
-          borderRadius: '4px',
-          cursor: 'pointer',
-          fontSize: '13px',
-        }}
+        className="p-1.5 text-slate-400 hover:text-primary hover:bg-primary/10 rounded transition-colors"
+        title="编辑"
       >
-        编辑
+        <Edit2 className="w-4 h-4" />
       </button>
       <button
         onClick={onDelete}
-        style={{
-          padding: '6px 16px',
-          border: `1px solid ${colors.error}`,
-          backgroundColor: colors.white,
-          color: colors.error,
-          borderRadius: '4px',
-          cursor: 'pointer',
-          fontSize: '13px',
-        }}
+        className="p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded transition-colors"
+        title="删除"
       >
-        删除
+        <Trash2 className="w-4 h-4" />
       </button>
     </div>
   </div>
@@ -963,80 +787,46 @@ const TestCaseModal: React.FC<TestCaseModalProps> = ({ testCase, onSave, onClose
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(0,0,0,0.5)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 1000,
-      }}
+      className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4"
       onClick={onClose}
     >
       <div
-        style={{
-          backgroundColor: colors.white,
-          padding: '28px',
-          borderRadius: '12px',
-          width: '520px',
-        }}
+        className="bg-white rounded-lg shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200"
         onClick={e => e.stopPropagation()}
       >
-        <h3 style={{ margin: '0 0 20px 0', fontSize: '18px' }}>
-          {testCase ? '编辑测试用例' : '新建测试用例'}
-        </h3>
+        <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+          <h3 className="text-base font-bold text-slate-900">
+            {testCase ? '编辑测试用例' : '新建测试用例'}
+          </h3>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
 
-        {error && (
-          <div style={{
-            marginBottom: '16px',
-            padding: '10px 14px',
-            backgroundColor: '#fff2f0',
-            border: '1px solid #ffccc7',
-            borderRadius: '6px',
-            color: '#cf1322',
-            fontSize: '14px',
-          }}>
-            ⚠️ {error}
-          </div>
-        )}
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {error && (
+            <div className="p-3 bg-rose-50 border border-rose-100 rounded text-xs text-rose-600 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4" /> {error}
+            </div>
+          )}
 
-        <form onSubmit={handleSubmit}>
-          <div style={{ marginBottom: '20px' }}>
-            <label style={{ display: 'block', marginBottom: '8px', fontWeight: 500 }}>
-              用例名称 <span style={{ color: colors.error }}>*</span>
-            </label>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">用例名称 <span className="text-rose-500">*</span></label>
             <input
               type="text"
               value={name}
               onChange={e => setName(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '10px 12px',
-                border: `1px solid ${colors.border}`,
-                borderRadius: '6px',
-                boxSizing: 'border-box',
-              }}
+              className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-md text-sm focus:outline-none focus:border-primary"
               placeholder="输入用例名称"
             />
           </div>
 
-          <div style={{ marginBottom: '20px' }}>
-            <label style={{ display: 'block', marginBottom: '8px', fontWeight: 500 }}>
-              场景 <span style={{ color: colors.error }}>*</span>
-            </label>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">场景 <span className="text-rose-500">*</span></label>
             <select
               value={scene}
               onChange={e => setScene(e.target.value as Scene)}
-              style={{
-                width: '100%',
-                padding: '10px 12px',
-                border: `1px solid ${colors.border}`,
-                borderRadius: '6px',
-              }}
+              className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-md text-sm focus:outline-none focus:border-primary"
             >
               <option value="text">文本生成</option>
               <option value="image">图像生成</option>
@@ -1045,53 +835,30 @@ const TestCaseModal: React.FC<TestCaseModalProps> = ({ testCase, onSave, onClose
             </select>
           </div>
 
-          <div style={{ marginBottom: '24px' }}>
-            <label style={{ display: 'block', marginBottom: '8px', fontWeight: 500 }}>
-              测试内容 <span style={{ color: colors.error }}>*</span>
-            </label>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">测试内容 <span className="text-rose-500">*</span></label>
             <textarea
               value={content}
               onChange={e => setContent(e.target.value)}
-              style={{
-                width: '100%',
-                height: '160px',
-                padding: '10px 12px',
-                border: `1px solid ${colors.border}`,
-                borderRadius: '6px',
-                resize: 'vertical',
-                boxSizing: 'border-box',
-              }}
+              className="w-full p-3 h-32 bg-slate-50 border border-slate-200 rounded-md text-sm focus:outline-none focus:border-primary resize-none"
               placeholder="输入测试内容..."
             />
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+          <div className="pt-2 flex justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
-              style={{
-                padding: '10px 20px',
-                border: `1px solid ${colors.border}`,
-                backgroundColor: colors.white,
-                borderRadius: '6px',
-                cursor: 'pointer',
-              }}
+              className="px-4 py-2 border border-slate-200 rounded-md text-xs font-bold text-slate-600 hover:bg-slate-50 transition-colors"
             >
               取消
             </button>
             <button
               type="submit"
               disabled={saving}
-              style={{
-                padding: '10px 24px',
-                border: 'none',
-                backgroundColor: saving ? colors.border : colors.primary,
-                color: colors.white,
-                borderRadius: '6px',
-                cursor: saving ? 'not-allowed' : 'pointer',
-                fontWeight: 500,
-              }}
+              className="btn-primary px-4 py-2 text-xs flex items-center gap-2 disabled:opacity-50"
             >
+              {saving && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
               {saving ? '保存中...' : '保存'}
             </button>
           </div>

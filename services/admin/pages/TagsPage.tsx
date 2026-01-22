@@ -108,13 +108,13 @@ export function TagsPage({ adminApi }: TagsPageProps) {
 
   return (
     <div className="space-y-4">
-      {/* 顶部栏 */}
-      <div className="flex justify-between items-center bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+      {/* 顶部标题栏 */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 rounded-md border border-slate-200 shadow-sm">
         <div>
-          <h2 className="text-xl font-black text-slate-900 tracking-tight">标签管理</h2>
-          <p className="text-xs text-slate-500 font-medium">配置绘本生成时可用的画风、类型等动态标签</p>
+          <h2 className="text-xl font-bold text-slate-900 tracking-tight">标签管理</h2>
+          <p className="text-xs text-slate-500 font-medium mt-1">配置绘本生成时可用的画风、类型等动态标签</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
           <button
             onClick={() => {
               setEditingTag(null);
@@ -123,76 +123,82 @@ export function TagsPage({ adminApi }: TagsPageProps) {
             }}
             className="btn-primary flex items-center gap-1.5 px-3 py-1.5 text-xs"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-3.5 h-3.5" />
             新建标签
           </button>
           <button
             onClick={loadTags}
             disabled={loading}
-            className="btn-ghost p-1.5"
+            className="btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs bg-white border border-slate-200"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>
 
       {/* 分类切换 */}
-      <div className="flex flex-wrap gap-2">
-        {CATEGORIES.map(cat => (
-          <button
-            key={cat.value}
-            onClick={() => setSelectedCategory(cat.value)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl border transition-all text-xs font-bold ${
-              selectedCategory === cat.value
-                ? 'bg-white border-primary text-primary shadow-sm'
-                : 'bg-slate-50 border-transparent text-slate-500 hover:bg-slate-100'
-            }`}
-          >
-            <cat.icon className={`w-4 h-4 ${selectedCategory === cat.value ? cat.color : ''}`} />
-            {cat.label}
-            <span className="ml-1 opacity-50">({tags.filter(t => t.category === cat.value).length})</span>
-          </button>
-        ))}
+      <div className="flex flex-wrap gap-2 pb-2">
+        {CATEGORIES.map(cat => {
+          const isActive = selectedCategory === cat.value;
+          return (
+            <button
+              key={cat.value}
+              onClick={() => setSelectedCategory(cat.value)}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-full border transition-all text-xs font-bold ${
+                isActive
+                  ? 'bg-slate-900 border-slate-900 text-white shadow-sm'
+                  : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+            >
+              <cat.icon className={`w-3.5 h-3.5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+              {cat.label}
+              <span className={`ml-1 text-[10px] ${isActive ? 'text-slate-400' : 'text-slate-300'}`}>
+                {tags.filter(t => t.category === cat.value).length}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* 标签列表 */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
         {loading && tags.length === 0 ? (
-          <div className="col-span-full py-12 flex flex-col items-center">
-            <RefreshCw className="w-8 h-8 text-slate-200 animate-spin mb-2" />
-            <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">加载中</p>
+          <div className="col-span-full py-20 flex flex-col items-center">
+            <div className="w-8 h-8 border-4 border-slate-200 border-t-primary rounded-full animate-spin" />
+            <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-3">加载标签库</p>
           </div>
         ) : filteredTags.length === 0 ? (
-          <div className="col-span-full py-12 bg-white rounded-xl border border-slate-200 border-dashed flex flex-col items-center">
-            <TagIcon className="w-8 h-8 text-slate-200 mb-2" />
-            <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">该分类下暂无标签</p>
+          <div className="col-span-full py-20 bg-white rounded-md border border-slate-200 border-dashed flex flex-col items-center">
+            <TagIcon className="w-10 h-10 text-slate-200 mb-3" />
+            <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">暂无标签</p>
           </div>
         ) : (
           filteredTags.map(tag => (
             <motion.div
               key={tag.id}
               layout
-              initial={{ opacity: 0, scale: 0.9 }}
+              initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="group bg-white p-3 rounded-xl border border-slate-200 hover:border-primary/30 transition-all flex items-center justify-between"
+              className="group relative bg-white p-3 rounded-md border border-slate-200 hover:border-primary/40 hover:shadow-md transition-all flex items-center justify-between"
             >
-              <span className="text-xs font-bold text-slate-700">{tag.name}</span>
-              <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+              <span className="text-sm font-bold text-slate-700 truncate pr-2">{tag.name}</span>
+              
+              <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity absolute right-2 bg-white/90 backdrop-blur-sm pl-2">
                 <button
                   onClick={() => {
                     setEditingTag(tag);
                     setForm({ name: tag.name, category: tag.category });
                     setShowModal(true);
                   }}
-                  className="p-1 text-slate-400 hover:text-primary transition-colors"
+                  className="p-1.5 text-slate-400 hover:text-primary hover:bg-primary/5 rounded transition-colors"
                 >
-                  <Edit2 className="w-3 h-3" />
+                  <Edit2 className="w-3.5 h-3.5" />
                 </button>
                 <button
                   onClick={() => handleDelete(tag.id)}
-                  className="p-1 text-slate-400 hover:text-rose-500 transition-colors"
+                  className="p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded transition-colors"
                 >
-                  <Trash2 className="w-3 h-3" />
+                  <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
             </motion.div>
@@ -214,23 +220,23 @@ export function TagsPage({ adminApi }: TagsPageProps) {
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden"
+              className="bg-white rounded-lg shadow-2xl w-full max-w-sm overflow-hidden border border-slate-200"
               onClick={e => e.stopPropagation()}
             >
-              <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-                <h3 className="text-lg font-black text-slate-900">{editingTag ? '编辑标签' : '新建标签'}</h3>
-                <button onClick={() => setShowModal(false)} className="p-1.5 text-slate-400 hover:text-slate-600">
+              <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <h3 className="text-base font-bold text-slate-900">{editingTag ? '编辑标签' : '新建标签'}</h3>
+                <button onClick={() => setShowModal(false)} className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-md transition-colors">
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="p-4 space-y-4">
+              <div className="p-5 space-y-4">
                 <div>
-                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">分类</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wide">分类</label>
                   <select
                     value={form.category}
                     onChange={e => setForm(prev => ({ ...prev, category: e.target.value }))}
-                    className="w-full bg-slate-50 border border-slate-200 px-3 py-2 rounded-lg text-sm outline-none focus:ring-1 focus:ring-primary/30"
+                    className="w-full bg-slate-50 border border-slate-200 px-3 py-2 rounded-md text-sm outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                   >
                     {CATEGORIES.map(cat => (
                       <option key={cat.value} value={cat.value}>{cat.label}</option>
@@ -238,31 +244,31 @@ export function TagsPage({ adminApi }: TagsPageProps) {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">标签名称</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wide">标签名称</label>
                   <input
                     type="text"
                     value={form.name}
                     onChange={e => setForm(prev => ({ ...prev, name: e.target.value }))}
                     placeholder="如：勇敢、水彩风、睡前故事"
-                    className="w-full bg-slate-50 border border-slate-200 px-3 py-2 rounded-lg text-sm outline-none focus:ring-1 focus:ring-primary/30"
+                    className="w-full bg-slate-50 border border-slate-200 px-3 py-2 rounded-md text-sm outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                     autoFocus
                   />
                 </div>
               </div>
 
-              <div className="p-4 border-t border-slate-100 flex justify-end gap-2">
+              <div className="p-4 border-t border-slate-100 flex justify-end gap-2 bg-slate-50/50">
                 <button
                   onClick={() => setShowModal(false)}
-                  className="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-50 rounded-lg transition-colors"
+                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-200 rounded-md transition-all"
                 >
                   取消
                 </button>
                 <button
                   onClick={handleSubmit}
                   disabled={submitting || !form.name.trim()}
-                  className="btn-primary px-4 py-2 text-sm flex items-center gap-2"
+                  className="btn-primary px-4 py-2 text-xs flex items-center gap-2"
                 >
-                  {submitting && <RefreshCw className="w-3 h-3 animate-spin" />}
+                  {submitting && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
                   {editingTag ? '保存修改' : '立即创建'}
                 </button>
               </div>
@@ -273,4 +279,3 @@ export function TagsPage({ adminApi }: TagsPageProps) {
     </div>
   );
 }
-

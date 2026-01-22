@@ -32,23 +32,21 @@ export function Layout({ children, currentPage, onPageChange, onLogout }: Layout
   }, []);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex relative overflow-hidden">
-      {/* 背景装饰元素 - 用于体现毛玻璃效果 */}
-      <div className="absolute top-[-10%] left-[-5%] w-[40%] h-[40%] bg-primary/10 rounded-full blur-[80px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[-5%] w-[40%] h-[40%] bg-magic/10 rounded-full blur-[80px] pointer-events-none" />
-      <div className="absolute top-[20%] right-[10%] w-[30%] h-[30%] bg-primary/5 rounded-full blur-[100px] pointer-events-none" />
+    <div className="min-h-screen bg-slate-50 flex relative overflow-hidden font-sans text-slate-900">
+      {/* 极简背景 - 仅保留极淡的渐变 */}
+      <div className="fixed inset-0 bg-gradient-to-br from-slate-50 to-slate-100 -z-10" />
 
       {/* 移动端顶部状态栏 */}
-      <header className="md:hidden fixed top-0 left-0 right-0 h-14 glass-panel z-30 flex items-center justify-between px-3">
-        <div className="flex items-center gap-1.5">
-          <div className="w-7 h-7 bg-primary rounded-lg flex items-center justify-center">
-            <Sparkles className="text-white w-4 h-4" />
+      <header className="md:hidden fixed top-0 left-0 right-0 h-14 bg-white border-b border-slate-200 z-30 flex items-center justify-between px-4 shadow-sm">
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 bg-gradient-to-br from-primary to-primary-dark rounded-md flex items-center justify-center text-white shadow-sm">
+            <Sparkles className="w-4 h-4" />
           </div>
-          <span className="font-black text-sm text-slate-900">Magic Book</span>
+          <span className="font-bold text-sm text-slate-900 tracking-tight">Magic Book</span>
         </div>
         <button 
           onClick={() => setIsMobileOpen(true)}
-          className="p-1.5 text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+          className="p-2 text-slate-500 hover:bg-slate-50 rounded-md transition-colors border border-transparent hover:border-slate-200"
         >
           <Menu className="w-5 h-5" />
         </button>
@@ -65,9 +63,9 @@ export function Layout({ children, currentPage, onPageChange, onLogout }: Layout
       />
 
       <main className={`flex-1 transition-all duration-300 relative z-10 ${
-        isMobile ? 'pt-14 px-1.5 pb-2' : (isCollapsed ? 'ml-14 p-2 lg:p-3' : 'ml-48 p-2 lg:p-3')
+        isMobile ? 'pt-14 px-4 pb-6' : (isCollapsed ? 'ml-16 p-6' : 'ml-56 p-8')
       }`}>
-        <div className="max-w-7xl mx-auto">
+        <div className="max-w-[1600px] mx-auto space-y-6">
           {children}
         </div>
       </main>

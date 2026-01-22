@@ -164,209 +164,210 @@ export function TasksPage({ adminApi, onViewBook }: TasksPageProps) {
   ];
 
   return (
-    <div className="space-y-3 md:space-y-4">
+    <div className="space-y-4">
       {/* 顶部标题栏 */}
-      <div className="flex justify-between items-center bg-white p-3 md:px-4 md:py-3 rounded-xl border border-slate-200 shadow-sm">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 rounded-md border border-slate-200 shadow-sm">
         <div>
-          <h2 className="text-lg md:text-xl font-black text-slate-900 tracking-tight">生成任务</h2>
-          <p className="hidden md:block text-xs text-slate-500 font-medium">
-            管理 AI 绘本生成任务，支持断点续传
+          <h2 className="text-xl font-bold text-slate-900 tracking-tight">生成任务</h2>
+          <p className="text-xs text-slate-500 font-medium mt-1">
+            监控和管理 AI 绘本生成进度
           </p>
         </div>
         <div className="flex items-center gap-2">
           {/* 状态筛选 */}
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-2 py-1.5 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary/30"
-          >
-            {filterOptions.map(opt => (
-              <option key={opt.value} value={opt.value}>{opt.label}</option>
-            ))}
-          </select>
+          <div className="relative">
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="appearance-none pl-3 pr-8 py-1.5 text-xs font-medium bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30 focus:border-primary transition-all cursor-pointer hover:bg-slate-100"
+            >
+              {filterOptions.map(opt => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
+            <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+            </div>
+          </div>
+          
+          <div className="w-px h-6 bg-slate-200 mx-1" />
+
           <button
             onClick={loadTasks}
             disabled={loading}
-            className="btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs"
+            className="btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs bg-white border border-slate-200"
           >
-            <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             刷新
           </button>
         </div>
       </div>
 
-      {/* 统计信息 */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-2 md:gap-3">
+      {/* 统计概览 */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
         {filterOptions.slice(1).map(opt => {
           const count = tasks.filter(t => t.status === opt.value).length;
           const config = statusConfigs[opt.value];
           const Icon = config?.icon || ListChecks;
+          const isActive = statusFilter === opt.value;
+          
           return (
             <button
               key={opt.value}
-              onClick={() => setStatusFilter(statusFilter === opt.value ? '' : opt.value)}
-              className={`p-2 md:p-3 rounded-xl border transition-all ${
-                statusFilter === opt.value 
-                  ? config?.bgClass + ' ring-1 ring-current/20' 
-                  : 'bg-white border-slate-200 hover:border-slate-300'
+              onClick={() => setStatusFilter(isActive ? '' : opt.value)}
+              className={`relative overflow-hidden p-3 rounded-md border transition-all duration-200 text-left group ${
+                isActive 
+                  ? config?.bgClass + ' ring-1 ring-current shadow-sm' 
+                  : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-sm'
               }`}
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center justify-between mb-2">
+                <span className={`text-[10px] font-bold uppercase tracking-wider ${isActive ? 'text-slate-900' : 'text-slate-500'}`}>
+                  {opt.label}
+                </span>
                 <Icon className={`w-4 h-4 ${config?.class || 'text-slate-400'} ${opt.value === 'running' ? 'animate-pulse' : ''}`} />
-                <span className="text-xl font-black text-slate-900">{count}</span>
               </div>
-              <p className="text-[10px] font-bold text-slate-500 mt-1 text-left">{opt.label}</p>
+              <span className={`text-2xl font-black ${isActive ? 'text-slate-900' : 'text-slate-700'}`}>
+                {count}
+              </span>
+              {isActive && (
+                <div className={`absolute bottom-0 left-0 right-0 h-1 ${config?.class.replace('text-', 'bg-')}`} />
+              )}
             </button>
           );
         })}
       </div>
 
-      {/* 任务列表 */}
+      {/* 任务列表 (Data-Dense List) */}
       {loading && tasks.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-12 md:py-16 space-y-3">
-          <div className="w-10 h-10 md:w-12 md:h-12 bg-primary/5 rounded-xl flex items-center justify-center animate-pulse border border-primary/10">
-            <ListChecks className="text-primary w-5 h-5 md:w-6 md:h-6" />
-          </div>
-          <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">加载中</p>
+        <div className="flex flex-col items-center justify-center py-20 space-y-3">
+          <div className="w-8 h-8 border-4 border-slate-200 border-t-primary rounded-full animate-spin" />
+          <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">加载任务中</p>
         </div>
       ) : tasks.length === 0 ? (
-        <motion.div 
-          initial={{ opacity: 0, scale: 0.98 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="flex flex-col items-center justify-center py-12 md:py-16 bg-white rounded-xl border border-slate-200 border-dashed"
-        >
-          <div className="w-12 h-12 bg-slate-50 rounded-lg flex items-center justify-center mb-3 border border-slate-100">
-            <ListChecks className="text-slate-300 w-6 h-6" />
-          </div>
-          <h3 className="text-base font-bold text-slate-900 mb-1">暂无任务</h3>
-          <p className="text-slate-500 text-xs">创建绘本时会自动生成任务</p>
-        </motion.div>
+        <div className="flex flex-col items-center justify-center py-20 bg-white rounded-md border border-slate-200 border-dashed">
+          <ListChecks className="text-slate-300 w-10 h-10 mb-3" />
+          <h3 className="text-sm font-bold text-slate-900">暂无任务</h3>
+          <p className="text-xs text-slate-500 mt-1">当前没有生成任务</p>
+        </div>
       ) : (
-        <div className="space-y-2 md:space-y-3">
+        <div className="bg-white rounded-md border border-slate-200 shadow-sm divide-y divide-slate-100">
           <AnimatePresence mode="popLayout">
             {tasks.map((task, index) => {
               const status = statusConfigs[task.status] || statusConfigs.pending;
               const StatusIcon = status.icon;
               const step = stepConfigs[task.current_step] || null;
-              const StepIcon = step?.icon || FileText;
               
               return (
                 <motion.div
                   key={task.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.02 }}
-                  className="magic-card p-3 md:p-4"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ delay: index * 0.01 }}
+                  className="group flex flex-col md:flex-row md:items-center gap-3 md:gap-4 p-3 md:px-4 md:py-3 hover:bg-slate-50 transition-colors"
                 >
-                  <div className="flex items-start gap-3 md:gap-4">
-                    {/* 左侧状态图标 */}
-                    <div className={`w-10 h-10 md:w-12 md:h-12 rounded-xl flex items-center justify-center shrink-0 border ${status.bgClass}`}>
-                      <StatusIcon className={`w-5 h-5 md:w-6 md:h-6 ${status.class} ${task.status === 'running' ? 'animate-pulse' : ''}`} />
+                  {/* Status Icon */}
+                  <div className={`w-8 h-8 rounded-md flex items-center justify-center shrink-0 border ${status.bgClass}`}>
+                    <StatusIcon className={`w-4 h-4 ${status.class} ${task.status === 'running' ? 'animate-pulse' : ''}`} />
+                  </div>
+
+                  {/* Main Info */}
+                  <div className="flex-1 min-w-0 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-4 items-center">
+                    
+                    {/* Title & Badge */}
+                    <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider shrink-0 border ${status.bgClass} ${status.class}`}>
+                        {status.label}
+                      </span>
+                      <h3 className="text-sm font-bold text-slate-900 truncate" title={task.theme}>
+                        {task.theme || `Task #${task.id}`}
+                      </h3>
                     </div>
 
-                    {/* 中间内容 */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <h3 className="text-sm font-black text-slate-900 truncate">
-                          {task.theme || `任务 #${task.id}`}
-                        </h3>
-                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-black border ${status.bgClass} ${status.class}`}>
-                          {status.label}
+                    {/* Progress / Step / Error */}
+                    <div className="md:col-span-5 flex flex-col justify-center min-w-0">
+                       {task.error_message ? (
+                        <div className="flex items-center gap-1.5 text-rose-600 truncate" title={task.error_message}>
+                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                          <span className="text-xs font-medium truncate">{task.error_message}</span>
+                        </div>
+                      ) : (task.status === 'running' || task.status === 'pending') ? (
+                        <div className="space-y-1.5 w-full max-w-xs">
+                           <div className="flex justify-between items-center text-[10px] text-slate-500 font-bold uppercase tracking-wider">
+                            <span>{step?.label || task.current_step || 'Processing'}</span>
+                            <span>{Math.round(task.progress)}%</span>
+                          </div>
+                          <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                            <motion.div 
+                              className="h-full bg-primary rounded-full"
+                              initial={{ width: 0 }}
+                              animate={{ width: `${task.progress}%` }}
+                              transition={{ duration: 0.5 }}
+                            />
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-400 font-medium">
+                          {task.status === 'completed' ? '任务已完成' : '任务已停止'}
                         </span>
-                      </div>
-
-                      {/* 进度信息 */}
-                      {(task.status === 'running' || task.status === 'failed') && task.current_step && (
-                        <div className="flex items-center gap-2 text-xs text-slate-500 mb-2">
-                          <StepIcon className="w-3.5 h-3.5" />
-                          <span className="font-medium">
-                            {step?.label || task.current_step}
-                            {task.total_pages > 0 && ` (${task.current_page + 1}/${task.total_pages})`}
-                          </span>
-                        </div>
-                      )}
-
-                      {/* 进度条 */}
-                      {(task.status === 'running' || task.status === 'failed') && (
-                        <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mb-2">
-                          <motion.div 
-                            className={`h-full rounded-full ${task.status === 'failed' ? 'bg-rose-400' : 'bg-primary'}`}
-                            initial={{ width: 0 }}
-                            animate={{ width: `${task.progress}%` }}
-                            transition={{ duration: 0.3 }}
-                          />
-                        </div>
-                      )}
-
-                      {/* 错误信息 */}
-                      {task.error_message && (
-                        <div className="flex items-start gap-1.5 p-2 bg-rose-50 rounded-lg border border-rose-100 mb-2">
-                          <AlertCircle className="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5" />
-                          <p className="text-[11px] text-rose-600 font-medium leading-relaxed">{task.error_message}</p>
-                        </div>
-                      )}
-
-                      {/* 时间信息 */}
-                      <div className="flex items-center gap-3 text-[10px] text-slate-400">
-                        <span className="flex items-center gap-1">
-                          <Clock className="w-3 h-3" />
-                          创建: {new Date(task.created_at).toLocaleString()}
-                        </span>
-                        {task.book_id && (
-                          <span className="flex items-center gap-1 text-emerald-600">
-                            <BookOpen className="w-3 h-3" />
-                            书籍 #{task.book_id}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* 右侧操作按钮 */}
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {/* 查看书籍（已完成） */}
-                      {task.status === 'completed' && task.book_id && onViewBook && (
-                        <button
-                          onClick={() => onViewBook(task.book_id!)}
-                          className="p-2 text-primary bg-primary/5 rounded-lg hover:bg-primary/10 transition-colors border border-primary/10"
-                          title="查看书籍"
-                        >
-                          <BookOpen className="w-4 h-4" />
-                        </button>
-                      )}
-
-                      {/* 继续/重试（失败或取消） */}
-                      {(task.status === 'failed' || task.status === 'cancelled') && (
-                        <button
-                          onClick={() => handleResume(task.id)}
-                          className="p-2 text-emerald-600 bg-emerald-50 rounded-lg hover:bg-emerald-100 transition-colors border border-emerald-100"
-                          title="继续生成"
-                        >
-                          <Play className="w-4 h-4" />
-                        </button>
-                      )}
-
-                      {/* 取消（等待或运行中） */}
-                      {(task.status === 'pending' || task.status === 'running') && (
-                        <button
-                          onClick={() => handleCancel(task.id)}
-                          className="p-2 text-amber-600 bg-amber-50 rounded-lg hover:bg-amber-100 transition-colors border border-amber-100"
-                          title="取消任务"
-                        >
-                          <Pause className="w-4 h-4" />
-                        </button>
-                      )}
-
-                      {/* 删除（非运行中） */}
-                      {task.status !== 'running' && (
-                        <button
-                          onClick={() => handleDelete(task.id)}
-                          className="p-2 text-rose-600 bg-rose-50 rounded-lg hover:bg-rose-100 transition-colors border border-rose-100"
-                          title="删除任务"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
                       )}
                     </div>
+
+                    {/* Metadata */}
+                    <div className="md:col-span-3 flex items-center gap-3 text-[10px] text-slate-400 font-medium">
+                      <div className="flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        <span>{new Date(task.created_at).toLocaleTimeString()}</span>
+                      </div>
+                      {task.book_id && (
+                        <div className="flex items-center gap-1 text-slate-500">
+                          <BookOpen className="w-3 h-3" />
+                          <span>ID: {task.book_id}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Actions (Always visible on desktop row hover, or consistent) */}
+                  <div className="flex items-center gap-1 shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                    {task.status === 'completed' && task.book_id && onViewBook && (
+                      <button
+                        onClick={() => onViewBook(task.book_id!)}
+                        className="p-1.5 text-primary bg-primary/5 rounded hover:bg-primary/10 border border-primary/10 transition-colors"
+                        title="查看绘本"
+                      >
+                        <BookOpen className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+
+                    {(task.status === 'failed' || task.status === 'cancelled') && (
+                      <button
+                        onClick={() => handleResume(task.id)}
+                        className="p-1.5 text-emerald-600 bg-emerald-50 rounded hover:bg-emerald-100 border border-emerald-100 transition-colors"
+                        title="重试"
+                      >
+                        <Play className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+
+                    {(task.status === 'pending' || task.status === 'running') && (
+                      <button
+                        onClick={() => handleCancel(task.id)}
+                        className="p-1.5 text-amber-600 bg-amber-50 rounded hover:bg-amber-100 border border-amber-100 transition-colors"
+                        title="停止"
+                      >
+                        <Pause className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+
+                    <button
+                      onClick={() => handleDelete(task.id)}
+                      className="p-1.5 text-rose-600 hover:bg-rose-50 rounded transition-colors"
+                      title="删除记录"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </motion.div>
               );
@@ -377,4 +378,3 @@ export function TasksPage({ adminApi, onViewBook }: TasksPageProps) {
     </div>
   );
 }
-

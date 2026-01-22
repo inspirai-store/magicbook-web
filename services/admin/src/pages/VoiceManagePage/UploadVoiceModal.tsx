@@ -7,6 +7,7 @@ import React, { useState, useRef, useCallback } from 'react';
 import { ApiClient } from '../../api/client';
 import { createVoice, CreateVoiceRequest } from '../../api/voiceApi';
 import { useToast } from '../../components/Toast';
+import { X, Mic, Upload, Play, Pause, Trash2, StopCircle } from 'lucide-react';
 
 interface UploadVoiceModalProps {
   client: ApiClient;
@@ -227,411 +228,256 @@ export const UploadVoiceModal: React.FC<UploadVoiceModalProps> = ({
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(0,0,0,0.5)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 1000,
-      }}
+      className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div
-        style={{
-          backgroundColor: '#fff',
-          borderRadius: '8px',
-          width: '500px',
-          maxWidth: '90vw',
-          maxHeight: '90vh',
-          overflow: 'auto',
-        }}
-      >
+      <div className="bg-white rounded-lg shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200">
         {/* 弹窗头部 */}
-        <div style={{
-          padding: '16px 24px',
-          borderBottom: '1px solid #f0f0f0',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-        }}>
-          <h2 style={{ margin: 0, fontSize: '18px' }}>添加音色</h2>
+        <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+          <h2 className="text-base font-bold text-slate-900">添加音色</h2>
           <button
             onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              fontSize: '20px',
-              cursor: 'pointer',
-              color: '#999',
-            }}
+            className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-md transition-colors"
           >
-            x
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* 表单内容 */}
-        <form onSubmit={handleSubmit}>
-          <div style={{ padding: '24px' }}>
-            {/* 音色名称 */}
-            <div style={{ marginBottom: '16px' }}>
-              <label style={{ display: 'block', marginBottom: '8px', fontWeight: 500 }}>
-                音色名称 <span style={{ color: '#ff4d4f' }}>*</span>
-              </label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="输入音色名称"
-                maxLength={100}
-                style={{
-                  width: '100%',
-                  padding: '8px 12px',
-                  border: '1px solid #d9d9d9',
-                  borderRadius: '6px',
-                  fontSize: '14px',
-                  boxSizing: 'border-box',
-                }}
-              />
-            </div>
-
-            {/* 描述 */}
-            <div style={{ marginBottom: '16px' }}>
-              <label style={{ display: 'block', marginBottom: '8px', fontWeight: 500 }}>
-                描述
-              </label>
-              <textarea
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="可选，描述音色特点"
-                maxLength={500}
-                rows={3}
-                style={{
-                  width: '100%',
-                  padding: '8px 12px',
-                  border: '1px solid #d9d9d9',
-                  borderRadius: '6px',
-                  fontSize: '14px',
-                  resize: 'vertical',
-                  boxSizing: 'border-box',
-                }}
-              />
-            </div>
-
-            {/* 目标模型 */}
-            <div style={{ marginBottom: '16px' }}>
-              <label style={{ display: 'block', marginBottom: '8px', fontWeight: 500 }}>
-                目标模型
-              </label>
-              <select
-                value={targetModel}
-                onChange={(e) => setTargetModel(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '8px 12px',
-                  border: '1px solid #d9d9d9',
-                  borderRadius: '6px',
-                  fontSize: '14px',
-                  boxSizing: 'border-box',
-                }}
-              >
-                <option value="qwen3-tts-vc-realtime-2025-11-27">qwen3-tts-vc-realtime（语音克隆）</option>
-              </select>
-            </div>
-
-            {/* 音频输入方式切换 */}
-            <div style={{ marginBottom: '16px' }}>
-              <label style={{ display: 'block', marginBottom: '8px', fontWeight: 500 }}>
-                音频样本 <span style={{ color: '#ff4d4f' }}>*</span>
-              </label>
-              <div style={{
-                display: 'flex',
-                gap: '8px',
-                marginBottom: '12px',
-              }}>
-                <button
-                  type="button"
-                  onClick={() => { setInputMode('upload'); clearAudio(); }}
-                  style={{
-                    flex: 1,
-                    padding: '8px',
-                    border: `1px solid ${inputMode === 'upload' ? '#1890ff' : '#d9d9d9'}`,
-                    backgroundColor: inputMode === 'upload' ? '#e6f7ff' : '#fff',
-                    borderRadius: '6px',
-                    cursor: 'pointer',
-                    color: inputMode === 'upload' ? '#1890ff' : '#333',
-                  }}
-                >
-                  上传文件
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setInputMode('record'); clearAudio(); }}
-                  style={{
-                    flex: 1,
-                    padding: '8px',
-                    border: `1px solid ${inputMode === 'record' ? '#1890ff' : '#d9d9d9'}`,
-                    backgroundColor: inputMode === 'record' ? '#e6f7ff' : '#fff',
-                    borderRadius: '6px',
-                    cursor: 'pointer',
-                    color: inputMode === 'record' ? '#1890ff' : '#333',
-                  }}
-                >
-                  录制音频
-                </button>
-              </div>
-
-              {/* 上传文件模式 */}
-              {inputMode === 'upload' && (
-                <div>
-                  {!audioData ? (
-                    <div
-                      onClick={() => fileInputRef.current?.click()}
-                      style={{
-                        padding: '32px',
-                        border: '2px dashed #d9d9d9',
-                        borderRadius: '8px',
-                        textAlign: 'center',
-                        cursor: 'pointer',
-                        backgroundColor: '#fafafa',
-                      }}
-                    >
-                      <div style={{ fontSize: '32px', marginBottom: '8px', opacity: 0.5 }}>
-                        &#x1F4E4;
-                      </div>
-                      <p style={{ margin: 0, color: '#666' }}>点击上传音频文件</p>
-                      <p style={{ margin: '8px 0 0', fontSize: '12px', color: '#999' }}>
-                        支持 WAV、MP3、OGG、FLAC、M4A，最大 10MB
-                      </p>
-                    </div>
-                  ) : (
-                    <div style={{
-                      padding: '16px',
-                      border: '1px solid #d9d9d9',
-                      borderRadius: '8px',
-                      backgroundColor: '#fafafa',
-                    }}>
-                      <div style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                      }}>
-                        <span style={{ fontSize: '14px' }}>{audioFileName || '已选择音频'}</span>
-                        <div style={{ display: 'flex', gap: '8px' }}>
-                          <button
-                            type="button"
-                            onClick={togglePreview}
-                            style={{
-                              padding: '4px 12px',
-                              backgroundColor: '#fff',
-                              border: '1px solid #d9d9d9',
-                              borderRadius: '4px',
-                              cursor: 'pointer',
-                              fontSize: '13px',
-                            }}
-                          >
-                            {isPlaying ? '\u23F8 暂停' : '\u25B6 播放'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={clearAudio}
-                            style={{
-                              padding: '4px 12px',
-                              backgroundColor: '#fff',
-                              border: '1px solid #ff4d4f',
-                              borderRadius: '4px',
-                              cursor: 'pointer',
-                              fontSize: '13px',
-                              color: '#ff4d4f',
-                            }}
-                          >
-                            移除
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="audio/*"
-                    onChange={handleFileChange}
-                    style={{ display: 'none' }}
-                  />
-                </div>
-              )}
-
-              {/* 录音模式 */}
-              {inputMode === 'record' && (
-                <div>
-                  {!audioData ? (
-                    <div style={{
-                      padding: '32px',
-                      border: '2px dashed #d9d9d9',
-                      borderRadius: '8px',
-                      textAlign: 'center',
-                      backgroundColor: '#fafafa',
-                    }}>
-                      {isRecording ? (
-                        <>
-                          <div style={{
-                            fontSize: '48px',
-                            marginBottom: '16px',
-                            color: '#ff4d4f',
-                            animation: 'pulse 1s infinite',
-                          }}>
-                            &#x1F534;
-                          </div>
-                          <p style={{ margin: 0, fontSize: '24px', fontWeight: 500 }}>
-                            {formatTime(recordingTime)}
-                          </p>
-                          <p style={{ margin: '8px 0 16px', fontSize: '12px', color: '#999' }}>
-                            录制中... (最长 60 秒)
-                          </p>
-                          <button
-                            type="button"
-                            onClick={stopRecording}
-                            style={{
-                              padding: '8px 24px',
-                              backgroundColor: '#ff4d4f',
-                              color: '#fff',
-                              border: 'none',
-                              borderRadius: '6px',
-                              cursor: 'pointer',
-                              fontSize: '14px',
-                            }}
-                          >
-                            停止录音
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <div style={{ fontSize: '32px', marginBottom: '8px', opacity: 0.5 }}>
-                            &#x1F3A4;
-                          </div>
-                          <p style={{ margin: '0 0 16px', color: '#666' }}>点击开始录音</p>
-                          <button
-                            type="button"
-                            onClick={startRecording}
-                            style={{
-                              padding: '8px 24px',
-                              backgroundColor: '#1890ff',
-                              color: '#fff',
-                              border: 'none',
-                              borderRadius: '6px',
-                              cursor: 'pointer',
-                              fontSize: '14px',
-                            }}
-                          >
-                            开始录音
-                          </button>
-                          <p style={{ margin: '16px 0 0', fontSize: '12px', color: '#999' }}>
-                            建议录制 10-20 秒清晰语音，最长 60 秒
-                          </p>
-                        </>
-                      )}
-                    </div>
-                  ) : (
-                    <div style={{
-                      padding: '16px',
-                      border: '1px solid #d9d9d9',
-                      borderRadius: '8px',
-                      backgroundColor: '#fafafa',
-                    }}>
-                      <div style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                      }}>
-                        <span style={{ fontSize: '14px' }}>
-                          已录制 {formatTime(recordingTime)}
-                        </span>
-                        <div style={{ display: 'flex', gap: '8px' }}>
-                          <button
-                            type="button"
-                            onClick={togglePreview}
-                            style={{
-                              padding: '4px 12px',
-                              backgroundColor: '#fff',
-                              border: '1px solid #d9d9d9',
-                              borderRadius: '4px',
-                              cursor: 'pointer',
-                              fontSize: '13px',
-                            }}
-                          >
-                            {isPlaying ? '\u23F8 暂停' : '\u25B6 播放'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={clearAudio}
-                            style={{
-                              padding: '4px 12px',
-                              backgroundColor: '#fff',
-                              border: '1px solid #ff4d4f',
-                              borderRadius: '4px',
-                              cursor: 'pointer',
-                              fontSize: '13px',
-                              color: '#ff4d4f',
-                            }}
-                          >
-                            重新录制
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <p style={{ margin: '8px 0 0', fontSize: '12px', color: '#999' }}>
-                提示：建议使用 10-20 秒的清晰语音样本，说话内容丰富效果更好
-              </p>
-            </div>
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          {/* 音色名称 */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              音色名称 <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="输入音色名称"
+              maxLength={100}
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+            />
           </div>
 
-          {/* 弹窗底部 */}
-          <div style={{
-            padding: '16px 24px',
-            borderTop: '1px solid #f0f0f0',
-            display: 'flex',
-            justifyContent: 'flex-end',
-            gap: '12px',
-          }}>
+          {/* 描述 */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              描述
+            </label>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="可选，描述音色特点"
+              maxLength={500}
+              rows={3}
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none"
+            />
+          </div>
+
+          {/* 目标模型 */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              目标模型
+            </label>
+            <select
+              value={targetModel}
+              onChange={(e) => setTargetModel(e.target.value)}
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none"
+            >
+              <option value="qwen3-tts-vc-realtime-2025-11-27">qwen3-tts-vc-realtime（语音克隆）</option>
+            </select>
+          </div>
+
+          {/* 音频输入方式切换 */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              音频样本 <span className="text-rose-500">*</span>
+            </label>
+            <div className="flex gap-2 mb-3">
+              <button
+                type="button"
+                onClick={() => { setInputMode('upload'); clearAudio(); }}
+                className={`flex-1 py-2 flex items-center justify-center gap-2 rounded-md text-xs font-bold transition-all border ${
+                  inputMode === 'upload'
+                    ? 'bg-primary/5 border-primary text-primary'
+                    : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'
+                }`}
+              >
+                <Upload className="w-3.5 h-3.5" />
+                上传文件
+              </button>
+              <button
+                type="button"
+                onClick={() => { setInputMode('record'); clearAudio(); }}
+                className={`flex-1 py-2 flex items-center justify-center gap-2 rounded-md text-xs font-bold transition-all border ${
+                  inputMode === 'record'
+                    ? 'bg-primary/5 border-primary text-primary'
+                    : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'
+                }`}
+              >
+                <Mic className="w-3.5 h-3.5" />
+                录制音频
+              </button>
+            </div>
+
+            {/* 上传文件模式 */}
+            {inputMode === 'upload' && (
+              <div>
+                {!audioData ? (
+                  <div
+                    onClick={() => fileInputRef.current?.click()}
+                    className="p-8 border-2 border-dashed border-slate-200 rounded-md text-center cursor-pointer hover:border-primary/50 hover:bg-slate-50 transition-all bg-slate-50/50"
+                  >
+                    <div className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-2 text-slate-400">
+                      <Upload className="w-5 h-5" />
+                    </div>
+                    <p className="text-xs text-slate-600 font-bold mb-1">点击上传音频文件</p>
+                    <p className="text-[10px] text-slate-400">
+                      支持 WAV、MP3、OGG、FLAC、M4A，最大 10MB
+                    </p>
+                  </div>
+                ) : (
+                  <div className="p-3 border border-slate-200 rounded-md bg-slate-50 flex items-center justify-between">
+                    <span className="text-xs font-medium text-slate-700 truncate flex-1 mr-2">{audioFileName || '已选择音频'}</span>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={togglePreview}
+                        className="p-1.5 bg-white border border-slate-200 rounded hover:text-primary transition-colors"
+                        title={isPlaying ? '暂停' : '播放'}
+                      >
+                        {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={clearAudio}
+                        className="p-1.5 bg-white border border-slate-200 rounded hover:text-rose-500 transition-colors"
+                        title="移除"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="audio/*"
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+              </div>
+            )}
+
+            {/* 录音模式 */}
+            {inputMode === 'record' && (
+              <div>
+                {!audioData ? (
+                  <div className="p-8 border-2 border-dashed border-slate-200 rounded-md text-center bg-slate-50/50">
+                    {isRecording ? (
+                      <div className="flex flex-col items-center">
+                        <div className="mb-4 relative">
+                          <div className="w-12 h-12 bg-rose-500 rounded-full flex items-center justify-center text-white animate-pulse">
+                            <Mic className="w-6 h-6" />
+                          </div>
+                          <div className="absolute -inset-1 bg-rose-500/20 rounded-full animate-ping" />
+                        </div>
+                        <p className="text-xl font-mono font-bold text-slate-900 mb-2">
+                          {formatTime(recordingTime)}
+                        </p>
+                        <p className="text-[10px] text-slate-400 mb-4">
+                          录制中... (最长 60 秒)
+                        </p>
+                        <button
+                          type="button"
+                          onClick={stopRecording}
+                          className="px-4 py-2 bg-rose-500 text-white text-xs font-bold rounded-md hover:bg-rose-600 transition-colors flex items-center gap-2"
+                        >
+                          <StopCircle className="w-3.5 h-3.5" />
+                          停止录音
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center">
+                        <div className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center mb-2 text-slate-400">
+                          <Mic className="w-5 h-5" />
+                        </div>
+                        <p className="text-xs text-slate-600 font-bold mb-4">点击开始录音</p>
+                        <button
+                          type="button"
+                          onClick={startRecording}
+                          className="px-4 py-2 bg-primary text-white text-xs font-bold rounded-md hover:bg-primary-dark transition-colors flex items-center gap-2"
+                        >
+                          <Mic className="w-3.5 h-3.5" />
+                          开始录音
+                        </button>
+                        <p className="text-[10px] text-slate-400 mt-3">
+                          建议录制 10-20 秒清晰语音
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="p-3 border border-slate-200 rounded-md bg-slate-50 flex items-center justify-between">
+                    <span className="text-xs font-medium text-slate-700">
+                      已录制 {formatTime(recordingTime)}
+                    </span>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={togglePreview}
+                        className="p-1.5 bg-white border border-slate-200 rounded hover:text-primary transition-colors"
+                        title={isPlaying ? '暂停' : '播放'}
+                      >
+                        {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={clearAudio}
+                        className="p-1.5 bg-white border border-slate-200 rounded hover:text-rose-500 transition-colors"
+                        title="重录"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <p className="text-[10px] text-slate-400 mt-2">
+              提示：建议使用 10-20 秒的清晰语音样本，说话内容丰富效果更好
+            </p>
+          </div>
+
+          <div className="p-4 border-t border-slate-100 flex justify-end gap-3 bg-slate-50/50">
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              style={{
-                padding: '8px 16px',
-                backgroundColor: '#fff',
-                border: '1px solid #d9d9d9',
-                borderRadius: '6px',
-                cursor: submitting ? 'not-allowed' : 'pointer',
-                fontSize: '14px',
-              }}
+              className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-200 rounded-md transition-all"
             >
               取消
             </button>
             <button
               type="submit"
               disabled={submitting || !name.trim() || !audioData}
-              style={{
-                padding: '8px 16px',
-                backgroundColor: submitting || !name.trim() || !audioData ? '#d9d9d9' : '#1890ff',
-                color: '#fff',
-                border: 'none',
-                borderRadius: '6px',
-                cursor: submitting || !name.trim() || !audioData ? 'not-allowed' : 'pointer',
-                fontSize: '14px',
-              }}
+              className="btn-primary px-4 py-2 text-xs flex items-center gap-2 disabled:opacity-50"
             >
-              {submitting ? '创建中...' : '创建音色'}
+              {submitting ? (
+                <>
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  创建中...
+                </>
+              ) : (
+                <>
+                  <Upload className="w-3.5 h-3.5" />
+                  创建音色
+                </>
+              )}
             </button>
           </div>
         </form>

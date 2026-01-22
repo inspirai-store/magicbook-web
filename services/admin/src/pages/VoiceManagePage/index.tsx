@@ -10,6 +10,7 @@ import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { VoiceCard } from './VoiceCard';
 import { UploadVoiceModal } from './UploadVoiceModal';
+import { RefreshCw, Plus, Mic, CheckCircle2, Clock, XCircle, AlertCircle } from 'lucide-react';
 
 interface VoiceManagePageProps {
   client: ApiClient;
@@ -77,77 +78,61 @@ export const VoiceManagePage: React.FC<VoiceManagePageProps> = ({ client }) => {
   };
 
   return (
-    <div style={{ padding: '24px' }}>
+    <div className="space-y-4">
       {/* 页面标题和操作栏 */}
-      <div style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: '24px'
-      }}>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 rounded-md border border-slate-200 shadow-sm">
         <div>
-          <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 600 }}>声音管理</h1>
-          <p style={{ margin: '8px 0 0', color: '#666', fontSize: '14px' }}>
+          <h2 className="text-xl font-bold text-slate-900 tracking-tight">声音管理</h2>
+          <p className="text-xs text-slate-500 font-medium mt-1">
             管理复刻音色，用于 TTS 语音合成时选择自定义音色
           </p>
         </div>
-        <button
-          onClick={() => setShowUploadModal(true)}
-          style={{
-            padding: '8px 16px',
-            backgroundColor: '#1890ff',
-            color: '#fff',
-            border: 'none',
-            borderRadius: '6px',
-            cursor: 'pointer',
-            fontSize: '14px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-          }}
-        >
-          <span style={{ fontSize: '16px' }}>+</span>
-          添加音色
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setShowUploadModal(true)}
+            className="btn-primary flex items-center gap-1.5 px-3 py-1.5 text-xs"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            添加音色
+          </button>
+          <button
+            onClick={loadVoices}
+            disabled={loading}
+            className="btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs bg-white border border-slate-200"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
       </div>
 
       {/* 状态统计 */}
-      <div style={{
-        display: 'flex',
-        gap: '16px',
-        marginBottom: '24px',
-        flexWrap: 'wrap',
-      }}>
-        <StatCard label="总数" value={statusCounts.total} color="#1890ff" />
-        <StatCard label="可用" value={statusCounts.active} color="#52c41a" />
-        <StatCard label="处理中" value={statusCounts.pending} color="#faad14" />
-        <StatCard label="失败" value={statusCounts.failed} color="#ff4d4f" />
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <StatCard label="总音色" value={statusCounts.total} icon={Mic} color="text-primary" bg="bg-primary/5" />
+        <StatCard label="可用" value={statusCounts.active} icon={CheckCircle2} color="text-emerald-500" bg="bg-emerald-50" />
+        <StatCard label="处理中" value={statusCounts.pending} icon={Clock} color="text-amber-500" bg="bg-amber-50" />
+        <StatCard label="失败" value={statusCounts.failed} icon={XCircle} color="text-rose-500" bg="bg-rose-50" />
       </div>
 
       {/* 音色列表 */}
       {loading ? (
-        <div style={{ textAlign: 'center', padding: '48px', color: '#999' }}>
-          加载中...
+        <div className="flex flex-col items-center justify-center py-20 space-y-3">
+          <div className="w-8 h-8 border-4 border-slate-200 border-t-primary rounded-full animate-spin" />
+          <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">加载中</p>
         </div>
       ) : voices.length === 0 ? (
-        <div style={{
-          textAlign: 'center',
-          padding: '48px',
-          color: '#999',
-          backgroundColor: '#fafafa',
-          borderRadius: '8px',
-        }}>
-          <div style={{ fontSize: '48px', marginBottom: '16px', opacity: 0.5 }}>
-            &#x1F3A4;
-          </div>
-          <p>暂无音色，点击上方「添加音色」创建</p>
+        <div className="flex flex-col items-center justify-center py-20 bg-white rounded-md border border-slate-200 border-dashed">
+          <Mic className="text-slate-200 w-10 h-10 mb-3" />
+          <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">暂无音色</p>
+          <button
+            onClick={() => setShowUploadModal(true)}
+            className="mt-4 btn-primary flex items-center gap-1.5 px-4 py-2 text-xs"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            创建音色
+          </button>
         </div>
       ) : (
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
-          gap: '16px',
-        }}>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {voices.map(voice => (
             <VoiceCard
               key={voice.id}
@@ -172,20 +157,21 @@ export const VoiceManagePage: React.FC<VoiceManagePageProps> = ({ client }) => {
 };
 
 // 状态统计卡片
-const StatCard: React.FC<{ label: string; value: number; color: string }> = ({
+const StatCard: React.FC<{ label: string; value: number; icon: any; color: string; bg: string }> = ({
   label,
   value,
+  icon: Icon,
   color,
+  bg,
 }) => (
-  <div style={{
-    padding: '12px 20px',
-    backgroundColor: '#fff',
-    borderRadius: '8px',
-    border: '1px solid #f0f0f0',
-    minWidth: '100px',
-  }}>
-    <div style={{ fontSize: '24px', fontWeight: 600, color }}>{value}</div>
-    <div style={{ fontSize: '12px', color: '#999', marginTop: '4px' }}>{label}</div>
+  <div className="p-3 bg-white rounded-md border border-slate-200 flex items-center justify-between shadow-sm">
+    <div>
+      <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{label}</p>
+      <span className="text-xl font-black text-slate-900">{value}</span>
+    </div>
+    <div className={`w-8 h-8 rounded-full flex items-center justify-center ${bg} ${color}`}>
+      <Icon className="w-4 h-4" />
+    </div>
   </div>
 );
 

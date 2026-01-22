@@ -168,113 +168,130 @@ export function BooksPage({ books, loading, adminApi, onRefresh, onPublish, onDe
   };
 
   return (
-    <div className="space-y-2">
-      {/* 顶部标题栏 */}
-      <div className="flex flex-wrap gap-2 justify-between items-center bg-white p-2 md:px-3 md:py-2 rounded-lg border border-slate-200 shadow-sm">
-        <div className="flex items-center gap-3">
-          <div>
-            <h2 className="text-base font-black text-slate-900 tracking-tight">绘本管理</h2>
-            <p className="hidden md:block text-[10px] text-slate-500 font-medium">管理和创作属于孩子们的魔法绘本</p>
-          </div>
-          
+    <div className="space-y-6">
+      {/* 顶部标题栏 & 工具栏 */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900 tracking-tight">绘本列表</h2>
+          <p className="text-sm text-slate-500 mt-1">管理所有绘本、生成任务及发布状态</p>
+        </div>
+
+        <div className="flex items-center gap-2">
           {books.length > 0 && (
             <button
               onClick={toggleSelectAll}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold text-slate-600 hover:bg-slate-100 hover:text-primary rounded-lg transition-all border border-slate-200 shadow-sm bg-white active:scale-95"
+              className={cn(
+                "btn-ghost text-xs border border-slate-200 bg-white",
+                selectedIds.length === books.length && "bg-slate-100 text-slate-900"
+              )}
             >
-              <div className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center transition-all ${selectedIds.length === books.length ? 'bg-primary border-primary' : 'border-slate-300'}`}>
-                {selectedIds.length === books.length && <Check className="w-2.5 h-2.5 text-white stroke-[3]" />}
+              <div className={cn(
+                "w-4 h-4 rounded border transition-colors flex items-center justify-center mr-1",
+                selectedIds.length === books.length ? "bg-primary border-primary" : "border-slate-300 bg-white"
+              )}>
+                {selectedIds.length === books.length && <Check className="w-3 h-3 text-white" />}
               </div>
-              {selectedIds.length === books.length ? '取消全选' : '全选'}
+              全选 ({books.length})
             </button>
           )}
-        </div>
 
-        <div className="flex items-center gap-1.5 ml-auto">
-          {selectedIds.length > 0 && (
-            <div className="flex items-center gap-1.5 p-1 bg-slate-50 rounded-lg border border-slate-200 shadow-sm animate-in fade-in slide-in-from-right-2 duration-300">
-              <span className="text-[9px] font-black text-slate-400 px-1 uppercase tracking-wider">批量操作</span>
-              
-              <button
-                onClick={handleBatchPublish}
-                disabled={publishing}
-                className="btn-ghost flex items-center gap-1 px-2 py-1 text-[10px] text-emerald-600 bg-white border-emerald-100 hover:bg-emerald-50 hover:border-emerald-200 shadow-sm"
-              >
-                <Send className={`w-3 h-3 ${publishing ? 'animate-pulse' : ''}`} />
-                发布 ({selectedIds.length})
-              </button>
-
-              <button
-                onClick={handleBatchCheckFix}
-                disabled={fixing}
-                className="btn-ghost flex items-center gap-1 px-2 py-1 text-[10px] text-amber-600 bg-white border-amber-100 hover:bg-amber-50 hover:border-amber-200 shadow-sm"
-              >
-                <Wand2 className={`w-3 h-3 ${fixing ? 'animate-pulse' : ''}`} />
-                修复 ({selectedIds.length})
-              </button>
-
-              <button
-                onClick={handleExport}
-                disabled={exporting}
-                className="btn-ghost flex items-center gap-1 px-2 py-1 text-[10px] text-primary bg-white border-primary/10 hover:bg-primary/5 shadow-sm"
-              >
-                <Download className={`w-3 h-3 ${exporting ? 'animate-pulse' : ''}`} />
-                导出 ({selectedIds.length})
-              </button>
-
-              <div className="w-px h-4 bg-slate-200 mx-0.5" />
-
-              <button
-                onClick={handleBatchDelete}
-                disabled={deleting}
-                className="btn-ghost flex items-center gap-1 px-2 py-1 text-[10px] text-rose-600 bg-white border-rose-100 hover:bg-rose-50 hover:border-rose-200 shadow-sm"
-              >
-                <Trash2 className={`w-3 h-3 ${deleting ? 'animate-pulse' : ''}`} />
-                删除 ({selectedIds.length})
-              </button>
-            </div>
-          )}
-
-          <div className="w-px h-4 bg-slate-200 mx-1" />
+          <div className="w-px h-6 bg-slate-200 mx-1 hidden md:block" />
 
           <button
             onClick={onRefresh}
             disabled={loading}
-            className="btn-ghost flex items-center gap-1 px-2 py-1 text-[10px]"
+            className="btn-ghost bg-white border border-slate-200 shadow-sm"
           >
-            <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             刷新
           </button>
         </div>
       </div>
 
+      {/* 批量操作栏 (仅当有选中时显示) */}
+      <AnimatePresence>
+        {selectedIds.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="sticky top-4 z-20 flex items-center justify-between bg-slate-900 text-white p-3 rounded-lg shadow-xl shadow-slate-900/10"
+          >
+            <div className="flex items-center gap-3">
+              <span className="bg-white/10 px-2 py-1 rounded text-xs font-bold text-white/90">
+                已选 {selectedIds.length} 项
+              </span>
+              <div className="h-4 w-px bg-white/20" />
+              <span className="text-xs text-slate-400">批量操作:</span>
+            </div>
+
+            <div className="flex items-center gap-2">
+               <button
+                onClick={handleBatchPublish}
+                disabled={publishing}
+                className="px-3 py-1.5 rounded text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white transition-colors flex items-center gap-1.5"
+              >
+                <Send className="w-3.5 h-3.5" />
+                发布
+              </button>
+
+              <button
+                onClick={handleBatchCheckFix}
+                disabled={fixing}
+                className="px-3 py-1.5 rounded text-xs font-medium bg-amber-600 hover:bg-amber-500 text-white transition-colors flex items-center gap-1.5"
+              >
+                <Wand2 className="w-3.5 h-3.5" />
+                修复
+              </button>
+
+              <button
+                onClick={handleExport}
+                disabled={exporting}
+                className="px-3 py-1.5 rounded text-xs font-medium bg-blue-600 hover:bg-blue-500 text-white transition-colors flex items-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5" />
+                导出
+              </button>
+              
+              <div className="h-4 w-px bg-white/20 mx-1" />
+
+              <button
+                onClick={handleBatchDelete}
+                disabled={deleting}
+                className="px-3 py-1.5 rounded text-xs font-medium bg-rose-600 hover:bg-rose-500 text-white transition-colors flex items-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                删除
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* 数据展示区 */}
       {loading && books.length === 0 ? (
-// ... (rest remains mostly same, but I need to add checkbox to cards)
-        <div className="flex flex-col items-center justify-center py-10 md:py-12 space-y-2">
-          <div className="w-8 h-8 md:w-10 md:h-10 bg-primary/5 rounded-lg flex items-center justify-center animate-pulse border border-primary/10">
-            <BookOpen className="text-primary w-4 h-4 md:w-5 h-5" />
-          </div>
-          <p className="text-slate-400 text-[10px] font-bold uppercase tracking-widest">魔法正在加载</p>
+        <div className="flex flex-col items-center justify-center py-20">
+          <div className="w-12 h-12 border-4 border-slate-100 border-t-primary rounded-full animate-spin" />
+          <p className="mt-4 text-sm text-slate-400 font-medium">加载数据中...</p>
         </div>
       ) : books.length === 0 ? (
         <motion.div 
           initial={{ opacity: 0, scale: 0.98 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="flex flex-col items-center justify-center py-10 md:py-12 bg-white rounded-lg border border-slate-200 border-dashed"
+          className="flex flex-col items-center justify-center py-20 bg-white rounded-lg border border-slate-200 border-dashed"
         >
-          <div className="w-10 h-10 bg-slate-50 rounded-lg flex items-center justify-center mb-2 border border-slate-100">
-            <BookOpen className="text-slate-300 w-5 h-5" />
+          <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mb-4 border border-slate-100">
+            <BookOpen className="text-slate-300 w-8 h-8" />
           </div>
-          <h3 className="text-sm font-bold text-slate-900 mb-0.5">书架空空如也</h3>
-          <p className="text-slate-500 text-[10px] mb-3">开始创作您的第一本魔法绘本吧</p>
-          <button className="btn-primary py-1.5 px-3 text-[10px] flex items-center gap-1">
-            <Plus className="w-3 h-3" />
-            立即创建
+          <h3 className="text-lg font-bold text-slate-900 mb-2">暂无绘本</h3>
+          <p className="text-slate-500 text-sm mb-6">还没有任何绘本数据，创建一个试试？</p>
+          <button className="btn-primary">
+            <Plus className="w-4 h-4" />
+            创建第一本绘本
           </button>
         </motion.div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
           <AnimatePresence mode="popLayout">
             {books.map((book, index) => {
               const status = statusConfigs[book.status || 'draft'];
@@ -287,93 +304,106 @@ export function BooksPage({ books, loading, adminApi, onRefresh, onPublish, onDe
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.02 }}
-                  className={`group magic-card p-2 flex flex-col h-full relative transition-all ${isSelected ? 'ring-2 ring-primary ring-inset bg-primary/5 border-primary/20' : ''}`}
+                  className={cn(
+                    "group relative flex flex-col bg-white rounded-md border transition-all duration-200 overflow-hidden",
+                    isSelected 
+                      ? "border-primary ring-1 ring-primary shadow-md z-10" 
+                      : "border-slate-200 hover:border-slate-300 hover:shadow-lg"
+                  )}
                 >
-                  <div className="flex items-center gap-2.5 mb-2 relative">
-                    {/* 多选框 */}
-                    <div 
+                  {/* 卡片头部：封面与状态 */}
+                  <div className="relative aspect-[16/9] overflow-hidden bg-slate-100 border-b border-slate-100">
+                     {/* 多选框 */}
+                     <div 
                       onClick={(e) => {
                         e.stopPropagation();
                         toggleSelect(book.id);
                       }}
                       className={cn(
-                        "absolute top-0.5 right-0.5 z-10 w-5 h-5 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer shadow-sm border",
+                        "absolute top-2 right-2 z-20 w-5 h-5 rounded border shadow-sm flex items-center justify-center cursor-pointer transition-all",
                         isSelected 
-                          ? "bg-primary border-primary scale-100" 
-                          : "bg-white border-slate-200 opacity-0 group-hover:opacity-100 scale-75 group-hover:scale-100"
+                          ? "bg-primary border-primary" 
+                          : "bg-white/90 border-slate-300 opacity-0 group-hover:opacity-100"
                       )}
                     >
-                      {isSelected ? (
-                        <Check className="w-3 h-3 text-white stroke-[3]" />
-                      ) : (
-                        <div className="w-2 h-2 rounded-full bg-slate-300" />
-                      )}
+                      {isSelected && <Check className="w-3.5 h-3.5 text-white" />}
                     </div>
 
-                    {/* 封面图 */}
-                    <div className="relative w-10 h-10 flex-shrink-0 overflow-hidden rounded-md bg-slate-100 border border-slate-200">
-                      {book.cover_url || book.coverImageUrl ? (
-                        <img 
-                          src={book.cover_url || book.coverImageUrl} 
-                          alt="" 
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-lg">📖</div>
-                      )}
-                    </div>
-
-                    {/* 核心信息 */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5 mb-0.5">
-                        <h3 className="text-xs font-black text-slate-900 truncate group-hover:text-primary transition-colors">
-                          {book.title}
-                        </h3>
+                    {book.cover_url || book.coverImageUrl ? (
+                      <img 
+                        src={book.cover_url || book.coverImageUrl} 
+                        alt="" 
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-slate-300 bg-slate-50">
+                        <BookOpen className="w-8 h-8 opacity-20" />
                       </div>
-                      <span className={`inline-flex px-1 py-0.5 rounded text-[8px] font-black items-center gap-0.5 shrink-0 border ${status.class} border-current/10`}>
-                        <StatusIcon className="w-2 h-2" />
+                    )}
+                    
+                    <div className="absolute bottom-2 left-2 right-2 flex justify-between items-end">
+                      <span className={cn(
+                        "px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shadow-sm flex items-center gap-1",
+                        status.class,
+                        "bg-white/95 backdrop-blur-sm border border-slate-100" // 统一使用白色背景+彩色文字
+                      )}>
+                        <div className={`w-1.5 h-1.5 rounded-full ${status.class.replace('bg-', 'bg-').replace('text-', 'bg-').split(' ')[1].replace('text-', 'bg-')}`} />
                         {status.label}
                       </span>
                     </div>
                   </div>
-                  
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-medium text-slate-400 mb-2 border-t border-slate-50 pt-1.5">
-                    <div className="flex items-center gap-1">
-                      <UserIcon className="w-2.5 h-2.5" />
-                      {book.child_name || book.childName || '宝贝'}
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <Tag className="w-2.5 h-2.5" />
-                      {book.theme || '主题'}
-                    </div>
-                    <div className="flex items-center gap-1 ml-auto">
-                      <Clock className="w-2.5 h-2.5" />
-                      {book.created_at ? new Date(book.created_at).toLocaleDateString() : '-'}
-                    </div>
-                  </div>
 
-                  {/* 操作按钮 */}
-                  <div className="flex items-center gap-1 mt-auto pt-1.5 border-t border-slate-100">
-                    {book.status !== 'published' && (
-                      <button
-                        onClick={() => onPublish(book.id)}
-                        className="flex-1 py-1 text-[10px] font-bold text-emerald-600 bg-emerald-50/50 rounded hover:bg-emerald-50 transition-colors border border-emerald-100"
-                      >
-                        发布
-                      </button>
-                    )}
-                    <button
-                      onClick={() => onEdit(book)}
-                      className="flex-1 py-1 text-[10px] font-bold text-primary bg-primary/5 rounded hover:bg-primary/10 transition-colors border border-primary/10"
-                    >
-                      编辑
-                    </button>
-                    <button
-                      onClick={() => onDelete(book.id)}
-                      className="p-1 text-rose-600 bg-rose-50/50 rounded hover:bg-rose-50 transition-colors border border-rose-100"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
+                  {/* 内容区域 */}
+                  <div className="p-3 flex-1 flex flex-col">
+                    <div className="flex items-start justify-between gap-2 mb-2">
+                      <h3 className="text-sm font-bold text-slate-900 line-clamp-1 group-hover:text-primary transition-colors" title={book.title}>
+                        {book.title || '未命名绘本'}
+                      </h3>
+                    </div>
+
+                    {/* 元数据网格 */}
+                    <div className="grid grid-cols-2 gap-2 text-[10px] text-slate-500 mb-3">
+                      <div className="flex items-center gap-1.5 bg-slate-50 p-1.5 rounded border border-slate-100">
+                        <UserIcon className="w-3 h-3 text-slate-400" />
+                        <span className="truncate">{book.child_name || book.childName || '-'}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 bg-slate-50 p-1.5 rounded border border-slate-100">
+                        <Tag className="w-3 h-3 text-slate-400" />
+                        <span className="truncate">{book.theme || '-'}</span>
+                      </div>
+                    </div>
+
+                    <div className="mt-auto flex items-center justify-between pt-3 border-t border-slate-50">
+                      <span className="text-[10px] text-slate-400 font-mono">
+                        {book.created_at ? new Date(book.created_at).toLocaleDateString() : '-'}
+                      </span>
+                      
+                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                         {book.status !== 'published' && (
+                          <button
+                            onClick={() => onPublish(book.id)}
+                            className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded transition-colors"
+                            title="发布"
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        <button
+                          onClick={() => onEdit(book)}
+                          className="p-1.5 text-blue-600 hover:bg-blue-50 rounded transition-colors"
+                          title="编辑"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => onDelete(book.id)}
+                          className="p-1.5 text-rose-600 hover:bg-rose-50 rounded transition-colors"
+                          title="删除"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </motion.div>
               );

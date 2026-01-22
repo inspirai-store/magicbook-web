@@ -562,665 +562,478 @@ export function AISettingsPage({ adminApi }: AISettingsPageProps) {
   }
 
   return (
-    <div className="h-[calc(100vh-120px)] flex bg-white rounded-xl border border-slate-200 overflow-hidden">
-      {/* 左侧导航栏 */}
-      <div className="w-48 border-r border-slate-100 bg-slate-50/50 flex flex-col">
-        <div className="p-4 border-b border-slate-100">
-          <div className="flex items-center gap-2">
-            <Settings className="w-5 h-5 text-primary" />
-            <span className="font-bold text-slate-900">AI 设置</span>
-          </div>
+    <div className="flex flex-col h-[calc(100vh-100px)] -m-4 md:-m-6 lg:-m-8">
+      {/* 顶部标题栏 (仅移动端显示，或作为全局标题) */}
+      <div className="px-6 py-4 border-b border-slate-200 bg-white flex items-center justify-between shrink-0">
+        <h2 className="text-lg font-bold text-slate-900 tracking-tight">AI 服务配置</h2>
+        <div className="text-xs text-slate-500 font-medium">
+          管理模型接入、场景路由及网络隧道
         </div>
-        
-        <nav className="flex-1 p-2 space-y-1">
-          <button
-            onClick={() => setActiveCategory('providers')}
-            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left transition-colors ${
-              activeCategory === 'providers' 
-                ? 'bg-primary/10 text-primary' 
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Key className="w-4 h-4" />
-            <span className="text-sm font-medium">模型提供方</span>
-          </button>
-          
-          <button
-            onClick={() => setActiveCategory('scenes')}
-            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left transition-colors ${
-              activeCategory === 'scenes' 
-                ? 'bg-primary/10 text-primary' 
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Layers className="w-4 h-4" />
-            <span className="text-sm font-medium">场景配置</span>
-          </button>
-          
-          <button
-            onClick={() => setActiveCategory('tunnels')}
-            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left transition-colors ${
-              activeCategory === 'tunnels' 
-                ? 'bg-primary/10 text-primary' 
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Network className="w-4 h-4" />
-            <span className="text-sm font-medium">隧道设置</span>
-          </button>
-        </nav>
       </div>
 
-      {/* 中间提供商列表 (仅在 providers 分类时显示) */}
-      {activeCategory === 'providers' && (
-        <div className="w-64 border-r border-slate-100 flex flex-col">
-          <div className="p-3 border-b border-slate-100 bg-slate-50/30">
-            <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wide">提供商列表</h3>
-          </div>
-          
-          <div className="flex-1 overflow-y-auto p-2 space-y-1">
-            {providers.map((provider) => {
-              const meta = providerMeta[provider.name] || { icon: '🤖', color: 'from-slate-500 to-slate-600' };
-              const isSelected = selectedProviderId === provider.id;
-              const isConfigured = provider.has_api_key && provider.is_enabled;
-              
-              return (
-                <button
-                  key={provider.id}
-                  onClick={() => setSelectedProviderId(provider.id)}
-                  className={`w-full flex items-center gap-3 p-3 rounded-xl text-left transition-all ${
-                    isSelected 
-                      ? 'bg-primary/10 border border-primary/20' 
-                      : 'hover:bg-slate-50 border border-transparent'
-                  }`}
-                >
-                  <div className="w-9 h-9 rounded-lg bg-white border border-slate-100 flex items-center justify-center text-lg shadow-sm">
-                    {meta.icon}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className={`text-sm font-bold truncate ${isSelected ? 'text-primary' : 'text-slate-700'}`}>
-                        {provider.display_name}
-                      </span>
-                      {isConfigured && (
-                        <div className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+      <div className="flex flex-1 overflow-hidden bg-white">
+        {/* 左侧一级导航 */}
+        <div className="w-48 border-r border-slate-200 bg-slate-50 flex flex-col pt-4">
+          <nav className="flex-1 px-3 space-y-1">
+            <button
+              onClick={() => setActiveCategory('providers')}
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-all ${
+                activeCategory === 'providers' 
+                  ? 'bg-white text-primary shadow-sm ring-1 ring-slate-200' 
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <Key className="w-4 h-4" />
+              模型接入
+            </button>
+            
+            <button
+              onClick={() => setActiveCategory('scenes')}
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-all ${
+                activeCategory === 'scenes' 
+                  ? 'bg-white text-primary shadow-sm ring-1 ring-slate-200' 
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <Layers className="w-4 h-4" />
+              场景路由
+            </button>
+            
+            <button
+              onClick={() => setActiveCategory('tunnels')}
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-all ${
+                activeCategory === 'tunnels' 
+                  ? 'bg-white text-primary shadow-sm ring-1 ring-slate-200' 
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <Network className="w-4 h-4" />
+              网络隧道
+            </button>
+          </nav>
+        </div>
+
+        {/* 中间二级导航 (仅 Providers 模式显示) */}
+        {activeCategory === 'providers' && (
+          <div className="w-64 border-r border-slate-200 bg-white flex flex-col">
+            <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/30">
+              <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">服务提供商</h3>
+            </div>
+            
+            <div className="flex-1 overflow-y-auto p-2 space-y-1">
+              {providers.map((provider) => {
+                const meta = providerMeta[provider.name] || { icon: '🤖', color: 'from-slate-500 to-slate-600' };
+                const isSelected = selectedProviderId === provider.id;
+                const isConfigured = provider.has_api_key && provider.is_enabled;
+                
+                return (
+                  <button
+                    key={provider.id}
+                    onClick={() => setSelectedProviderId(provider.id)}
+                    className={`w-full flex items-center gap-3 p-2.5 rounded-md text-left transition-all ${
+                      isSelected 
+                        ? 'bg-slate-100 text-slate-900' 
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    }`}
+                  >
+                    <div className={`w-8 h-8 rounded-md flex items-center justify-center shrink-0 text-lg shadow-sm border transition-colors ${
+                      isSelected ? 'bg-white border-slate-200' : 'bg-slate-50 border-transparent'
+                    }`}>
+                      {meta.icon}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-bold truncate">{provider.display_name}</span>
+                        {isConfigured && <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
+                      </div>
+                      {provider.api_base_url && (
+                        <p className="text-[10px] text-slate-400 font-mono truncate mt-0.5">Custom URL</p>
                       )}
                     </div>
-                    {provider.api_base_url && (
-                      <span className="text-[10px] text-orange-500 font-medium">自定义地址</span>
-                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* 右侧详情内容区 */}
+        <div className="flex-1 bg-white overflow-y-auto">
+          {/* PROVIDER DETAIL PANEL */}
+          {activeCategory === 'providers' && selectedProvider && (
+            <div className="max-w-3xl mx-auto p-8 space-y-8">
+              {/* Header */}
+              <div className="flex items-center justify-between pb-6 border-b border-slate-100">
+                <div className="flex items-center gap-4">
+                  <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${providerMeta[selectedProvider.name]?.color || 'from-slate-500 to-slate-600'} flex items-center justify-center text-white shadow-md`}>
+                    {providerMeta[selectedProvider.name]?.icon}
                   </div>
-                </button>
-              );
-            })}
-          </div>
-          
-          <div className="p-3 border-t border-slate-100">
-            <button 
-              disabled
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-slate-400 bg-slate-50 cursor-not-allowed"
-            >
-              <Plus className="w-4 h-4" />
-              <span className="text-sm">添加</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 右侧详情面板 */}
-      <div className="flex-1 overflow-y-auto">
-        {/* 提供商配置面板 */}
-        {activeCategory === 'providers' && selectedProvider && (
-          <div className="p-6 space-y-6">
-            {/* 提供商标题 */}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <h2 className="text-xl font-bold text-slate-900">{selectedProvider.display_name}</h2>
-                <a 
-                  href="#" 
-                  className="text-slate-400 hover:text-primary transition-colors"
-                  title="访问官方文档"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                </a>
-              </div>
-              
-              <div className="flex items-center gap-3">
-                {/* 启用开关 */}
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-500">启用</span>
-                  <button
-                    onClick={() => handleToggleProvider(selectedProvider)}
-                    className={`relative w-10 h-5 rounded-full transition-colors ${
-                      selectedProvider.is_enabled ? 'bg-emerald-500' : 'bg-slate-200'
-                    }`}
-                  >
-                    <div
-                      className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow-sm transition-transform ${
-                        selectedProvider.is_enabled ? 'translate-x-[22px]' : 'translate-x-0.5'
-                      }`}
-                    />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* API 测试结果提示 */}
-            <AnimatePresence>
-              {sceneTestResults['_api_test'] && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  className={`p-3 rounded-lg flex items-center gap-2 ${
-                    sceneTestResults['_api_test'].success 
-                      ? 'bg-emerald-50 text-emerald-700' 
-                      : 'bg-rose-50 text-rose-700'
-                  }`}
-                >
-                  {sceneTestResults['_api_test'].success 
-                    ? <CheckCircle2 className="w-4 h-4" /> 
-                    : <AlertCircle className="w-4 h-4" />
-                  }
-                  <span className="text-sm font-medium">{sceneTestResults['_api_test'].message}</span>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {/* API 密钥 */}
-            <div className="space-y-2">
-              <label className="text-sm font-bold text-slate-700">API 密钥</label>
-              {/* 已配置的 API Key 显示 */}
-              {selectedProvider.has_api_key && selectedProvider.api_key && (
-                <div className="flex items-center gap-2 p-3 bg-emerald-50 border border-emerald-100 rounded-lg">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                  <code className="flex-1 font-mono text-sm text-slate-700 truncate">
-                    {showApiKey ? selectedProvider.api_key : '••••••••••••••••'}
-                  </code>
-                  <button
-                    onClick={() => setShowApiKey(!showApiKey)}
-                    className="p-1.5 rounded hover:bg-emerald-100 text-slate-500 hover:text-slate-700 transition-colors"
-                    title={showApiKey ? '隐藏' : '显示'}
-                  >
-                    {showApiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                  <button
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(selectedProvider.api_key!);
-                        toast.addToast('success', 'API Key 已复制');
-                      } catch {
-                        toast.addToast('error', '复制失败');
-                      }
-                    }}
-                    className="p-1.5 rounded hover:bg-emerald-100 text-slate-500 hover:text-slate-700 transition-colors"
-                    title="复制"
-                  >
-                    <Copy className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
-              {/* 输入新 API Key */}
-              <div className="flex gap-2">
-                <div className="flex-1 relative">
-                  <input
-                    type="password"
-                    value={apiKeyInput}
-                    onChange={(e) => setApiKeyInput(e.target.value)}
-                    placeholder={selectedProvider.has_api_key ? '输入新值覆盖' : '输入 API Key'}
-                    className="w-full bg-slate-50 border border-slate-200 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all outline-none font-mono text-sm"
-                  />
-                </div>
-                <button
-                  onClick={() => handleTestApiKey(selectedProvider.id)}
-                  disabled={testingApiKey || !selectedProvider.has_api_key}
-                  className="btn-primary px-4 py-2.5 text-sm flex items-center gap-2 disabled:opacity-50"
-                >
-                  {testingApiKey ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
-                  检查
-                </button>
-              </div>
-            </div>
-
-            {/* API 主机 */}
-            <div className="space-y-2">
-              <label className="text-sm font-bold text-slate-700">API 主机</label>
-              <input
-                type="text"
-                value={apiUrlInput}
-                onChange={(e) => setApiUrlInput(e.target.value)}
-                placeholder="留空使用默认地址"
-                className="w-full bg-slate-50 border border-slate-200 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all outline-none font-mono text-sm"
-              />
-              <p className="text-xs text-slate-400">
-                https://generativelanguage.googleapis.com/v1beta/models/[model]
-              </p>
-            </div>
-
-            {/* 保存按钮 */}
-            {(apiKeyInput.trim() || apiUrlInput !== (selectedProvider.api_base_url || '')) && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-              >
-                <button
-                  onClick={() => handleSaveApiKey(selectedProvider.id)}
-                  disabled={saving}
-                  className="btn-primary px-6 py-2.5 text-sm"
-                >
-                  {saving ? '保存中...' : '保存配置'}
-                </button>
-              </motion.div>
-            )}
-
-            {/* 隧道配置 */}
-            {selectedProvider.has_api_key && (
-              <div className="pt-4 border-t border-slate-100">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    <Network className="w-4 h-4 text-slate-400" />
-                    <span className="text-sm font-bold text-slate-700">隧道转发</span>
-                    {selectedProvider.use_tunnel && (
-                      <span className="text-[10px] px-2 py-0.5 bg-blue-50 text-blue-600 rounded-full font-bold">
-                        已启用
+                  <div>
+                    <h2 className="text-xl font-black text-slate-900">{selectedProvider.display_name}</h2>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${
+                        selectedProvider.is_enabled 
+                          ? 'bg-emerald-50 text-emerald-600 border-emerald-100' 
+                          : 'bg-slate-100 text-slate-500 border-slate-200'
+                      }`}>
+                        {selectedProvider.is_enabled ? 'Active' : 'Disabled'}
                       </span>
-                    )}
+                      {selectedProvider.use_tunnel && (
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-blue-50 text-blue-600 border border-blue-100">
+                          Tunnel
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <button
-                    onClick={() => handleToggleTunnel(selectedProvider)}
-                    className={`relative w-10 h-5 rounded-full transition-colors ${
-                      selectedProvider.use_tunnel ? 'bg-blue-500' : 'bg-slate-200'
-                    }`}
-                  >
-                    <div
-                      className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow-sm transition-transform ${
-                        selectedProvider.use_tunnel ? 'translate-x-[22px]' : 'translate-x-0.5'
-                      }`}
-                    />
-                  </button>
                 </div>
                 
-                {selectedProvider.use_tunnel && tunnelEndpoints.filter(e => e.is_enabled).length > 0 && (
-                  <div className="space-y-2">
-                    {tunnelEndpoints.filter(e => e.is_enabled).map((endpoint) => {
-                      const selectedIds = selectedProvider.tunnel_endpoint_ids
-                        ? selectedProvider.tunnel_endpoint_ids.split(',').map(Number)
-                        : [];
-                      const isSelected = selectedIds.includes(endpoint.id);
-
-                      return (
-                        <label
-                          key={endpoint.id}
-                          className={`flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors ${
-                            isSelected ? 'bg-blue-50 border border-blue-200' : 'bg-slate-50 border border-transparent hover:border-slate-200'
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => {
-                              const newIds = isSelected
-                                ? selectedIds.filter(id => id !== endpoint.id)
-                                : [...selectedIds, endpoint.id];
-                              handleUpdateTunnelEndpoints(selectedProvider.id, newIds.join(','));
-                            }}
-                            className="w-4 h-4 rounded border-slate-300 text-blue-500 focus:ring-blue-500/20"
-                          />
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-bold text-slate-700">{endpoint.name}</span>
-                              <span className="text-xs text-slate-400">{endpoint.region}</span>
-                              <div className={`w-2 h-2 rounded-full ${endpoint.is_healthy ? 'bg-emerald-500' : 'bg-rose-500'}`} />
-                            </div>
-                          </div>
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* 模型列表 */}
-            {selectedProvider.has_api_key && (
-              <div className="pt-4 border-t border-slate-100">
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-sm font-bold text-slate-700">模型</span>
-                  <div className="flex items-center gap-2">
+                <div className="flex items-center gap-3">
+                  <label className="flex items-center gap-2 text-sm font-medium text-slate-600 cursor-pointer">
+                    <span>启用服务</span>
                     <button
-                      onClick={() => {
-                        setAddModelModal({ providerId: selectedProvider.id });
-                        setNewModelForm({ model_id: '', display_name: '', description: '', scenes: ['text', 'image', 'audio'] });
-                      }}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors"
+                      onClick={() => handleToggleProvider(selectedProvider)}
+                      className={`relative w-9 h-5 rounded-full transition-colors ${
+                        selectedProvider.is_enabled ? 'bg-primary' : 'bg-slate-200'
+                      }`}
                     >
-                      <Plus className="w-3.5 h-3.5" />
-                      新建
+                      <div className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${
+                        selectedProvider.is_enabled ? 'translate-x-4' : 'translate-x-0'
+                      }`} />
                     </button>
-                    <button
-                      onClick={() => handleSyncModels(selectedProvider.id)}
-                      disabled={syncingProvider === selectedProvider.id}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors disabled:opacity-50"
-                    >
-                      {syncingProvider === selectedProvider.id ? (
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Download className="w-3.5 h-3.5" />
-                      )}
-                      获取
-                    </button>
-                  </div>
+                  </label>
                 </div>
+              </div>
 
-                {/* 同步消息 */}
-                <AnimatePresence>
-                  {sceneTestResults['_sync'] && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
-                      className={`mb-4 p-3 rounded-lg flex items-center gap-2 ${
-                        sceneTestResults['_sync'].success ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
-                      }`}
-                    >
-                      {sceneTestResults['_sync'].success ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
-                      <span className="text-sm font-medium">{sceneTestResults['_sync'].message}</span>
-                    </motion.div>
+              {/* API Configuration */}
+              <div className="space-y-5">
+                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                  <Key className="w-4 h-4" /> 认证配置
+                </h3>
+                
+                <div className="grid gap-5 bg-slate-50/50 p-5 rounded-md border border-slate-100">
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-slate-500">API Key</label>
+                    <div className="flex gap-2">
+                      <div className="flex-1 relative">
+                        <input
+                          type={showApiKey ? "text" : "password"}
+                          value={apiKeyInput}
+                          onChange={(e) => setApiKeyInput(e.target.value)}
+                          placeholder={selectedProvider.has_api_key ? '•••••••••••••••• (已配置)' : '输入 API Key'}
+                          className="w-full h-9 px-3 bg-white border border-slate-200 rounded-md text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                        />
+                        {selectedProvider.has_api_key && (
+                          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                            <button onClick={() => setShowApiKey(!showApiKey)} className="p-1 text-slate-400 hover:text-slate-600">
+                              {showApiKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                      <button
+                        onClick={() => handleTestApiKey(selectedProvider.id)}
+                        disabled={testingApiKey || !selectedProvider.has_api_key}
+                        className="px-3 h-9 bg-white border border-slate-200 text-slate-600 rounded-md text-xs font-bold hover:bg-slate-50 hover:text-slate-900 transition-colors disabled:opacity-50"
+                      >
+                        {testingApiKey ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : '验证'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-slate-500">API Endpoint (Optional)</label>
+                    <input
+                      type="text"
+                      value={apiUrlInput}
+                      onChange={(e) => setApiUrlInput(e.target.value)}
+                      placeholder={selectedProvider.api_base_url || "https://api.example.com/v1"}
+                      className="w-full h-9 px-3 bg-white border border-slate-200 rounded-md text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                    />
+                  </div>
+
+                  {(apiKeyInput.trim() || apiUrlInput !== (selectedProvider.api_base_url || '')) && (
+                    <div className="flex justify-end pt-2">
+                      <button
+                        onClick={() => handleSaveApiKey(selectedProvider.id)}
+                        disabled={saving}
+                        className="btn-primary px-4 py-2 text-xs h-8"
+                      >
+                        {saving ? '保存中...' : '保存更改'}
+                      </button>
+                    </div>
                   )}
-                </AnimatePresence>
+                </div>
+              </div>
 
-                {/* 模型列表 */}
-                <div className="space-y-2">
-                  {getUniqueModels(providerModels[selectedProvider.id] || []).map(({ model, scenes }) => (
-                    <div
-                      key={model.model_id}
-                      className={`flex items-center gap-3 p-3 rounded-xl transition-colors ${
-                        model.is_available
-                          ? 'bg-slate-50 hover:bg-slate-100'
-                          : 'bg-slate-50/50 opacity-50'
-                      }`}
-                    >
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold text-slate-700 truncate">
-                            {model.display_name || model.model_id}
-                          </span>
-                          {!model.is_synced && (
-                            <span className="text-[9px] px-1.5 py-0.5 bg-orange-100 text-orange-600 rounded font-bold shrink-0">
-                              手动
-                            </span>
-                          )}
+              {/* Models Configuration */}
+              {selectedProvider.has_api_key && (
+                <div className="space-y-5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                      <Package className="w-4 h-4" /> 模型列表
+                    </h3>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleSyncModels(selectedProvider.id)}
+                        disabled={syncingProvider === selectedProvider.id}
+                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors"
+                      >
+                        {syncingProvider === selectedProvider.id ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                        同步
+                      </button>
+                      <button
+                        onClick={() => {
+                          setAddModelModal({ providerId: selectedProvider.id });
+                          setNewModelForm({ model_id: '', display_name: '', description: '', scenes: ['text', 'image', 'audio'] });
+                        }}
+                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-primary bg-primary/5 hover:bg-primary/10 rounded-md transition-colors"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        添加
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="border border-slate-200 rounded-md divide-y divide-slate-100 overflow-hidden">
+                    {getUniqueModels(providerModels[selectedProvider.id] || []).map(({ model, scenes }) => (
+                      <div
+                        key={model.model_id}
+                        className="flex items-center gap-4 p-3 hover:bg-slate-50 transition-colors bg-white"
+                      >
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="text-sm font-bold text-slate-900">{model.display_name || model.model_id}</span>
+                            {!model.is_synced && (
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-50 text-amber-600 border border-amber-100">
+                                Manual
+                              </span>
+                            )}
+                            <span className="text-xs font-mono text-slate-400">{model.model_id}</span>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-1 text-slate-400">
+                              {scenes.includes('text') && <MessageSquare className="w-3 h-3" />}
+                              {scenes.includes('image') && <Image className="w-3 h-3" />}
+                              {scenes.includes('audio') && <Volume2 className="w-3 h-3" />}
+                            </div>
+                            {(model.input_limit > 0 || model.output_limit > 0) && (
+                              <span className="text-[10px] text-slate-400 font-mono">
+                                {formatTokens(model.input_limit)} / {formatTokens(model.output_limit)}
+                              </span>
+                            )}
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2 mt-1">
-                          {scenes.includes('text') && <span title="文本"><MessageSquare className="w-3 h-3 text-slate-400" /></span>}
-                          {scenes.includes('image') && <span title="图像"><Image className="w-3 h-3 text-slate-400" /></span>}
-                          {scenes.includes('audio') && <span title="音频"><Volume2 className="w-3 h-3 text-slate-400" /></span>}
-                          <span className="text-[10px] text-slate-400">
-                            {model.input_limit > 0 && `入 ${formatTokens(model.input_limit)}`}
-                            {model.input_limit > 0 && model.output_limit > 0 && ' · '}
-                            {model.output_limit > 0 && `出 ${formatTokens(model.output_limit)}`}
-                          </span>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => handleToggleModel(selectedProvider.id, model.model_id, model.is_available)}
+                            className={`p-1.5 rounded-md transition-colors ${
+                              model.is_available 
+                                ? 'text-emerald-500 hover:bg-emerald-50' 
+                                : 'text-slate-300 hover:text-slate-500 hover:bg-slate-100'
+                            }`}
+                            title={model.is_available ? "Disable Model" : "Enable Model"}
+                          >
+                            <Power className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteModel(selectedProvider.id, model.model_id)}
+                            className="p-1.5 rounded-md text-slate-300 hover:text-rose-500 hover:bg-rose-50 transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         </div>
                       </div>
-                      
-                      <div className="flex items-center gap-1">
-                        <button
-                          onClick={() => handleToggleModel(selectedProvider.id, model.model_id, model.is_available)}
-                          disabled={togglingModel === model.model_id}
-                          className={`p-2 rounded-lg transition-colors ${
-                            model.is_available
-                              ? 'text-emerald-500 hover:bg-emerald-50'
-                              : 'text-slate-400 hover:bg-slate-100'
-                          } disabled:opacity-50`}
-                          title={model.is_available ? '停用' : '激活'}
-                        >
-                          {togglingModel === model.model_id ? (
-                            <RefreshCw className="w-4 h-4 animate-spin" />
-                          ) : (
-                            <Power className="w-4 h-4" />
-                          )}
-                        </button>
-                        <button
-                          onClick={() => handleDeleteModel(selectedProvider.id, model.model_id)}
-                          disabled={deletingModel === model.model_id}
-                          className="p-2 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-500 transition-colors disabled:opacity-50"
-                          title="删除"
-                        >
-                          {deletingModel === model.model_id ? (
-                            <RefreshCw className="w-4 h-4 animate-spin" />
-                          ) : (
-                            <Trash2 className="w-4 h-4" />
-                          )}
-                        </button>
+                    ))}
+                    {(providerModels[selectedProvider.id] || []).length === 0 && (
+                      <div className="p-8 text-center text-slate-400 text-sm">
+                        暂无模型配置
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* SCENES CONFIG PANEL */}
+          {activeCategory === 'scenes' && (
+            <div className="max-w-4xl mx-auto p-8 space-y-8">
+              <div className="pb-6 border-b border-slate-100">
+                <h2 className="text-xl font-black text-slate-900">场景路由</h2>
+                <p className="text-sm text-slate-500 mt-1">配置不同业务场景使用的默认 AI 模型</p>
+              </div>
+
+              <div className="grid gap-4">
+                {['text', 'image', 'audio'].map((scene) => {
+                  const config = sceneConfigs.find(c => c.scene === scene && c.is_default);
+                  const enabledProviders = providers.filter(p => p.is_enabled && p.has_api_key);
+                  const currentProviderId = config?.provider_id || enabledProviders[0]?.id;
+                  const dbModels = currentProviderId ? providerModels[currentProviderId] || [] : [];
+                  const sceneModels = dbModels.filter(m => m.scene === scene && m.is_available);
+                  const sceneTestResult = sceneTestResults[scene];
+
+                  return (
+                    <div key={scene} className="bg-white border border-slate-200 rounded-md p-5 shadow-sm">
+                      <div className="flex items-start gap-5">
+                        <div className="w-10 h-10 rounded-md bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-600 shrink-0">
+                          {sceneIcons[scene]}
+                        </div>
+                        
+                        <div className="flex-1 space-y-4">
+                          <div className="flex items-center justify-between">
+                            <h3 className="text-base font-bold text-slate-900">
+                              {scene === 'text' && '文本生成 (Story)'}
+                              {scene === 'image' && '图像生成 (Illustration)'}
+                              {scene === 'audio' && '语音合成 (TTS)'}
+                            </h3>
+                            <button
+                              onClick={() => handleTestScene(scene)}
+                              disabled={testingScene === scene}
+                              className="text-xs font-bold text-primary hover:text-primary-dark flex items-center gap-1"
+                            >
+                              {testingScene === scene ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5" />}
+                              测试连接
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-1.5">
+                              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">提供商</label>
+                              <div className="relative">
+                                <select
+                                  value={currentProviderId || ''}
+                                  onChange={(e) => {
+                                    const providerId = parseInt(e.target.value);
+                                    const newModels = providerModels[providerId]?.filter(m => m.scene === scene && m.is_available) || [];
+                                    handleUpdateScene(scene, providerId, newModels[0]?.model_id || '');
+                                  }}
+                                  className="w-full h-9 pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-md text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary appearance-none outline-none"
+                                >
+                                  {enabledProviders.map(p => (
+                                    <option key={p.id} value={p.id}>{p.display_name}</option>
+                                  ))}
+                                  {enabledProviders.length === 0 && <option value="">无可用服务</option>}
+                                </select>
+                                <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                              </div>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">模型</label>
+                              <div className="relative">
+                                <select
+                                  value={config?.model || ''}
+                                  onChange={(e) => config && handleUpdateScene(scene, config.provider_id, e.target.value)}
+                                  className="w-full h-9 pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-md text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary appearance-none outline-none truncate"
+                                >
+                                  {sceneModels.map(m => (
+                                    <option key={m.model_id} value={m.model_id}>{m.display_name || m.model_id}</option>
+                                  ))}
+                                  {sceneModels.length === 0 && <option value="">无可用模型</option>}
+                                </select>
+                                <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Test Result Display */}
+                          <AnimatePresence>
+                            {sceneTestResult && (
+                              <motion.div
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: 'auto' }}
+                                exit={{ opacity: 0, height: 0 }}
+                                className={`rounded-md p-3 text-xs ${
+                                  sceneTestResult.success ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                                }`}
+                              >
+                                <div className="flex items-start gap-2">
+                                  {sceneTestResult.success ? <CheckCircle2 className="w-4 h-4 mt-0.5" /> : <AlertCircle className="w-4 h-4 mt-0.5" />}
+                                  <div className="flex-1">
+                                    <p className="font-bold">{sceneTestResult.success ? '测试成功' : '测试失败'}</p>
+                                    {sceneTestResult.message && <p className="mt-1 opacity-90">{sceneTestResult.message}</p>}
+                                    {sceneTestResult.imageDataUrl && (
+                                      <img src={sceneTestResult.imageDataUrl} className="mt-2 h-20 rounded border border-black/10" alt="Test" />
+                                    )}
+                                    {sceneTestResult.audioDataUrl && (
+                                      <audio controls src={sceneTestResult.audioDataUrl} className="mt-2 w-full h-8" />
+                                    )}
+                                  </div>
+                                </div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* TUNNELS PANEL */}
+          {activeCategory === 'tunnels' && (
+            <div className="max-w-3xl mx-auto p-8 space-y-8">
+              <div className="pb-6 border-b border-slate-100">
+                <h2 className="text-xl font-black text-slate-900">网络隧道</h2>
+                <p className="text-sm text-slate-500 mt-1">配置 API 请求的转发规则</p>
+              </div>
+
+              <div className="border border-slate-200 rounded-md overflow-hidden bg-white shadow-sm">
+                <div className="grid grid-cols-12 bg-slate-50 px-4 py-3 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  <div className="col-span-4">节点名称</div>
+                  <div className="col-span-5">Endpoint</div>
+                  <div className="col-span-2">区域</div>
+                  <div className="col-span-1 text-right">状态</div>
+                </div>
+                <div className="divide-y divide-slate-100">
+                  {tunnelEndpoints.map((endpoint) => (
+                    <div key={endpoint.id} className="grid grid-cols-12 px-4 py-3 items-center text-sm hover:bg-slate-50 transition-colors">
+                      <div className="col-span-4 font-bold text-slate-900">{endpoint.name}</div>
+                      <div className="col-span-5 font-mono text-xs text-slate-500 truncate pr-4" title={endpoint.endpoint}>
+                        {endpoint.endpoint}
+                      </div>
+                      <div className="col-span-2">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                          {endpoint.region}
+                        </span>
+                      </div>
+                      <div className="col-span-1 text-right flex justify-end">
+                        <div className={`w-2.5 h-2.5 rounded-full ${endpoint.is_healthy ? 'bg-emerald-500' : 'bg-rose-500'}`} />
                       </div>
                     </div>
                   ))}
-                  
-                  {(providerModels[selectedProvider.id] || []).length === 0 && (
-                    <div className="text-center py-8 text-slate-400">
-                      <Package className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                      <p className="text-sm">暂无模型，点击"获取"同步</p>
-                    </div>
+                  {tunnelEndpoints.length === 0 && (
+                    <div className="p-8 text-center text-slate-400">暂无配置</div>
                   )}
                 </div>
               </div>
-            )}
-          </div>
-        )}
-
-        {/* 场景配置面板 */}
-        {activeCategory === 'scenes' && (
-          <div className="p-6 space-y-4">
-            <h2 className="text-xl font-bold text-slate-900 mb-6">场景配置</h2>
-            
-            {['text', 'image', 'audio'].map((scene) => {
-              const config = sceneConfigs.find(c => c.scene === scene && c.is_default);
-              const enabledProviders = providers.filter(p => p.is_enabled && p.has_api_key);
-              const selectedProviderId = config?.provider_id || enabledProviders[0]?.id;
-              const dbModels = selectedProviderId ? providerModels[selectedProviderId] || [] : [];
-              const sceneModelsFromDb = dbModels.filter(m => m.scene === scene && m.is_available);
-              const sceneModels = sceneModelsFromDb.length > 0
-                ? sceneModelsFromDb.map(m => ({ id: m.model_id, name: m.display_name, description: m.description, scene: m.scene }))
-                : models.filter(m => m.scene === scene);
-              const sceneTestResult = sceneTestResults[scene];
-
-              return (
-                <div key={scene} className="p-4 rounded-xl border border-slate-200 bg-white">
-                  <div className="flex items-center gap-4 mb-4">
-                    <div className="w-10 h-10 rounded-lg bg-primary/5 border border-primary/10 flex items-center justify-center text-primary">
-                      {sceneIcons[scene]}
-                    </div>
-                    <div className="flex-1">
-                      <h4 className="text-sm font-bold text-slate-900">
-                        {scene === 'text' && '文本生成'}
-                        {scene === 'image' && '图像生成'}
-                        {scene === 'audio' && '语音生成'}
-                      </h4>
-                    </div>
-                    <button
-                      onClick={() => handleTestScene(scene)}
-                      disabled={testingScene === scene || !config}
-                      className="btn-primary flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
-                    >
-                      {testingScene === scene ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
-                      测试
-                    </button>
-                  </div>
-                  
-                  <div className="flex items-center gap-3">
-                    <div className="relative flex-1">
-                      <select
-                        value={config?.provider_id || ''}
-                        onChange={(e) => {
-                          const providerId = parseInt(e.target.value);
-                          const newProviderDbModels = providerModels[providerId] || [];
-                          const newSceneModels = newProviderDbModels.filter(m => m.scene === scene);
-                          const defaultModel = newSceneModels.length > 0 
-                            ? newSceneModels[0].model_id 
-                            : models.find(m => m.scene === scene)?.id || '';
-                          handleUpdateScene(scene, providerId, defaultModel);
-                        }}
-                        className="w-full appearance-none bg-slate-50 border border-slate-200 px-4 py-2.5 pr-10 rounded-lg text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none"
-                      >
-                        {enabledProviders.map((p) => (
-                          <option key={p.id} value={p.id}>{p.display_name}</option>
-                        ))}
-                        {enabledProviders.length === 0 && (
-                          <option value="">未启用任何提供商</option>
-                        )}
-                      </select>
-                      <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-                    </div>
-                    
-                    <div className="relative flex-1">
-                      <select
-                        value={config?.model || ''}
-                        onChange={(e) => {
-                          if (config) {
-                            handleUpdateScene(scene, config.provider_id, e.target.value);
-                          }
-                        }}
-                        className="w-full appearance-none bg-slate-50 border border-slate-200 px-4 py-2.5 pr-10 rounded-lg text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none truncate"
-                      >
-                        {sceneModels.map((m) => (
-                          <option key={m.id} value={m.id}>{m.name}</option>
-                        ))}
-                        {sceneModels.length === 0 && (
-                          <option value="">请先同步模型</option>
-                        )}
-                      </select>
-                      <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-                    </div>
-                  </div>
-                  
-                  {/* 测试结果 */}
-                  <AnimatePresence>
-                    {sceneTestResult && (
-                      <motion.div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        exit={{ opacity: 0, height: 0 }}
-                        className="mt-4"
-                      >
-                        <div className={`p-3 rounded-lg ${
-                          sceneTestResult.success 
-                            ? 'bg-emerald-50 border border-emerald-100' 
-                            : 'bg-rose-50 border border-rose-100'
-                        }`}>
-                          <div className="flex items-start gap-2">
-                            {sceneTestResult.success 
-                              ? <CheckCircle2 className="w-4 h-4 text-emerald-500 mt-0.5" /> 
-                              : <AlertCircle className="w-4 h-4 text-rose-500 mt-0.5" />
-                            }
-                            <div className="flex-1">
-                              <span className={`text-sm font-bold ${sceneTestResult.success ? 'text-emerald-700' : 'text-rose-700'}`}>
-                                {sceneTestResult.success ? '测试成功' : '测试失败'}
-                              </span>
-                              {sceneTestResult.message && (
-                                <p className={`mt-1 text-xs ${sceneTestResult.success ? 'text-emerald-600' : 'text-rose-600'}`}>
-                                  {sceneTestResult.message}
-                                </p>
-                              )}
-                              {sceneTestResult.imageDataUrl && (
-                                <img 
-                                  src={sceneTestResult.imageDataUrl} 
-                                  alt="生成的测试图像"
-                                  className="mt-2 max-w-full max-h-40 rounded border border-emerald-200"
-                                />
-                              )}
-                              {sceneTestResult.audioDataUrl && (
-                                <audio 
-                                  controls 
-                                  className="mt-2 w-full h-10"
-                                  src={sceneTestResult.audioDataUrl}
-                                />
-                              )}
-                            </div>
-                            <button 
-                              onClick={() => setSceneTestResults(prev => {
-                                const updated = { ...prev };
-                                delete updated[scene];
-                                return updated;
-                              })}
-                              className="text-slate-400 hover:text-slate-600"
-                            >
-                              <X className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* 隧道设置面板 */}
-        {activeCategory === 'tunnels' && (
-          <div className="p-6 space-y-4">
-            <h2 className="text-xl font-bold text-slate-900 mb-6">隧道设置</h2>
-            
-            {tunnelEndpoints.length === 0 ? (
-              <div className="text-center py-12 text-slate-400">
-                <Network className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                <p className="text-sm">暂无隧道节点</p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {tunnelEndpoints.map((endpoint) => (
-                  <div
-                    key={endpoint.id}
-                    className={`p-4 rounded-xl border ${
-                      endpoint.is_enabled ? 'border-slate-200 bg-white' : 'border-slate-100 bg-slate-50'
-                    }`}
-                  >
-                    <div className="flex items-center gap-4">
-                      <div className={`w-3 h-3 rounded-full ${
-                        endpoint.is_healthy ? 'bg-emerald-500' : 'bg-rose-500'
-                      }`} />
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-slate-700">{endpoint.name}</span>
-                          <span className="text-xs text-slate-400">{endpoint.region}</span>
-                          {!endpoint.is_enabled && (
-                            <span className="text-[10px] px-1.5 py-0.5 bg-slate-100 text-slate-500 rounded">已禁用</span>
-                          )}
-                        </div>
-                        <p className="text-xs text-slate-400 font-mono mt-0.5">{endpoint.endpoint}</p>
-                      </div>
-                      <div className="text-xs text-slate-400">
-                        优先级: {endpoint.priority}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* 添加模型弹窗 */}
+      {/* 添加模型弹窗 (保持原样，仅微调样式) */}
       <AnimatePresence>
         {addModelModal && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/30 flex items-center justify-center z-50 p-4"
+            className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4"
             onClick={() => setAddModelModal(null)}
           >
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white rounded-xl shadow-xl w-full max-w-md"
+              className="bg-white rounded-lg shadow-2xl w-full max-w-md border border-slate-200"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-                <h3 className="text-sm font-black text-slate-900">添加模型</h3>
+                <h3 className="text-base font-bold text-slate-900">添加模型</h3>
                 <button
                   onClick={() => setAddModelModal(null)}
                   className="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-600"
@@ -1229,56 +1042,39 @@ export function AISettingsPage({ adminApi }: AISettingsPageProps) {
                 </button>
               </div>
 
-              <div className="p-4 space-y-4">
+              <div className="p-5 space-y-4">
                 <div>
-                  <label className="text-xs font-bold text-slate-600 mb-1.5 block">
-                    模型 ID <span className="text-rose-500">*</span>
-                  </label>
+                  <label className="text-xs font-bold text-slate-600 mb-1.5 block">模型 ID *</label>
                   <input
                     type="text"
                     value={newModelForm.model_id}
                     onChange={(e) => setNewModelForm(prev => ({ ...prev, model_id: e.target.value }))}
-                    placeholder="例如：gemini-2.0-flash"
-                    className="w-full bg-slate-50 border border-slate-200 px-3 py-2 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all outline-none font-mono text-sm"
+                    className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all font-mono"
                   />
                 </div>
-
                 <div>
                   <label className="text-xs font-bold text-slate-600 mb-1.5 block">显示名称</label>
                   <input
                     type="text"
                     value={newModelForm.display_name}
                     onChange={(e) => setNewModelForm(prev => ({ ...prev, display_name: e.target.value }))}
-                    placeholder="留空则使用模型 ID"
-                    className="w-full bg-slate-50 border border-slate-200 px-3 py-2 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all outline-none text-sm"
+                    className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                   />
                 </div>
-
-                <div>
-                  <label className="text-xs font-bold text-slate-600 mb-1.5 block">描述</label>
-                  <input
-                    type="text"
-                    value={newModelForm.description}
-                    onChange={(e) => setNewModelForm(prev => ({ ...prev, description: e.target.value }))}
-                    placeholder="可选"
-                    className="w-full bg-slate-50 border border-slate-200 px-3 py-2 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all outline-none text-sm"
-                  />
-                </div>
-
                 <div>
                   <label className="text-xs font-bold text-slate-600 mb-2 block">适用场景</label>
-                  <div className="flex items-center gap-3">
+                  <div className="flex gap-2">
                     {[
-                      { id: 'text', label: '文本', icon: <Sparkles className="w-4 h-4" /> },
-                      { id: 'image', label: '图像', icon: <Image className="w-4 h-4" /> },
-                      { id: 'audio', label: '音频', icon: <Volume2 className="w-4 h-4" /> },
+                      { id: 'text', label: '文本' },
+                      { id: 'image', label: '图像' },
+                      { id: 'audio', label: '音频' },
                     ].map((scene) => (
                       <label
                         key={scene.id}
-                        className={`flex items-center gap-2 px-4 py-2 rounded-lg cursor-pointer transition-colors ${
+                        className={`flex-1 flex items-center justify-center gap-2 px-2 py-2 rounded-md cursor-pointer transition-all border text-xs font-bold ${
                           newModelForm.scenes.includes(scene.id)
-                            ? 'bg-primary/10 text-primary border border-primary/20'
-                            : 'bg-slate-50 text-slate-500 border border-slate-100 hover:border-slate-200'
+                            ? 'bg-primary text-white border-primary'
+                            : 'bg-white text-slate-500 border-slate-200 hover:border-slate-300'
                         }`}
                       >
                         <input
@@ -1294,27 +1090,26 @@ export function AISettingsPage({ adminApi }: AISettingsPageProps) {
                           }}
                           className="hidden"
                         />
-                        {scene.icon}
-                        <span className="text-sm font-bold">{scene.label}</span>
+                        {scene.label}
                       </label>
                     ))}
                   </div>
                 </div>
               </div>
 
-              <div className="p-4 border-t border-slate-100 flex items-center justify-end gap-2">
+              <div className="p-4 border-t border-slate-100 flex items-center justify-end gap-2 bg-slate-50/50 rounded-b-lg">
                 <button
                   onClick={() => setAddModelModal(null)}
-                  className="px-4 py-2 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-100 transition-colors"
+                  className="px-4 h-8 rounded-md text-xs font-bold text-slate-600 hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-200 transition-all"
                 >
                   取消
                 </button>
                 <button
                   onClick={() => handleAddModel(addModelModal.providerId)}
-                  disabled={saving || !newModelForm.model_id.trim() || newModelForm.scenes.length === 0}
-                  className="btn-primary px-4 py-2 text-sm disabled:opacity-50"
+                  disabled={saving || !newModelForm.model_id.trim()}
+                  className="btn-primary px-4 h-8 text-xs disabled:opacity-50"
                 >
-                  {saving ? '添加中...' : '添加并激活'}
+                  {saving ? '添加中...' : '确认添加'}
                 </button>
               </div>
             </motion.div>

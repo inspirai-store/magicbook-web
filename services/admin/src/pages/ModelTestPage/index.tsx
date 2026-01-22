@@ -23,7 +23,7 @@ import {
   labelDisplayNames,
 } from '../../api/modelTestApi';
 import { StreamingAudioPlayer } from '../../components/StreamingAudioPlayer';
-import * as styles from './styles';
+import { Play, RotateCcw, Save, AlertCircle, CheckCircle2, Clock, XCircle, RefreshCw } from 'lucide-react';
 
 // ============================================================================
 // 类型定义
@@ -54,6 +54,260 @@ const SCENES: Scene[] = ['text', 'image', 'audio', 'image_edit'];
 
 // 评判标签
 const EVALUATION_LABELS = ['excellent', 'good', 'acceptable', 'poor'] as const;
+
+// ============================================================================
+// 样式定义
+// ============================================================================
+
+const styles = {
+  colors: {
+    primary: '#4f6ef7',
+    primaryLight: '#eef2ff',
+    border: '#e2e8f0',
+    background: '#f8fafc',
+    white: '#ffffff',
+    textPrimary: '#1e293b',
+    textSecondary: '#64748b',
+    textMuted: '#94a3b8',
+    success: '#10b981',
+    error: '#ef4444',
+    warning: '#f59e0b',
+    info: '#3b82f6',
+  },
+  label: {
+    display: 'block',
+    fontSize: '14px',
+    fontWeight: 500,
+    color: '#374151',
+    marginBottom: '8px',
+  } as React.CSSProperties,
+  baseSelect: {
+    width: '100%',
+    height: '36px',
+    padding: '0 12px',
+    backgroundColor: '#ffffff',
+    border: '1px solid #e2e8f0',
+    borderRadius: '6px',
+    fontSize: '14px',
+    outline: 'none',
+  } as React.CSSProperties,
+  baseInput: {
+    width: '100%',
+    height: '36px',
+    padding: '0 12px',
+    backgroundColor: '#ffffff',
+    border: '1px solid #e2e8f0',
+    borderRadius: '6px',
+    fontSize: '14px',
+    outline: 'none',
+  } as React.CSSProperties,
+  baseButton: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px',
+    padding: '8px 16px',
+    backgroundColor: '#ffffff',
+    border: '1px solid #e2e8f0',
+    borderRadius: '6px',
+    fontSize: '14px',
+    cursor: 'pointer',
+    transition: 'all 0.2s',
+  } as React.CSSProperties,
+  primaryButton: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px',
+    padding: '8px 16px',
+    backgroundColor: '#4f6ef7',
+    color: '#ffffff',
+    border: 'none',
+    borderRadius: '6px',
+    fontSize: '14px',
+    cursor: 'pointer',
+    transition: 'all 0.2s',
+  } as React.CSSProperties,
+  rightPanel: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+    borderRadius: '8px',
+    border: '1px solid #e2e8f0',
+    padding: '20px',
+    overflow: 'auto',
+  } as React.CSSProperties,
+  flexBetween: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  } as React.CSSProperties,
+  modelListContainer: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '16px',
+    maxHeight: '300px',
+    overflow: 'auto',
+  } as React.CSSProperties,
+  providerGroup: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px',
+  } as React.CSSProperties,
+  providerName: {
+    fontSize: '12px',
+    fontWeight: 600,
+    color: '#64748b',
+    textTransform: 'uppercase',
+    letterSpacing: '0.05em',
+  } as React.CSSProperties,
+  modelGrid: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '8px',
+  } as React.CSSProperties,
+  modelCheckbox: (isSelected: boolean): React.CSSProperties => ({
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    padding: '6px 12px',
+    backgroundColor: isSelected ? '#eef2ff' : '#f8fafc',
+    border: `1px solid ${isSelected ? '#4f6ef7' : '#e2e8f0'}`,
+    borderRadius: '6px',
+    fontSize: '13px',
+    cursor: 'pointer',
+    transition: 'all 0.2s',
+  }),
+  emptyState: {
+    textAlign: 'center',
+    padding: '40px',
+    color: '#94a3b8',
+  } as React.CSSProperties,
+  resultsGrid: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '16px',
+  } as React.CSSProperties,
+  card: {
+    backgroundColor: '#ffffff',
+    borderRadius: '8px',
+    border: '1px solid #e2e8f0',
+    padding: '16px',
+  } as React.CSSProperties,
+  outputArea: {
+    backgroundColor: '#f8fafc',
+    borderRadius: '6px',
+    padding: '12px',
+    marginBottom: '12px',
+    minHeight: '60px',
+    maxHeight: '300px',
+    overflow: 'auto',
+  } as React.CSSProperties,
+  statusBadge: (status: string): React.CSSProperties => {
+    const colors: Record<string, { bg: string; text: string }> = {
+      pending: { bg: '#fef3c7', text: '#92400e' },
+      running: { bg: '#dbeafe', text: '#1e40af' },
+      retesting: { bg: '#dbeafe', text: '#1e40af' },
+      completed: { bg: '#d1fae5', text: '#065f46' },
+      failed: { bg: '#fee2e2', text: '#991b1b' },
+    };
+    const color = colors[status] || colors.pending;
+    return {
+      display: 'inline-flex',
+      alignItems: 'center',
+      padding: '2px 8px',
+      fontSize: '11px',
+      fontWeight: 500,
+      borderRadius: '4px',
+      backgroundColor: color.bg,
+      color: color.text,
+    };
+  },
+  evaluateButton: (label: string, isSelected: boolean): React.CSSProperties => {
+    const colors: Record<string, string> = {
+      excellent: '#10b981',
+      good: '#3b82f6',
+      acceptable: '#f59e0b',
+      poor: '#ef4444',
+    };
+    const baseColor = colors[label] || '#64748b';
+    return {
+      padding: '4px 12px',
+      fontSize: '12px',
+      borderRadius: '4px',
+      border: `1px solid ${isSelected ? baseColor : '#e2e8f0'}`,
+      backgroundColor: isSelected ? baseColor : '#ffffff',
+      color: isSelected ? '#ffffff' : '#64748b',
+      cursor: 'pointer',
+      transition: 'all 0.2s',
+    };
+  },
+  toastStyle: (type: ToastType): React.CSSProperties => {
+    const colors: Record<ToastType, { bg: string; border: string }> = {
+      success: { bg: '#d1fae5', border: '#10b981' },
+      error: { bg: '#fee2e2', border: '#ef4444' },
+      warning: { bg: '#fef3c7', border: '#f59e0b' },
+      info: { bg: '#dbeafe', border: '#3b82f6' },
+    };
+    const color = colors[type];
+    return {
+      position: 'fixed',
+      bottom: '24px',
+      right: '24px',
+      display: 'flex',
+      alignItems: 'center',
+      gap: '8px',
+      padding: '12px 20px',
+      backgroundColor: color.bg,
+      borderLeft: `4px solid ${color.border}`,
+      borderRadius: '6px',
+      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
+      zIndex: 1000,
+    };
+  },
+  toastIcons: {
+    success: <CheckCircle2 className="w-4 h-4 text-green-600" />,
+    error: <XCircle className="w-4 h-4 text-red-600" />,
+    warning: <AlertCircle className="w-4 h-4 text-yellow-600" />,
+    info: <Clock className="w-4 h-4 text-blue-600" />,
+  } as Record<ToastType, React.ReactNode>,
+  errorContainer: {
+    padding: '12px',
+    backgroundColor: '#fef2f2',
+    borderRadius: '6px',
+    border: '1px solid #fecaca',
+  } as React.CSSProperties,
+  errorTitle: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    color: '#dc2626',
+    fontWeight: 500,
+    marginBottom: '8px',
+  } as React.CSSProperties,
+  suggestionBox: {
+    fontSize: '13px',
+    color: '#64748b',
+    marginBottom: '8px',
+  } as React.CSSProperties,
+  detailToggle: {
+    fontSize: '12px',
+    color: '#3b82f6',
+    background: 'none',
+    border: 'none',
+    cursor: 'pointer',
+    padding: 0,
+  } as React.CSSProperties,
+  errorDetail: {
+    marginTop: '8px',
+    padding: '8px',
+    backgroundColor: '#ffffff',
+    borderRadius: '4px',
+    fontSize: '12px',
+    fontFamily: 'monospace',
+    whiteSpace: 'pre-wrap',
+    wordBreak: 'break-all',
+  } as React.CSSProperties,
+};
 
 // ============================================================================
 // 主组件
@@ -306,205 +560,227 @@ export const ModelTestPage: React.FC<ModelTestPageProps> = ({ client }) => {
   // ============================================================================
 
   return (
-    <div style={styles.pageContainer}>
-      <h2 style={styles.pageTitle}>模型测试工作台</h2>
-
-      {/* 场景选择 */}
-      <SceneSelector
-        currentScene={scene}
-        onSceneChange={handleSceneChange}
-      />
-
-      <div style={styles.mainLayout}>
-        {/* 左侧：输入区 */}
-        <div style={styles.leftPanel}>
-          {/* 测试用例选择 */}
-          <FormSection label="测试用例 (可选)">
-            <select
-              value={selectedTestCase ?? ''}
-              onChange={e => handleTestCaseSelect(e.target.value ? Number(e.target.value) : null)}
-              style={styles.baseSelect}
+    <div className="h-[calc(100vh-100px)] -m-4 md:-m-6 lg:-m-8 flex flex-col bg-white overflow-hidden">
+      {/* 顶部标题栏 */}
+      <div className="px-6 py-4 border-b border-slate-200 bg-white flex items-center justify-between shrink-0">
+        <div>
+          <h2 className="text-lg font-bold text-slate-900 tracking-tight">模型测试工作台</h2>
+          <div className="text-xs text-slate-500 font-medium">多模型并发测试与效果评估</div>
+        </div>
+        
+        {/* 场景选择 */}
+        <div className="flex bg-slate-100 p-1 rounded-md">
+          {SCENES.map(s => (
+            <button
+              key={s}
+              onClick={() => handleSceneChange(s)}
+              className={`px-3 py-1.5 text-xs font-bold rounded-sm transition-all ${
+                scene === s 
+                  ? 'bg-white text-slate-900 shadow-sm' 
+                  : 'text-slate-500 hover:text-slate-700'
+              }`}
             >
-              <option value="">手动输入</option>
-              {testCases.map(tc => (
-                <option key={tc.id} value={tc.id}>{tc.name}</option>
-              ))}
-            </select>
-          </FormSection>
+              {sceneDisplayNames[s]}
+            </button>
+          ))}
+        </div>
+      </div>
 
-          {/* 原始图像 URL（仅图像编辑场景） */}
-          {scene === 'image_edit' && (
-            <FormSection label="原始图像 URL">
-              <input
-                type="text"
-                value={sourceImageURL}
-                onChange={e => setSourceImageURL(e.target.value)}
-                placeholder="输入原始图像的 URL，如 https://example.com/image.jpg"
-                style={styles.baseInput}
-              />
-              <div style={{ fontSize: '12px', color: styles.colors.textSecondary, marginTop: '4px' }}>
-                提示：图像编辑需要提供一张原始图像，AI 将根据您的编辑指令对其进行修改
-              </div>
+      <div className="flex-1 flex overflow-hidden">
+        {/* 左侧：输入区 */}
+        <div className="w-[400px] border-r border-slate-200 bg-slate-50/30 flex flex-col overflow-y-auto">
+          <div className="p-6 space-y-6">
+            {/* 测试用例选择 */}
+            <FormSection label="测试用例 (可选)">
+              <select
+                value={selectedTestCase ?? ''}
+                onChange={e => handleTestCaseSelect(e.target.value ? Number(e.target.value) : null)}
+                className="w-full h-9 px-3 bg-white border border-slate-200 rounded-md text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none"
+              >
+                <option value="">手动输入</option>
+                {testCases.map(tc => (
+                  <option key={tc.id} value={tc.id}>{tc.name}</option>
+                ))}
+              </select>
             </FormSection>
-          )}
 
-          {/* 输入内容 */}
-          <FormSection label={scene === 'image_edit' ? '编辑指令' : '测试输入'}>
-            <textarea
-              value={inputContent}
-              onChange={e => setInputContent(e.target.value)}
-              placeholder={inputPlaceholder}
-              style={{ ...styles.baseInput, height: '150px', resize: 'vertical' }}
-            />
-          </FormSection>
+            {/* 原始图像 URL（仅图像编辑场景） */}
+            {scene === 'image_edit' && (
+              <FormSection label="原始图像 URL">
+                <input
+                  type="text"
+                  value={sourceImageURL}
+                  onChange={e => setSourceImageURL(e.target.value)}
+                  placeholder="输入原始图像的 URL"
+                  className="w-full h-9 px-3 bg-white border border-slate-200 rounded-md text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none"
+                />
+                <div className="text-[10px] text-slate-400 mt-1">
+                  提示：图像编辑需要提供一张原始图像，AI 将根据您的编辑指令对其进行修改
+                </div>
+              </FormSection>
+            )}
 
-          {/* 角色设定（文本生成和图像生成场景） */}
-          {(scene === 'text' || scene === 'image') && (
-            <FormSection label={`角色设定 (${selectedCharacterIds.length} 个已选，可选)`}>
-              <div style={{ fontSize: '12px', color: styles.colors.textSecondary, marginBottom: '8px' }}>
-                {scene === 'text'
-                  ? '选择角色后，其名称和描述将作为上下文传递给 AI'
-                  : '选择角色后，其参考图将用于保持角色外观一致性'}
-              </div>
-              <CharacterSelector
-                characters={characters}
-                selectedIds={selectedCharacterIds}
-                onToggle={(id) => {
-                  if (selectedCharacterIds.includes(id)) {
-                    setSelectedCharacterIds(selectedCharacterIds.filter(cid => cid !== id));
-                  } else {
-                    setSelectedCharacterIds([...selectedCharacterIds, id]);
-                  }
-                }}
+            {/* 输入内容 */}
+            <FormSection label={scene === 'image_edit' ? '编辑指令' : '测试输入'}>
+              <textarea
+                value={inputContent}
+                onChange={e => setInputContent(e.target.value)}
+                placeholder={inputPlaceholder}
+                className="w-full p-3 bg-white border border-slate-200 rounded-md text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none min-h-[120px] resize-y"
               />
             </FormSection>
-          )}
 
-          {/* 流式播放模式（语音合成场景） */}
-          {scene === 'audio' && (
-            <FormSection label="测试模式">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+            {/* 角色设定（文本生成和图像生成场景） */}
+            {(scene === 'text' || scene === 'image') && (
+              <FormSection label={`角色设定 (${selectedCharacterIds.length} 个已选，可选)`}>
+                <div className="text-[10px] text-slate-400 mb-2">
+                  {scene === 'text'
+                    ? '选择角色后，其名称和描述将作为上下文传递给 AI'
+                    : '选择角色后，其参考图将用于保持角色外观一致性'}
+                </div>
+                <CharacterSelector
+                  characters={characters}
+                  selectedIds={selectedCharacterIds}
+                  onToggle={(id) => {
+                    if (selectedCharacterIds.includes(id)) {
+                      setSelectedCharacterIds(selectedCharacterIds.filter(cid => cid !== id));
+                    } else {
+                      setSelectedCharacterIds([...selectedCharacterIds, id]);
+                    }
+                  }}
+                />
+              </FormSection>
+            )}
+
+            {/* 流式播放模式（语音合成场景） */}
+            {scene === 'audio' && (
+              <FormSection label="测试模式">
+                <label className="flex items-center gap-2 cursor-pointer p-3 bg-white border border-slate-200 rounded-md hover:border-primary/30 transition-colors">
                   <input
                     type="checkbox"
                     checked={useStreamingMode}
                     onChange={e => setUseStreamingMode(e.target.checked)}
+                    className="rounded border-slate-300 text-primary focus:ring-primary/20"
                   />
-                  <span>流式播放模式（低延迟，边生成边播放）</span>
+                  <span className="text-sm font-medium">流式播放模式（低延迟，边生成边播放）</span>
                 </label>
-              </div>
-              <div style={{ fontSize: '12px', color: styles.colors.textSecondary, marginTop: '8px' }}>
-                {useStreamingMode
-                  ? '流式模式：实时播放，适合快速试听效果'
-                  : '批量模式：可同时测试多个模型并对比结果'}
-              </div>
-              {useStreamingMode && (
-                <div style={{ marginTop: '12px' }}>
-                  <div style={{ fontSize: '12px', color: styles.colors.textSecondary, marginBottom: '8px' }}>
-                    流式模型:
+                {useStreamingMode && (
+                  <div className="mt-3">
+                    <div className="text-xs font-bold text-slate-500 mb-1.5">
+                      流式模型
+                    </div>
+                    <select
+                      value={streamingModel}
+                      onChange={e => setStreamingModel(e.target.value)}
+                      className="w-full h-9 px-3 bg-white border border-slate-200 rounded-md text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none"
+                    >
+                      <option value="qwen3-tts-flash-realtime">qwen3-tts-flash-realtime（快速）</option>
+                      <option value="qwen3-tts-vc-realtime-2026-01-15">qwen3-tts-vc-realtime（声音复刻）</option>
+                    </select>
                   </div>
-                  <select
-                    value={streamingModel}
-                    onChange={e => setStreamingModel(e.target.value)}
-                    style={styles.baseSelect}
-                  >
-                    <option value="qwen3-tts-flash-realtime">qwen3-tts-flash-realtime（快速）</option>
-                    <option value="qwen3-tts-vc-realtime-2026-01-15">qwen3-tts-vc-realtime（声音复刻）</option>
-                  </select>
-                </div>
-              )}
-            </FormSection>
-          )}
+                )}
+              </FormSection>
+            )}
 
-          {/* 复刻音色选择（语音合成场景，仅流式模式且选择了声音复刻模型时显示） */}
-          {scene === 'audio' && useStreamingMode && streamingModel.includes('vc') && (
-            <FormSection label="复刻音色">
-              <select
-                value={selectedVoiceId}
-                onChange={e => setSelectedVoiceId(e.target.value)}
-                style={styles.baseSelect}
-              >
-                <option value="">使用默认音色 (Cherry)</option>
-                {voices.map(voice => (
-                  <option key={voice.id} value={voice.voice_id}>
-                    {voice.name} {voice.description ? `- ${voice.description}` : ''}
-                  </option>
-                ))}
-              </select>
-              {voices.length === 0 && (
-                <div style={{ fontSize: '12px', color: styles.colors.textMuted, marginTop: '4px' }}>
-                  暂无可用的复刻音色，请先在「声音管理」中创建
-                </div>
-              )}
-            </FormSection>
-          )}
+            {/* 复刻音色选择 */}
+            {scene === 'audio' && useStreamingMode && streamingModel.includes('vc') && (
+              <FormSection label="复刻音色">
+                <select
+                  value={selectedVoiceId}
+                  onChange={e => setSelectedVoiceId(e.target.value)}
+                  style={styles.baseSelect}
+                >
+                  <option value="">使用默认音色 (Cherry)</option>
+                  {voices.map(voice => (
+                    <option key={voice.id} value={voice.voice_id}>
+                      {voice.name} {voice.description ? `- ${voice.description}` : ''}
+                    </option>
+                  ))}
+                </select>
+                {voices.length === 0 && (
+                  <div className="text-[10px] text-slate-400 mt-1">
+                    暂无可用的复刻音色，请先在「声音管理」中创建
+                  </div>
+                )}
+              </FormSection>
+            )}
 
-          {/* 流式音频播放器（流式模式独立工作，不需要选择模型和执行测试） */}
-          {scene === 'audio' && useStreamingMode && (
-            <FormSection label="流式测试">
-              {inputContent.trim() ? (
-                (() => {
-                  // 获取实际使用的模型：如果选择了复刻音色，使用该音色的 target_model
-                  const selectedVoice = voices.find(v => v.voice_id === selectedVoiceId);
-                  const actualModel = selectedVoice?.target_model || streamingModel;
-                  return (
-                    <StreamingAudioPlayer
-                      text={inputContent}
-                      model={actualModel}
-                      voice={selectedVoiceId || 'Cherry'}
-                      token={localStorage.getItem('admin_token') || undefined}
-                      showDebug={true}
-                      onComplete={(duration) => showToast(`播放完成: ${duration}ms`, 'success')}
-                      onError={(err) => showToast(`播放错误: ${err}`, 'error')}
-                    />
-                  );
-                })()
-              ) : (
-                <div style={{ color: styles.colors.textMuted, fontSize: '14px' }}>
-                  请输入要合成的文本
-                </div>
-              )}
-            </FormSection>
-          )}
+            {/* 流式音频播放器 */}
+            {scene === 'audio' && useStreamingMode && (
+              <FormSection label="流式测试">
+                {inputContent.trim() ? (
+                  (() => {
+                    const selectedVoice = voices.find(v => v.voice_id === selectedVoiceId);
+                    const actualModel = selectedVoice?.target_model || streamingModel;
+                    return (
+                      <StreamingAudioPlayer
+                        text={inputContent}
+                        model={actualModel}
+                        voice={selectedVoiceId || 'Cherry'}
+                        token={localStorage.getItem('admin_token') || undefined}
+                        showDebug={true}
+                        onComplete={(duration) => showToast(`播放完成: ${duration}ms`, 'success')}
+                        onError={(err) => showToast(`播放错误: ${err}`, 'error')}
+                      />
+                    );
+                  })()
+                ) : (
+                  <div className="text-sm text-slate-400 p-4 border border-dashed border-slate-200 rounded-md text-center">
+                    请输入要合成的文本
+                  </div>
+                )}
+              </FormSection>
+            )}
 
-          {/* 模型选择（流式模式下隐藏） */}
-          {!(scene === 'audio' && useStreamingMode) && (
-            <FormSection label={`选择模型 (${selectedModels.length} 个已选)`}>
-              <ModelSelector
-                loading={loading}
-                models={models}
-                modelsByProvider={modelsByProvider}
-                providers={providers}
-                selectedModels={selectedModels}
-                onToggle={toggleModelSelection}
-              />
-            </FormSection>
-          )}
+            {/* 模型选择 */}
+            {!(scene === 'audio' && useStreamingMode) && (
+              <FormSection label={`选择模型 (${selectedModels.length} 个已选)`}>
+                <ModelSelector
+                  loading={loading}
+                  models={models}
+                  modelsByProvider={modelsByProvider}
+                  providers={providers}
+                  selectedModels={selectedModels}
+                  onToggle={toggleModelSelection}
+                />
+              </FormSection>
+            )}
 
-          {/* 执行按钮（流式模式下隐藏） */}
-          {!(scene === 'audio' && useStreamingMode) && (
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button
-                onClick={handleRunTest}
-                disabled={testing || !canRunTest}
-                style={{
-                  ...styles.primaryButton,
-                  flex: 1,
-                  padding: '12px 24px',
-                  fontSize: '16px',
-                  backgroundColor: testing ? styles.colors.border : styles.colors.primary,
-                  cursor: testing ? 'not-allowed' : 'pointer',
-                }}
-              >
-                {testing ? '测试中...' : '执行测试'}
-              </button>
-              {currentSessionId && (
-                <button onClick={handleSaveAsTestCase} style={styles.baseButton}>
-                  保存为用例
+            {/* 执行按钮 */}
+            {!(scene === 'audio' && useStreamingMode) && (
+              <div className="flex gap-2 pt-2">
+                <button
+                  onClick={handleRunTest}
+                  disabled={testing || !canRunTest}
+                  style={{
+                    ...styles.primaryButton,
+                    flex: 1,
+                    padding: '12px 24px',
+                    fontSize: '16px',
+                    backgroundColor: testing ? styles.colors.border : styles.colors.primary,
+                    cursor: testing ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  {testing ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                      测试中...
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-4 h-4" />
+                      执行测试
+                    </>
+                  )}
                 </button>
-              )}
-            </div>
-          )}
+                {currentSessionId && (
+                  <button onClick={handleSaveAsTestCase} style={styles.baseButton}>
+                    保存为用例
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* 右侧：结果展示区 */}
@@ -538,25 +814,6 @@ const FormSection: React.FC<{
   <div style={{ marginBottom: '16px' }}>
     <label style={styles.label}>{label}</label>
     {children}
-  </div>
-);
-
-/** 场景选择器 */
-const SceneSelector: React.FC<{
-  currentScene: Scene;
-  onSceneChange: (scene: Scene) => void;
-}> = ({ currentScene, onSceneChange }) => (
-  <div style={{ marginBottom: '24px' }}>
-    <label style={{ marginRight: '16px', fontWeight: 'bold' }}>测试场景:</label>
-    {SCENES.map(s => (
-      <button
-        key={s}
-        onClick={() => onSceneChange(s)}
-        style={styles.sceneButton(currentScene === s)}
-      >
-        {sceneDisplayNames[s]}
-      </button>
-    ))}
   </div>
 );
 

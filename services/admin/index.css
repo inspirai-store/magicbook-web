@@ -13,11 +13,9 @@
 }
 
 @layer components {
-/* 紧凑型毛玻璃面板 */
+/* 紧凑型毛玻璃面板 - 改为专业通用面板风格 */
 .glass-panel {
-  @apply bg-white/80 border border-slate-200 shadow-none;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  @apply bg-white border border-slate-200 shadow-sm;
 }
 
 /* 紧凑型深色面板 */
@@ -26,19 +24,19 @@
 }
 
   .magic-card {
-    @apply bg-white rounded-lg border border-slate-200 transition-all duration-200 hover:border-primary/40 hover:bg-slate-50/30;
+    @apply bg-white rounded-md border border-slate-200 shadow-sm transition-all duration-200 hover:shadow-md hover:border-primary/50;
   }
   
   .btn-primary {
-    @apply bg-primary text-white px-3 py-1.5 rounded-lg font-bold hover:bg-primary-dark transition-all active:scale-95 border border-primary/10;
+    @apply bg-primary text-white px-4 py-2 rounded-md text-xs font-semibold hover:bg-primary-dark transition-all active:scale-[0.98] border border-transparent shadow-sm flex items-center justify-center gap-1.5;
   }
   
   .btn-magic {
-    @apply bg-magic text-white px-3 py-1.5 rounded-lg font-bold hover:bg-magic-dark transition-all active:scale-95 border border-magic/10;
+    @apply bg-magic text-white px-4 py-2 rounded-md text-xs font-semibold hover:bg-magic-dark transition-all active:scale-[0.98] border border-transparent shadow-sm flex items-center justify-center gap-1.5;
   }
   
   .btn-ghost {
-    @apply px-3 py-1.5 rounded-lg font-bold text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent hover:border-slate-200 transition-all active:scale-95;
+    @apply px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent transition-all active:scale-[0.98] flex items-center justify-center gap-1.5;
   }
 
   /* 移除渐变，使用纯色加半透明叠加模拟深度 */
