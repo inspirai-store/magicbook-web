@@ -51,7 +51,10 @@ export default function FavoritesPage() {
       style={{ backgroundImage: 'url(/images/page-bg-1.png)' }}
     >
       {/* 顶部标题栏 */}
-      <div className="sticky top-0 z-10 bg-white/20 backdrop-blur-md border-b border-white/30 px-6 py-4">
+      <div 
+        className="sticky top-0 z-10 bg-white/20 backdrop-blur-md border-b border-white/30 px-6 py-4"
+        style={{ paddingTop: 'calc(1rem + env(safe-area-inset-top))' }}
+      >
         <div className="flex items-center gap-4">
           <button
             onClick={() => navigate('/')}

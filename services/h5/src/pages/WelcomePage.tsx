@@ -10,8 +10,12 @@ export default function WelcomePage() {
 
   return (
     <div 
-      className="min-h-screen bg-cover bg-center flex flex-col items-center px-6 pt-12 pb-8 overflow-hidden relative"
-      style={{ backgroundImage: 'url(/images/welcome-bg.png)' }}
+      className="min-h-screen bg-cover bg-center flex flex-col items-center px-6 overflow-hidden relative"
+      style={{ 
+        backgroundImage: 'url(/images/welcome-bg.png)',
+        paddingTop: 'calc(3rem + env(safe-area-inset-top))', // pt-12 + safe area
+        paddingBottom: 'calc(2rem + env(safe-area-inset-bottom))' // pb-8 + safe area
+      }}
     >
       {/* 主标题图片 */}
       <motion.div

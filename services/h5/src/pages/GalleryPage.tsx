@@ -85,7 +85,10 @@ export default function GalleryPage() {
       }}
     >
       {/* 顶部标题 - 居中大标题 */}
-      <div className="pt-10 pb-8 px-4">
+      <div 
+        className="pb-8 px-4"
+        style={{ paddingTop: 'calc(2.5rem + env(safe-area-inset-top))' }}
+      >
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
