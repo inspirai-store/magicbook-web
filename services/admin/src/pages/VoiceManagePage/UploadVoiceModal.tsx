@@ -7,7 +7,7 @@ import React, { useState, useRef, useCallback } from 'react';
 import { ApiClient } from '../../api/client';
 import { createVoice, CreateVoiceRequest } from '../../api/voiceApi';
 import { useToast } from '../../components/Toast';
-import { X, Mic, Upload, Play, Pause, Trash2, StopCircle } from 'lucide-react';
+import { X, Mic, Upload, Play, Pause, Trash2, StopCircle, RefreshCw } from 'lucide-react';
 
 interface UploadVoiceModalProps {
   client: ApiClient;

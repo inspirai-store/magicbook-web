@@ -1043,6 +1043,17 @@ func (p *QwenProvider) EnrollVoice(ctx context.Context, req *VoiceEnrollmentRequ
 		return nil, fmt.Errorf("序列化请求失败: %w", err)
 	}
 
+	// 调试日志：打印请求内容（移除 audio data）
+	debugReq := qwenReq
+	if debugReq.Input.Audio != nil {
+		audioData := debugReq.Input.Audio.Data
+		if len(audioData) > 100 {
+			debugReq.Input.Audio.Data = audioData[:50] + "... (truncated)"
+		}
+	}
+	debugBody, _ := json.MarshalIndent(debugReq, "", "  ")
+	fmt.Printf("🔍 [Qwen Voice Enrollment] 请求内容:\n%s\n", string(debugBody))
+
 	// 使用声音复刻接口 (正确的 endpoint)
 	url := p.baseURL + "/services/audio/tts/customization"
 	respBody, err := p.doRequest(ctx, "POST", url, body)

@@ -170,8 +170,9 @@ func (h *VoiceCloneHandler) CreateVoice(c *gin.Context) {
 	// 构建 Data URL 格式：data:audio/wav;base64,xxx
 	audioDataURL := fmt.Sprintf("data:%s;base64,%s", mimeType, audioBase64)
 
-	// 异步调用 Qwen 音色注册 API
-	go h.enrollVoiceAsync(voice.ID, audioDataURL, req.Name, targetModel)
+	// 异步调用 Qwen 音色注册 API（使用纯字母格式，符合千问示例规范）
+	preferredName := fmt.Sprintf("customvoice%d", voice.ID)
+	go h.enrollVoiceAsync(voice.ID, audioDataURL, preferredName, targetModel)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message": "音色创建中，请稍候刷新查看状态",
