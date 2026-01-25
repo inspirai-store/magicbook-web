@@ -12,6 +12,39 @@ Magic Book 是一个 **AI 驱动的儿童绘本生成与管理平台**，采用�
 - 📖 **双端分离**：用户端只读浏览，管理端创建发布
 - 💝 **本地优先收藏**：IndexedDB 本地存储，登录后自动同步
 - 🔐 **Mock 用户系统**：预留微信/抖音小程序对接接口
+- 🌐 **多平台兼容**：支持 iOS、Android、HarmonyOS 三大平台
+
+### 平台支持
+
+微信小程序端已全面适配多平台运行环境：
+
+| 平台 | 基础库版本 | 状态 | 说明 |
+|------|-----------|------|------|
+| iOS | 1.0.0+ | ✅ 完全支持 | iPhone、iPad |
+| Android | 1.0.0+ | ✅ 完全支持 | 所有 Android 设备 |
+| HarmonyOS | 3.7.0+ | ✅ 完全支持 | 华为鸿蒙系统 |
+| 开发者工具 | - | ✅ 完全支持 | 本地调试 |
+
+**技术实现**：
+- 使用 `wx.getDeviceInfo()` 进行平台检测
+- 使用 `wx.getWindowInfo()` 获取窗口信息
+- 统一工具函数 `utils/navHeight.js` 处理平台差异
+- 针对不同平台优化默认导航栏高度
+
+**平台差异处理**：
+```javascript
+const { getPlatform, isHarmonyOS } = require('./utils/navHeight');
+
+// 检测当前平台
+const platform = getPlatform(); // 'ios' | 'android' | 'harmonyos'
+
+// HarmonyOS 特定处理
+if (isHarmonyOS()) {
+  // 鸿蒙系统特殊优化
+}
+```
+
+参考文档：`app/utils/README.md`
 
 ## 技术栈
 
